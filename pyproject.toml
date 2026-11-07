@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-knowledge"
+version = "0.1.0"
+description = "Versioned knowledge and collaboration for humans and agents"
+requires-python = ">=3.12"
+dependencies = []
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.2,<4"]
+test = ["pytest>=8,<10"]
+
+[project.scripts]
+ak = "agent_knowledge.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_knowledge*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
