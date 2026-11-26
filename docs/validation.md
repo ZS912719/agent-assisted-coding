@@ -1,5 +1,11 @@
 # Validation status — 2026-11-07
 
+## npm entry point — 2026-11-26
+
+The npm launcher was checked on Windows with Node.js 26.13.1, npm 12.2.3 and an explicitly selected Python 3.12 runtime. `npm test` passed five checks covering runtime discovery, paths with spaces, literal argument forwarding, missing-runtime diagnostics, and real CLI/MCP subprocesses outside the source directory. `npm run test:package` passed an additional archive check: package contents matched the source/documentation allowlist, offline installation exposed the `ak` executable, and the installed MCP initialized and listed tools without exposing publication grants. Relative state was created in the caller directory, outside the installed package.
+
+The default Windows Python aliases could not start in this environment; validation used `AK_PYTHON`. The bundled interpreter has no pytest, so the Python application suite was not rerun for this packaging-only change. The older suite results below remain dated observations. npm checks do not establish Linux/macOS compatibility, npm registry publication, remote MCP service support, or distributed synchronization. `package.json` is private; team distribution uses a local `npm pack` archive and requires preinstalled Python and Git.
+
 ## Implemented and exercised
 
 The application runs on Windows with Python 3.12.7 and Git 2.45.1. The final isolated integration suite reports **29 passed, 2 skipped in 123.12 seconds**; the two skips are PostgreSQL checks because no isolated PostgreSQL DSN is available. Test data and all Git remotes are synthetic local repositories. Windows sandbox restrictions on Git's MSYS transport required running the synthetic full suite outside the restricted process sandbox. Git commands explicitly enable long paths; the test repositories stay in ignored `.local/`. A real stdio MCP subprocess completed initialization and listed 13 tools without exposing review. The 0.1.0 wheel built successfully and its isolated import/CLI smoke check passed.

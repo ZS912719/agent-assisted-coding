@@ -15,3 +15,5 @@ __pycache__/
 LOCAL_PROGRESS.md
 dist/
 build/
+node_modules/
+*.tgz

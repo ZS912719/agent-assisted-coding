@@ -12,6 +12,36 @@ python -m agent_knowledge --help
 
 Run in a trusted OS account with private filesystem permissions. This version is a local application; it has no authenticated multi-user network service.
 
+### npm installation
+
+Node.js 22+, Python 3.12+ and Git are required for the npm entry point. The npm package bundles the Python application and starts it directly; SQLite mode needs no pip installation. Python remains the runtime, and optional Python dependencies such as psycopg must still be installed into the selected interpreter.
+
+From a source checkout:
+
+```powershell
+npm install
+npm run setup
+npm run ak -- --help
+npm run ak -- --state .local/state.sqlite call create_space --input examples/create-space.json
+npm test
+npm run test:package
+```
+
+`setup` checks Python and Git without downloading or installing either. Python discovery tries `py -3`, `python3`, then `python` on Windows; other platforms try `python3`, then `python`. Set `AK_PYTHON` to an executable path to select an interpreter explicitly. Its value must not contain command-line arguments or surrounding quotes.
+
+Build a portable source archive for team installation:
+
+```powershell
+npm pack
+npm install --global ./agent-knowledge-0.1.0.tgz
+ak --check-runtime
+ak --help
+```
+
+Transfer the archive to each member before running the installation command there. The package is private and is not published to the npm registry. The archive contains source, not a bundled Python runtime or team state. `npm install` has no lifecycle setup scripts; runtime checks happen through `setup` or when `ak` starts.
+
+After installing the archive, configure a stdio MCP host to execute `ak` with arguments `--state`, an explicit state database path, and `mcp`. The caller's working directory determines relative data paths. Keep state outside the installed package so upgrades do not remove it. All existing OS identity, review and single-workstation boundaries still apply. npm does not add network transport or team synchronization.
+
 ## Structure
 
 - `agent_knowledge/service.py`: shared application workflows and access checks.
@@ -21,6 +51,7 @@ Run in a trusted OS account with private filesystem permissions. This version is
 - `agent_knowledge/host.py`: instrumented local Ollama request host.
 - `agent_knowledge/backup.py`, `locking.py`: backup/restore and workstation serialization.
 - `scripts/`: isolated demonstration and retrieval evaluation.
+- `bin/`, `package.json`: npm packaging, runtime checks and CLI/MCP launcher.
 - `tests/`: synthetic repository, workflow, transport and backend contract tests.
 - `docs/`: design, workflow and validation status.
 
