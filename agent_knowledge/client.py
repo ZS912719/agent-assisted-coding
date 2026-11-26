@@ -26,8 +26,8 @@ class Client:
     def schemas(self):
         tools = []
         integers = {"expected", "seconds", "limit", "fence"}
-        objects = {"code_snapshot", "scope"}
-        arrays = {"changes", "targets", "required_ids"}
+        objects = {"code_snapshot", "scope", "reference"}
+        arrays = {"changes", "targets", "required_ids", "limitations"}
         for name in sorted(self.methods):
             parameters = inspect.signature(getattr(self.service, name)).parameters
             properties = {key: {"type": "integer" if key in integers else "object" if key in objects else "array" if key in arrays else "string"} for key in parameters}
