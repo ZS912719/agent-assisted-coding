@@ -57,6 +57,8 @@ After installing the archive, configure a stdio MCP host to execute `ak` with ar
 
 Application data defaults to ignored `.local/`. Each knowledge space uses its own Git repository, separate from this application repository.
 
+For a pinned source snapshot, shared local MCP configuration, and two independent audit tasks, see [local team test setup](docs/local-team-test.md).
+
 ## Invocation
 
 Create a complete synthetic local workspace; this uses a clearly identified automated demo review policy and does not call a model:

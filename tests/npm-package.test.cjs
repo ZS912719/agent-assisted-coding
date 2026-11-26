@@ -29,7 +29,7 @@ test("packed archive installs offline and exposes a working npm executable", () 
     const files = metadata.files.map((file) => file.path);
     assert.ok(files.includes("agent_knowledge/service.py"));
     assert.ok(files.includes("bin/ak.cjs"));
-    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow)\.md)$/.test(file)));
+    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow|local-team-test|validation)\.md)$/.test(file)));
     fs.mkdirSync(consumer);
     fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
     run(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(workspace, metadata.filename)], consumer);

@@ -1,5 +1,13 @@
 # Validation status — 2026-11-07
 
+## Local team fixture — 2026-11-27
+
+The clean opt-population-reconstruct source at `c4e7648039190825f0a8a2db2c8ed1c0b35d4747` was captured into a separate local text snapshot. Four source-backed seed documents were reviewed under the user's local test setup authorization and published only to the dedicated local knowledge repository. Four focused unittest checks passed for MCP evidence schema types, revision pinning, accepted/draft isolation, configuration state pinning, prompt rendering and refusal to overwrite a session.
+
+Three actual concurrent stdio MCP subprocesses initialized, listed 13 tools, loaded offers, retrieved identical accepted document hashes and manifest digests, and wrote separate connectivity tasks to the same state file. The installed DeepSeek Harness MCP SDK also negotiated automatically and successfully listed tools and retrieved all four documents. This is SDK-level compatibility evidence, not a claim that a live Harness chat or an Antigravity model session has used the tools.
+
+The captured project ran seven unittests: five passed and two optional SciPy tests were skipped because SciPy is unavailable. Independent saved-CSV validation passed with N=500, 729 constraints, zero violations, D=191 and H=4.717455424726461. No full solver experiments were rerun. Antigravity and DeepSeek desktop MCP definitions were installed with backups; client refresh, actual model runs, identity isolation and end-to-end review of agent-produced findings remain untested. Local session artifacts, configuration backups and smoke transcripts are ignored and contain no claimed full provider trace.
+
 ## npm entry point — 2026-11-26
 
 The npm launcher was checked on Windows with Node.js 26.13.1, npm 12.2.3 and an explicitly selected Python 3.12 runtime. `npm test` passed five checks covering runtime discovery, paths with spaces, literal argument forwarding, missing-runtime diagnostics, and real CLI/MCP subprocesses outside the source directory. `npm run test:package` passed an additional archive check: package contents matched the source/documentation allowlist, offline installation exposed the `ak` executable, and the installed MCP initialized and listed tools without exposing publication grants. Relative state was created in the caller directory, outside the installed package.

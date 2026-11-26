@@ -12,6 +12,8 @@
     "examples/*.json",
     "docs/workflow.md",
     "docs/design.md",
+    "docs/local-team-test.md",
+    "docs/validation.md",
     "pyproject.toml"
   ],
   "scripts": {
