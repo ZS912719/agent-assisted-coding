@@ -1,5 +1,12 @@
 # Implementation prompts
 
+## Recheck DeepSeek after local credential setup — 2026-11-27
+
+> Exclude Claude Code. Retry the existing DeepSeek headless profile and provider route once in a
+> new isolated directory, using structured output, a fixed no-tool response marker and a 60-second
+> timeout. Do not print credentials, alter client settings or replay an uncertain call. Record
+> actual model connectivity separately from MCP/mailbox verification and update local validation.
+
 ## Check real CLIs and add Codex/Claude mailboxes — 2026-11-27
 
 > Recheck current worktree, repository rules, local vault with git show, installed agy/dsh/codex

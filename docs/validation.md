@@ -1,5 +1,17 @@
 # Validation status — 2026-11-07
 
+## Successful DeepSeek retry — 2026-11-27
+
+After the user configured credentials locally, one fresh isolated DeepSeek headless marker call
+passed: CLI 0.2.2-rc.5, structured final marker verified, exit 0, no timeout. This supersedes the
+DeepSeek missing-credential result below. The launching process did not directly observe
+DEEPSEEK_API_KEY in process/user/machine environment scopes; the actual successful client call
+is the evidence of usable credentials. Credential source was not independently established.
+No key was printed, copied into configuration or changed by this test. The existing provider
+route and headless profile were retained. Claude Code was explicitly excluded. MCP access and
+a real proposal/feedback mailbox cycle remain unverified. The new ignored probe report is under
+`.local/deepseek-retry-20261127-80a91bda/results/`.
+
 ## Four-client mailbox follow-up — 2026-11-27
 
 Current code adds a shared DeepSeek/Antigravity/Codex/Claude adapter registry, configurable
