@@ -271,6 +271,58 @@ class Service:
         visible = {key: value for key, value in docs.items() if self.visible(value["document"], space)}
         return {"proposal": proposal, "documents": visible, "evidence": self.evidence_set(space["id"], visible), "current_evidence_digest": self.current_evidence_digest(proposal), "policy": {"identity_assurance": "local OS account; not independent human authentication", "review_and_publication_are_separate": True, "remote_publication_requires_explicit_target_grant": True}}
 
+    def feedback_current(self, proposal):
+        space = self.space(proposal["space_id"])
+        return (proposal["base"] == space["accepted_head"] == KnowledgeRepo(space["repository"]).head()
+                and proposal["policy_digest"] == digest(POLICY)
+                and proposal["evidence_digest"] == self.current_evidence_digest(proposal))
+
+    @serialized
+    def submit_feedback(self, feedback_id, proposal_id, candidate_commit, approval_digest,
+                        recommendation, issues, limitations, supersedes=None):
+        """Append advisory feedback without granting operator capabilities."""
+        from .feedback import validate_feedback
+        proposal = self.proposal(proposal_id)
+        self.space(proposal["space_id"], True)
+        inputs = dict(feedback_id=feedback_id, proposal_id=proposal_id, candidate_commit=candidate_commit,
+                      approval_digest=approval_digest, recommendation=recommendation,
+                      issues=issues, limitations=limitations, supersedes=supersedes)
+        validate_feedback(inputs)
+        if candidate_commit != proposal["candidate"] or approval_digest != proposal["approval_digest"]:
+            raise Conflict("Feedback must bind the exact proposal candidate and approval digest")
+        records = self.store.list("feedback")
+        for old in records:
+            if old["id"] == feedback_id:
+                if old["input_digest"] != digest(inputs) or old["caller"] != self.identity.name:
+                    raise Conflict("Feedback idempotency key reused with different inputs or caller")
+                return old
+        if not self.feedback_current(proposal):
+            raise Conflict("Candidate baseline, evidence or policy changed; create a fresh proposal")
+        for issue in issues:
+            for evidence_id in issue["evidence_refs"]:
+                evidence = self.store.get("evidence", evidence_id)
+                if evidence["space_id"] != proposal["space_id"]:
+                    raise Denied("Cross-space feedback evidence refused")
+        if supersedes:
+            previous = self.store.get("feedback", supersedes)
+            if previous["proposal_id"] != proposal_id or previous["caller"] != self.identity.name:
+                raise Denied("Corrections require the same proposal and caller")
+            if any(item.get("supersedes") == supersedes for item in records):
+                raise Conflict("Feedback already superseded; correct the latest record")
+        return self.store.put("feedback", feedback_id, dict(inputs, id=feedback_id,
+                              input_digest=digest(inputs), caller=self.identity.name, created_at=now()))
+
+    def get_feedback(self, proposal_id):
+        """Return only this accessible proposal's feedback, including correction history."""
+        proposal = self.proposal(proposal_id)
+        records = [item for item in self.store.list("feedback") if item["proposal_id"] == proposal_id]
+        replaced = {item["supersedes"] for item in records if item.get("supersedes")}
+        current = self.feedback_current(proposal)
+        return {"proposal_id": proposal_id, "candidate_commit": proposal["candidate"],
+                "approval_digest": proposal["approval_digest"], "candidate_current": current,
+                "feedback": [dict(item, effective=(current and item["id"] not in replaced),
+                                  superseded=item["id"] in replaced) for item in records]}
+
     def current_evidence_digest(self, proposal):
         space = self.space(proposal["space_id"])
         docs = KnowledgeRepo(space["repository"]).documents(proposal["candidate"])

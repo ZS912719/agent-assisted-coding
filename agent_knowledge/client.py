@@ -4,7 +4,7 @@ import inspect
 
 from .errors import Denied, KnowledgeError
 
-AGENT_METHODS = {"start_task", "task", "update_task", "claim_task", "restart_task", "evidence", "search", "impact", "propose", "proposal", "review_packet", "announce", "load_offer"}
+AGENT_METHODS = {"start_task", "task", "update_task", "claim_task", "restart_task", "evidence", "search", "impact", "propose", "proposal", "review_packet", "announce", "load_offer", "submit_feedback", "get_feedback"}
 OPERATOR_METHODS = AGENT_METHODS | {"create_space", "invalidate", "review", "grant", "publish"}
 
 
@@ -27,11 +27,21 @@ class Client:
         tools = []
         integers = {"expected", "seconds", "limit", "fence"}
         objects = {"code_snapshot", "scope", "reference"}
-        arrays = {"changes", "targets", "required_ids", "limitations"}
+        arrays = {"changes", "targets", "required_ids", "limitations", "issues"}
         for name in sorted(self.methods):
             parameters = inspect.signature(getattr(self.service, name)).parameters
             properties = {key: {"type": "integer" if key in integers else "object" if key in objects else "array" if key in arrays else "string"} for key in parameters}
             for key in arrays & properties.keys():
                 properties[key]["items"] = {"type": "object" if key == "changes" else "string"}
+            if name == "submit_feedback":
+                from .feedback import ISSUE_SCHEMA
+                properties["issues"]["items"] = ISSUE_SCHEMA
+                properties["recommendation"]["enum"] = ["accept", "request_changes", "blocked"]
+                properties["supersedes"] = {"type": ["string", "null"], "minLength": 1}
+                for key in ("feedback_id", "proposal_id", "candidate_commit", "approval_digest"):
+                    properties[key]["minLength"] = 1
             tools.append({"name": name, "description": f"Knowledge service: {name}. OS identity and server ACLs apply. Guidance mode does not enforce context loading.", "inputSchema": {"type": "object", "properties": properties, "required": [key for key, value in parameters.items() if value.default is inspect.Parameter.empty], "additionalProperties": False}})
+            if name == "submit_feedback":
+                tools[-1]["inputSchema"]["allOf"] = [{"if": {"properties": {"recommendation": {"const": "request_changes"}}},
+                                                       "then": {"properties": {"issues": {"minItems": 1}}}}]
         return tools
