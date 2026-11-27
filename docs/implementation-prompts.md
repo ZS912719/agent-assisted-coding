@@ -1,5 +1,14 @@
 # Implementation prompts
 
+## Deliver the implementation on a new branch — 2026-11-27
+
+> Check the clean worktree and existing local implementation commits, fetch the current remote
+> refs, switch to codex/role-mailboxes-scheduler, and commit this delivery instruction. Push the
+> new source branch to the repository's existing origin without force-pushing or changing remote
+> main. Keep team-knowledge-vault local pending explicit authorization for that additional push.
+> Verify the new remote source ref matches its local commit. Preserve
+> ignored session/progress files and do not change Codex long-term memory.
+
 ## SQLite role mailboxes and one local scheduler — 2026-11-27
 
 > Inspect clean/dirty Git state and preserve existing work. Read team-knowledge-vault architecture,
