@@ -1,5 +1,8 @@
 # Local opt-population collaboration test
 
+For new automated runs, use [SQLite role mailboxes](mailboxes.md). Keep this historical session
+unchanged; mocked scheduler tests use temporary repositories and never run the original solver.
+
 For structured author/reviewer feedback and the bounded **CLI** loop, use
 [revision-loop.md](revision-loop.md). Desktop setup below does not establish headless CLI
 authentication or MCP inheritance. Preserve this historical session; use a fresh destination

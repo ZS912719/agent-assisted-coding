@@ -1,5 +1,10 @@
 # Local advisory revision loop
 
+New `ak-coordinate start` deployments use the [SQLite mailbox scheduler](mailboxes.md), which
+extends the workflow rules below. Use its `step`, resident `run`, `stop`, `cancel` and `resume`
+commands for new runs. The file-state instructions below remain applicable to legacy `run.json`
+runs only; existing histories are not migrated or overwritten.
+
 ## Feedback contract and authority
 
 `submit_feedback(feedback_id, proposal_id, candidate_commit, approval_digest, recommendation,

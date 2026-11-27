@@ -1,5 +1,49 @@
 # Validation status — 2026-11-07
 
+## SQLite mailboxes and resident scheduler — 2026-11-27
+
+The implementation extends the existing structured feedback/coordinator; see
+[deployment and recovery](mailboxes.md) and `tests/test_scheduler.py`. Controlled providers cover
+role routing/rejection, idempotent and conflicting messages, exact candidate/feedback bindings,
+private task access, exclusive claims, renewals/expiry/stale fences, bounded known-safe retries,
+request-changes then accept, blocked/round/no-progress limits, missing artifacts despite exit 0,
+response loss, crash-before-atomic-handoff, live child and PID-reuse checks, cancellation, dry-run,
+persisted deadlines and resident timeout parking with explicit resume. Acceptance leaves formal
+review/publication pending. Legacy file runs and new scheduler runs share the singleton guard.
+
+Actual local Python children test creation-time identity, pipe consumption with 100,000 stderr
+characters, heartbeat renewal and timeout cleanup. Actual stdio MCP discovers and calls the three
+new mailbox tools while the scheduler lock is held. A separate fresh no-model session discovers
+18 tools, exercises send/list/get, and a resident process excludes a second process, permits an
+MCP task write and stops with exit 0. These are process/transport checks, not provider-model runs.
+
+Schema compatibility was also checked against a read-only SQLite backup of the historical team
+database into the fresh session: initialization preserved all 44 records and 64 events byte for
+byte (row-content hashes), with database schema version 1. The original state was never opened
+for writing. New aggregate schemas reject unknown versions; no DDL migration was required.
+
+The isolated `.local/mailbox-smoke-20261127` reports remain ignored. `scripts/check_mailboxes.py`
+reproduces the no-model deployment check with a new destination. It never calls a provider or
+certifies provider permissions. Standalone `dsh`/`agy` lookup and preflight were unavailable; the
+installed DeepSeek Desktop helper returned no compatible headless help. Login, model entitlement,
+CLI MCP configuration and actual double-client execution remain unverified. Real provider calls
+and completed real rounds: **zero**. The fresh configuration caps a later authorized smoke at two
+rounds. Historical sessions, original source/results and desktop settings were preserved; no
+long solver, shared knowledge publication, remote push, package publication, service deployment,
+startup installation or Codex long-term memory update occurred.
+
+The first restricted full run reported 70 passed, two PostgreSQL skips and two existing local Git
+remote failures. MSYS could not create its required system object in the sandbox (0xC0000022).
+The final scheduler-specific run passed 21 tests, and the later legacy singleton/normal-cycle
+guard check passed two tests. npm launcher tests passed 5/5 and the offline package installation
+test passed 1/1, including new modules and mailbox documentation. The resident-control test's
+initial synthetic polling hook was corrected to yield real time before its passing rerun.
+
+Final unrestricted full suite: **76 passed, two PostgreSQL skips in 587.96 seconds**. Both local
+Git remote cases passed. After adding the legacy shared-lock guard, its exclusion check and the
+normal legacy request-changes/accept loop also passed (2 tests in 24.28 seconds). The latest
+scheduler-specific suite passed 21 tests in 250.22 seconds before that one additional guard test.
+
 ## Structured feedback and CLI revisions — 2026-11-27
 
 The feedback/coordinator tests use controlled synthetic clients and disposable SQLite/Git state.

@@ -1,5 +1,9 @@
 # Design and trust boundaries
 
+The [SQLite role mailboxes](mailboxes.md) extend the revision coordinator with a single local
+scheduler, independent message leases and atomic receipt/next-message transitions. Schema-v1
+run aggregates use existing records/events; task ACLs and publication authority remain unchanged.
+
 ## Authority
 
 The application repository contains code only. Each space points at a separate bare Git repository whose `knowledge` branch contains regular Markdown files only. An optional editor clone can be opened as an Obsidian vault. Editor changes must be submitted as proposals; saving or committing in that clone does not accept knowledge. V1 connects empty bare repositories; existing content must be imported through proposals. The database's `accepted_head` names the accepted, locally published Git history. Unreviewed candidate commits cannot be searched through the application.

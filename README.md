@@ -118,3 +118,13 @@ For PostgreSQL, install `.[postgres,test]`, set `AK_DATABASE_URL` for applicatio
 
 See [workflow](docs/workflow.md) for operator calls, [revision CLI usage](docs/revision-loop.md)
 for client configuration and recovery, and [design](docs/design.md) for the application structure.
+
+For SQLite role mailboxes and the resident local scheduler, configure compatible standalone
+clients using [mailbox deployment and usage](docs/mailboxes.md):
+
+```powershell
+python -m agent_knowledge.scheduler create --config .local/mailbox-config.json --run-dir .local/mailbox-run
+python -m agent_knowledge.scheduler step --run-dir .local/mailbox-run --dry-run
+python -m agent_knowledge.scheduler run --run-dir .local/mailbox-run
+python -m agent_knowledge.scheduler status --run-dir .local/mailbox-run
+```

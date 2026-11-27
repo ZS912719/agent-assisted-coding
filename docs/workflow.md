@@ -1,5 +1,9 @@
 # Local workflow
 
+For automatic author/reviewer handoff, use [role mailboxes and the local scheduler](mailboxes.md).
+Message receipts, task delivery, advisory feedback, formal review and publication are separate
+states; only explicit operator review and grant can authorize publication.
+
 All operations use the same `Service`; the CLI accepts keyword arguments in a JSON file through `call METHOD --input FILE`. `methods` prints the agent methods and schemas. `python -m agent_knowledge --help` lists operator commands. Calls fail with nonzero exit status on domain errors; records include their current `version` for the next `expected` compare-and-swap.
 
 ## Start and inspect

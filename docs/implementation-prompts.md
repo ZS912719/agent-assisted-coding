@@ -33,6 +33,9 @@
 Implementation stages: first add the mailbox service/transport contract; then add the scheduler,
 shared subprocess extension and regression coverage; finally record deployment and verification
 evidence and update the knowledge branch without overwriting its existing history.
+Legacy and new executions share the database-level scheduler lock; validate that legacy recovery
+cannot overlap the new resident deployment. Check real historical schema compatibility only on
+a read-only backup copied into a fresh ignored session.
 
 ## Structured feedback and bounded local revision runs — 2026-11-27
 
