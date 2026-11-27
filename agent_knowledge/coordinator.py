@@ -11,7 +11,7 @@ import subprocess
 import time
 import uuid
 
-from .errors import KnowledgeError
+from .errors import KnowledgeError, ProcessNotStarted
 from .knowledge import KnowledgeRepo, digest
 from .locking import workstation_lock
 from .service import Identity, Service
@@ -69,8 +69,14 @@ def validate_config(config):
             raise KnowledgeError(f"{role} requires {kind} and an explicit command argv")
         if not all(isinstance(arg, str) and arg for arg in client["command"] + client.get("args", [])):
             raise KnowledgeError("Client argv must contain nonempty strings")
-        if any(re.search(r"^--?(api[-_]?key|token|password|secret)(=|$)", arg, re.I) for arg in client.get("args", [])):
+        if any(re.search(r"^--?(api[-_]?key|token|password|secret)(=|$)", arg, re.I) for arg in client["command"] + client.get("args", [])):
             raise KnowledgeError("Credentials belong in client credential storage, never argv")
+        environment = client.get("environment", {})
+        if (not isinstance(environment, dict) or any(
+                not isinstance(k, str) or not isinstance(v, str) or
+                not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", k) or
+                not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", v) for k, v in environment.items())):
+            raise KnowledgeError("Client environment maps variable names to source environment variable names")
         if not isinstance(client.get("cwd"), str) or not Path(client["cwd"]).is_dir():
             raise KnowledgeError("Explicit client cwd must exist")
     for key, default in (("max_rounds", 3), ("author_timeout", 300), ("reviewer_timeout", 300), ("total_timeout", 1200)):
@@ -92,13 +98,18 @@ def redact(text):
     return re.sub(r'(?i)("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)"\s*:\s*")[^"]*', r'\1[REDACTED]', text)
 
 
-def run_process(argv, cwd, prompt, timeout, stopped=lambda: False):
+def run_process(argv, cwd, prompt, timeout, stopped=lambda: False, on_started=None, env=None):
     """Capture pipes without a shell; stop the process tree on timeout or cancellation."""
     started = time.monotonic()
-    process = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                               stderr=subprocess.PIPE, start_new_session=os.name != "nt")
+    try:
+        process = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, start_new_session=os.name != "nt", env=env)
+    except OSError as error:
+        raise ProcessNotStarted("Client process creation failed") from error
     reason = None
     try:
+        if on_started:
+            on_started(process.pid)
         pending = prompt.encode("utf-8")
         while True:
             try:
@@ -134,16 +145,26 @@ def preflight(config):
         client = config[role]
         try:
             prefix = ["--profile", client.get("profile", "headless")] if client["kind"] == "deepseek" else []
-            help_result = run_process(client["command"] + prefix + ["--help"], client["cwd"], "", 15)
-            version = run_process(client["command"] + ["--version"], client["cwd"], "", 15)
+            environment = client_environment(client)
+            help_result = run_process(client["command"] + prefix + ["--help"], client["cwd"], "", 15, env=environment)
+            version = run_process(client["command"] + ["--version"], client["cwd"], "", 15, env=environment)
             required = ["--json", "--approval-policy"] if prefix else ["--output-format", "--model", "--print"]
             help_text = help_result["stdout"] + help_result["stderr"]
             results[role] = {"available": help_result["exit_code"] == 0 and all(flag in help_text for flag in required),
                              "help": help_result, "version": version,
                              "authentication_verified": False, "mcp_verified": False}
-        except OSError:
+        except (OSError, KnowledgeError):
             results[role] = {"available": False, "blocker": "CLI executable unavailable", "authentication_verified": False, "mcp_verified": False}
     return results
+
+
+def client_environment(client):
+    environment = dict(os.environ)
+    for target, source in client.get("environment", {}).items():
+        if source not in os.environ:
+            raise KnowledgeError(f"Missing client environment variable: {source}")
+        environment[target] = os.environ[source]
+    return environment
 
 
 def parse_output(text):
@@ -272,11 +293,15 @@ class Coordinator:
                 "proposal_id, feedback_id and status.\n" + json.dumps(payload, ensure_ascii=False))
 
     def advance(self, artifact):
+        return self.save(*self.transition(artifact))
+
+    def transition(self, artifact):
+        """Compute shared workflow state; the deployment commits its own atomic boundary."""
         if self.state["phase"] == "author":
             tree = KnowledgeRepo(self.service.space(self.config["space_id"])["repository"]).git(
                 "rev-parse", artifact["candidate"] + "^{tree}").decode().strip()
             if self.state["history"] and tree == self.state["history"][-1]["tree"]:
-                return self.save("no_progress", "Candidate content did not change after feedback")
+                return "no_progress", "Candidate content did not change after feedback"
             self.state["candidate_tree"] = tree
             self.state["phase"] = "reviewer"
         else:
@@ -284,14 +309,14 @@ class Coordinator:
                                            "feedback": artifact})
             recommendation = artifact["recommendation"]
             if recommendation == "accept":
-                return self.save("awaiting_operator_review", "Agent recommendation only; no approval or publication")
+                return "awaiting_operator_review", "Agent recommendation only; no approval or publication"
             if recommendation == "blocked":
-                return self.save("blocked", "Reviewer reported blocked")
+                return "blocked", "Reviewer reported blocked"
             if self.state["round"] >= self.config["max_rounds"]:
-                return self.save("round_limit", "Maximum author-review rounds reached")
+                return "round_limit", "Maximum author-review rounds reached"
             self.state["round"] += 1
             self.state["phase"] = "author"
-        return self.save("ready")
+        return "ready", None
 
     def run(self):
         with workstation_lock(str(self.path)):
@@ -377,6 +402,28 @@ def main(argv=None):
         command.add_argument("--run-dir", required=True)
     args = parser.parse_args(argv)
     try:
+        # New deployments use the same coordinator rules through the SQLite scheduler.
+        # Existing file runs remain readable and resumable without rewriting their history.
+        if args.command != "preflight":
+            from .scheduler import Scheduler
+            pointer = Path(args.run_dir) / "scheduler.json"
+            if args.command == "start":
+                result = Scheduler.create(args.run_dir, read_json(args.config)).run()
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 2 if result.get("status") == "blocked_preflight" else 0
+            if pointer.exists():
+                target = read_json(pointer)
+                scheduler = Scheduler(target["state"], target["run_id"])
+                if args.command == "status":
+                    result = scheduler.service.mailbox_run(scheduler.run_id)
+                elif args.command == "stop":
+                    scheduler.control("stop")
+                    result = {"status": "stop_requested"}
+                else:
+                    scheduler.control("resume")
+                    result = scheduler.run()
+                print(json.dumps(result, ensure_ascii=False, indent=2))
+                return 0
         if args.command == "preflight":
             result = preflight(read_json(args.config))
         elif args.command == "start":

@@ -11,7 +11,7 @@ ACTIVE = {"pending", "retry_wait", "claimed", "running", "uncertain"}
 
 
 def role_check(role):
-    if role not in ROLES:
+    if not isinstance(role, str) or role not in ROLES:
         raise KnowledgeError("Unknown mailbox role")
 
 
@@ -92,6 +92,8 @@ class MailboxService:
         proposal = self.proposal(instruction["proposal_id"])
         task = self.task(run["task_id"])
         if (proposal["space_id"] != task["space_id"] or not self.feedback_current(proposal)
+                or proposal["review_status"] != "pending" or proposal["publication_status"] != "pending"
+                or "grant" in proposal
                 or proposal["candidate"] != instruction["candidate_commit"]
                 or proposal["approval_digest"] != instruction["candidate_digest"]):
             raise Conflict("Stale or unrelated message candidate")

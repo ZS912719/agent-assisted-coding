@@ -16,6 +16,7 @@ test = ["pytest>=8,<10"]
 [project.scripts]
 ak = "agent_knowledge.cli:main"
 ak-coordinate = "agent_knowledge.coordinator:main"
+ak-schedule = "agent_knowledge.scheduler:main"
 
 [tool.setuptools.packages.find]
 include = ["agent_knowledge*"]

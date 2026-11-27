@@ -14,6 +14,7 @@
     "docs/design.md",
     "docs/local-team-test.md",
     "docs/revision-loop.md",
+    "docs/mailboxes.md",
     "docs/validation.md",
     "pyproject.toml"
   ],
