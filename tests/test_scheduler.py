@@ -356,3 +356,12 @@ def test_known_not_started_retries_are_bounded(scheduled):
             run["messages"][-1]["available_at"] = 0
             scheduler.store.put("mailbox_run", scheduler.run_id, run, run["version"])
     assert result["status"] == "manual" and len(calls) == 3
+
+
+def test_legacy_coordinator_obeys_same_scheduler_lock(scheduled):
+    from agent_knowledge.coordinator import Coordinator
+    scheduler, _ = scheduled
+    legacy = Coordinator(scheduler.directory.parent / "run")
+    with scheduler_lock(scheduler.store.location):
+        with pytest.raises(Conflict):
+            legacy.run()

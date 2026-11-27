@@ -13,7 +13,7 @@ import uuid
 
 from .errors import KnowledgeError, ProcessNotStarted
 from .knowledge import KnowledgeRepo, digest
-from .locking import workstation_lock
+from .locking import scheduler_lock, workstation_lock
 from .service import Identity, Service
 from .store import RecordStore
 
@@ -319,7 +319,7 @@ class Coordinator:
         return "ready", None
 
     def run(self):
-        with workstation_lock(str(self.path)):
+        with scheduler_lock(self.service.store.location), workstation_lock(str(self.path)):
             # Reload after acquiring the lock so concurrent resume cannot duplicate a call.
             self.state = read_json(self.path)
             if self.state["status"] == "blocked_preflight":
