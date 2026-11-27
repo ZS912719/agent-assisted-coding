@@ -1,5 +1,27 @@
 # Implementation prompts
 
+## Check real CLIs and add Codex/Claude mailboxes — 2026-11-27
+
+> Recheck current worktree, repository rules, local vault with git show, installed agy/dsh/codex
+> entry points and current official headless references. Use fresh ignored sessions to check real
+> help/version and at most one bounded no-tool marker request per compatible client. Distinguish
+> CLI compatibility, model response, MCP access and full mailbox execution. Do not change user
+> credentials, models, Desktop/IDE settings or existing sessions. Preserve a missing Claude CLI
+> and DeepSeek credential errors as explicit blockers instead of installing or switching providers.
+> Centralize the four provider invocation contracts, allow Codex and Claude as either author or
+> reviewer, derive mailbox routing from the configured kind, and reuse existing schema-v1 records,
+> leases, feedback, candidate checks, idempotency and publication boundaries. Add MCP discovery
+> of only the caller's accessible private runs so clients can find their run IDs. Reject implicit
+> session attachment, background/remote modes, shell launchers and permission-bypass switches.
+> Keep Codex read-only and deny unapproved Claude tools. Preserve thread/session identifiers and
+> normalize observed input/output token usage when no total is reported. Add simulated client
+> cycles, real stdio calls, permission/privacy/legacy regression tests, sample configuration and
+> a reusable bounded CLI probe. Explain that plugin installation alone does not implement remote
+> worker registration, shared authenticated transport or cross-machine authorization; document
+> those next-stage requirements without adding a network stack or weakening local ACLs. Update
+> ignored Chinese progress and the local vault/context index, make focused local Conventional
+> Commits, and never push the knowledge vault or change Codex long-term memory.
+
 ## Deliver the implementation on a new branch — 2026-11-27
 
 > Check the clean worktree and existing local implementation commits, fetch the current remote

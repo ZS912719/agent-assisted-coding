@@ -16,6 +16,7 @@ from .knowledge import KnowledgeRepo, digest
 from .locking import scheduler_lock, workstation_lock
 from .service import Identity, Service
 from .store import RecordStore
+from .adapters import client_kind, help_command, invocation, reject_session_switches
 
 
 def read_json(path):
@@ -61,14 +62,18 @@ def validate_config(config):
             raise KnowledgeError(f"{key} must be a nonempty string")
     if config["state"].startswith(("postgres://", "postgresql://")):
         raise KnowledgeError("The coordinator requires a local SQLite state file")
-    for role, kind in (("author", "deepseek"), ("reviewer", "antigravity")):
+    for role in ("author", "reviewer"):
         client = config[role]
         if not isinstance(client, dict) or not isinstance(client.get("args", []), list):
             raise KnowledgeError("Client configuration must be an object with an argv array")
-        if client.get("kind") != kind or not isinstance(client.get("command"), list) or not client["command"]:
-            raise KnowledgeError(f"{role} requires {kind} and an explicit command argv")
+        client_kind(client)
+        if not isinstance(client.get("command"), list) or not client["command"]:
+            raise KnowledgeError(f"{role} requires an explicit command argv")
         if not all(isinstance(arg, str) and arg for arg in client["command"] + client.get("args", [])):
             raise KnowledgeError("Client argv must contain nonempty strings")
+        reject_session_switches(client)
+        if Path(client["command"][0]).suffix.lower() in {".cmd", ".bat", ".ps1"}:
+            raise KnowledgeError("Use the executable/Node entry point, not a shell launcher")
         if any(re.search(r"^--?(api[-_]?key|token|password|secret)(=|$)", arg, re.I) for arg in client["command"] + client.get("args", [])):
             raise KnowledgeError("Credentials belong in client credential storage, never argv")
         environment = client.get("environment", {})
@@ -144,17 +149,16 @@ def preflight(config):
     for role in ("author", "reviewer"):
         client = config[role]
         try:
-            prefix = ["--profile", client.get("profile", "headless")] if client["kind"] == "deepseek" else []
+            help_argv, required = help_command(client)
             environment = client_environment(client)
-            help_result = run_process(client["command"] + prefix + ["--help"], client["cwd"], "", 15, env=environment)
+            help_result = run_process(help_argv, client["cwd"], "", 15, env=environment)
             version = run_process(client["command"] + ["--version"], client["cwd"], "", 15, env=environment)
-            required = ["--json", "--approval-policy"] if prefix else ["--output-format", "--model", "--print"]
             help_text = help_result["stdout"] + help_result["stderr"]
             results[role] = {"available": help_result["exit_code"] == 0 and all(flag in help_text for flag in required),
                              "help": help_result, "version": version,
                              "authentication_verified": False, "mcp_verified": False}
-        except (OSError, KnowledgeError):
-            results[role] = {"available": False, "blocker": "CLI executable unavailable", "authentication_verified": False, "mcp_verified": False}
+        except (OSError, KnowledgeError) as error:
+            results[role] = {"available": False, "blocker": redact(str(error)), "authentication_verified": False, "mcp_verified": False}
     return results
 
 
@@ -183,7 +187,7 @@ def parse_output(text):
             for key, item in value.items():
                 if key in {"usage", "tokenUsage"} and isinstance(item, dict):
                     usage.append(item)
-                if key in {"session_id", "sessionId", "conversation_id"} and isinstance(item, str):
+                if key in {"session_id", "sessionId", "conversation_id", "thread_id"} and isinstance(item, str):
                     sessions.append(item)
                 if isinstance(item, (dict, list)):
                     visit(item)
@@ -192,6 +196,17 @@ def parse_output(text):
                 visit(item)
     visit(events)
     return {"events": events, "usage": usage, "client_run_ids": sorted(set(sessions))}
+
+
+def observed_tokens(output):
+    """Count reported totals or input/output tokens without inventing unknown usage."""
+    total = 0
+    for item in output["usage"]:
+        if type(item.get("total_tokens")) is int:
+            total += max(0, item["total_tokens"])
+        elif all(type(item.get(key)) is int and item[key] >= 0 for key in ("input_tokens", "output_tokens")):
+            total += item["input_tokens"] + item["output_tokens"]
+    return total
 
 
 class Coordinator:
@@ -351,17 +366,17 @@ class Coordinator:
                 (self.directory / f"{attempt_id}.prompt.txt").write_text(prompt, encoding="utf-8")
                 self.save("running")
                 client = self.config[phase]
-                argv = client["command"]
-                if client["kind"] == "deepseek":
-                    argv += ["--profile", client.get("profile", "headless")] + client.get("args", []) + ["--json", "--approval-policy", "never", "-"]
-                else:
-                    argv += client.get("args", []) + ["--output-format", "json", "-p", prompt]
+                argv, stdin = invocation(client, prompt)
                 timeout = min(self.config[f"{phase}_timeout"], self.state["deadline"] - time.time())
                 if timeout <= 0:
                     attempt["status"] = "not_started"
                     return self.save("budget_exhausted", "Deadline expired while preparing the client request")
                 try:
-                    result = self.runner(argv, client["cwd"], prompt if client["kind"] == "deepseek" else "", timeout, self.stopped)
+                    if self.runner is run_process:
+                        result = self.runner(argv, client["cwd"], stdin, timeout, self.stopped,
+                                             env=client_environment(client))
+                    else:
+                        result = self.runner(argv, client["cwd"], stdin, timeout, self.stopped)
                     write_json(self.directory / f"{attempt_id}.process.json", result)
                     attempt.update(exit_code=result["exit_code"], reason=result.get("reason"))
                     try:
@@ -369,7 +384,7 @@ class Coordinator:
                         write_json(self.directory / f"{attempt_id}.events.json", output)
                         attempt.update(client_run_ids=output["client_run_ids"], usage=output["usage"])
                         # Conservative observed sum; provider event totals may overlap.
-                        self.state["tokens_observed"] += sum(max(0, item.get("total_tokens", 0)) for item in output["usage"] if type(item.get("total_tokens")) is int)
+                        self.state["tokens_observed"] += observed_tokens(output)
                     except (ValueError, KnowledgeError):
                         attempt["output_error"] = "Missing or invalid structured output"
                     attempt["status"] = "returned"

@@ -16,6 +16,7 @@ from agent_knowledge.locking import scheduler_lock
 from agent_knowledge.scheduler import Scheduler, process_identity
 from agent_knowledge.service import Identity, Service
 from test_coordinator import run_fixture, fake_client
+from test_feedback import arguments
 
 
 @pytest.fixture
@@ -365,3 +366,68 @@ def test_legacy_coordinator_obeys_same_scheduler_lock(scheduled):
     with scheduler_lock(scheduler.store.location):
         with pytest.raises(Conflict):
             legacy.run()
+
+
+@pytest.mark.parametrize("author,reviewer", [("codex", "claude"), ("claude", "codex"),
+                                           ("deepseek", "codex"), ("codex", "antigravity")])
+def test_configurable_client_roles_and_mcp_discovery(run_fixture, author, reviewer):
+    coordinator, document = run_fixture
+    config = copy.deepcopy(coordinator.config)
+    config["author"]["kind"] = author
+    config["reviewer"]["kind"] = reviewer
+    scheduler = Scheduler.create(coordinator.directory.parent / "four-client-run", config)
+    seen = []
+    def client(argv, cwd, prompt, timeout, stopped):
+        from agent_knowledge.adapters import invocation
+        kind = scheduler.config[scheduler.state["phase"]]["kind"]
+        expected, _ = invocation(scheduler.config[scheduler.state["phase"]], prompt)
+        assert argv == expected
+        seen.append(kind)
+        proposal_id, feedback_id = scheduler.ids()
+        if scheduler.state["phase"] == "author":
+            doc = copy.deepcopy(document)
+            doc["body"] = "Audited round " + str(scheduler.state["round"])
+            scheduler.service.propose("demo", scheduler.state["baseline"]["knowledge"],
+                [{"action": "upsert", "path": "audit.md", "document": doc}], "Audit", proposal_id)
+        else:
+            proposal = scheduler.service.proposal(proposal_id)
+            value = arguments(proposal, feedback_id)
+            value["recommendation"] = "request_changes" if scheduler.state["round"] == 1 else "accept"
+            scheduler.service.submit_feedback(**value)
+        return dict(stdout='{"thread_id":"mock-only","usage":{"input_tokens":2,"output_tokens":3}}',
+                    stderr="", exit_code=0)
+    scheduler.runner = client
+    discovery = scheduler.service.list_mailbox_runs("demo", author)
+    assert discovery == [{"run_id": scheduler.run_id, "task_id": scheduler.record["task_id"],
+                          "status": "ready", "roles": sorted({author, reviewer})}]
+    assert Service(scheduler.store, Identity("bob")).list_mailbox_runs("demo") == []
+    with pytest.raises(Denied):
+        Service(scheduler.store, Identity("outsider")).list_mailbox_runs("demo")
+    assert scheduler.run()["status"] == "awaiting_operator_review"
+    run = scheduler.service.mailbox_run(scheduler.run_id)
+    assert [m["recipient_role"] for m in run["messages"]] == [author, reviewer, author, reviewer]
+    assert seen == [author, reviewer, author, reviewer]
+    assert scheduler.state["tokens_observed"] == 20
+    assert all(p["review_status"] == p["publication_status"] == "pending" for p in scheduler.store.list("proposal"))
+    schemas = {s["name"]: s["inputSchema"] for s in Client(scheduler.service, agent=True).schemas()}
+    assert schemas["send_message"]["properties"]["recipient_role"]["enum"] == ["antigravity", "claude", "codex", "deepseek"]
+    assert "list_mailbox_runs" in schemas
+    if (author, reviewer) == ("codex", "claude"):
+        first = run["messages"][0]
+        instructions = {k: first[k] for k in run["instruction"]}
+        calls = [("list_mailbox_runs", {"space_id": "demo", "recipient_role": "codex"}),
+                 ("list_mailbox", {"run_id": scheduler.run_id, "recipient_role": "claude"}),
+                 ("get_message", {"run_id": scheduler.run_id, "message_id": first["message_id"]}),
+                 ("send_message", dict(run_id=scheduler.run_id, business_key=first["business_key"], **instructions))]
+        messages = [{"id": 1, "method": "initialize"}, {"method": "notifications/initialized"},
+                    {"id": 2, "method": "tools/list"}]
+        messages += [{"id": index, "method": "tools/call", "params": {"name": name, "arguments": args}}
+                     for index, (name, args) in enumerate(calls, 3)]
+        process = subprocess.run([sys.executable, "-m", "agent_knowledge", "--state", scheduler.store.location, "mcp"],
+            input="\n".join(json.dumps(dict(m, jsonrpc="2.0")) for m in messages) + "\n",
+            capture_output=True, text=True, timeout=20, env=dict(os.environ, AK_DATABASE_URL=scheduler.store.location))
+        assert process.returncode == 0, process.stderr
+        replies = [json.loads(line)["result"] for line in process.stdout.splitlines()]
+        assert len(replies[1]["tools"]) == 19
+        assert all(not reply["isError"] for reply in replies[2:])
+        assert json.loads(replies[2]["content"][0]["text"])[0]["run_id"] == scheduler.run_id

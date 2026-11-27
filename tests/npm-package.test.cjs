@@ -30,6 +30,8 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("agent_knowledge/service.py"));
     assert.ok(files.includes("agent_knowledge/mailbox.py"));
     assert.ok(files.includes("agent_knowledge/scheduler.py"));
+    assert.ok(files.includes("agent_knowledge/adapters.py"));
+    assert.ok(files.includes("examples/mailbox-codex-claude.json"));
     assert.ok(files.includes("docs/mailboxes.md"));
     assert.ok(files.includes("bin/ak.cjs"));
     assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|validation)\.md)$/.test(file)));

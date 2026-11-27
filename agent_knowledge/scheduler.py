@@ -12,13 +12,14 @@ import subprocess
 import time
 import uuid
 
-from .coordinator import (Coordinator, client_environment, parse_output, preflight, read_json, redact,
+from .coordinator import (Coordinator, client_environment, observed_tokens, parse_output, preflight, read_json, redact,
                           run_process, source_snapshot, validate_config, write_json)
 from .errors import Conflict, KnowledgeError, ProcessNotStarted
 from .locking import scheduler_lock, serialized
 from .mailbox import ACTIVE, enqueue
 from .service import Identity, Service
 from .store import RecordStore
+from .adapters import invocation
 
 
 def process_identity(pid):
@@ -50,7 +51,7 @@ def process_identity(pid):
 
 def instruction(state, previous=None, proposal=None):
     phase = state["phase"]
-    return dict(recipient_role="deepseek" if phase == "author" else "antigravity",
+    return dict(recipient_role=state["config"][phase]["kind"],
                 message_type=("initial" if state["round"] == 1 else "revision") if phase == "author" else "review",
                 proposal_id=proposal["id"] if proposal else f"{state['id']}-r{state['round']}-proposal",
                 candidate_commit=proposal["candidate"] if proposal else None,
@@ -245,11 +246,7 @@ class Scheduler(Coordinator):
         prompt = self.prompt()
         (self.directory / (attempt["id"] + ".prompt.txt")).write_text(prompt, encoding="utf-8")
         client = self.config[self.state["phase"]]
-        argv = list(client["command"])
-        if client["kind"] == "deepseek":
-            argv += ["--profile", client.get("profile", "headless")] + client.get("args", []) + ["--json", "--approval-policy", "never", "-"]
-        else:
-            argv += client.get("args", []) + ["--output-format", "json", "-p", prompt]
+        argv, stdin = invocation(client, prompt)
         timeout = min(self.config[self.state["phase"] + "_timeout"], self.state["deadline"] - time.time())
         if timeout <= 0:
             self.lease(message, "manual", error={"code": "budget_exhausted"})
@@ -271,7 +268,7 @@ class Scheduler(Coordinator):
         try:
             if self.runner is run_process:
                 environment = client_environment(client)
-                result = self.runner(argv, client["cwd"], prompt if client["kind"] == "deepseek" else "",
+                result = self.runner(argv, client["cwd"], stdin,
                                      timeout, poll, on_started=launched, env=environment)
             else:
                 result = self.runner(argv, client["cwd"], prompt, timeout, poll)
@@ -281,7 +278,7 @@ class Scheduler(Coordinator):
                 output = parse_output(result["stdout"])
                 write_json(self.directory / (attempt["id"] + ".events.json"), output)
                 attempt.update(client_run_ids=output["client_run_ids"], usage=output["usage"])
-                self.state["tokens_observed"] += sum(max(0, u.get("total_tokens", 0)) for u in output["usage"] if type(u.get("total_tokens")) is int)
+                self.state["tokens_observed"] += observed_tokens(output)
             except (ValueError, KnowledgeError):
                 attempt["output_error"] = "Invalid structured output"
             self.save(event_type="exit")

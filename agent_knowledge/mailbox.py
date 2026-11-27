@@ -5,8 +5,9 @@ import time
 from .errors import Conflict, KnowledgeError
 from .knowledge import digest
 from .locking import serialized
+from .adapters import CLIENT_KINDS
 
-ROLES = {"deepseek", "antigravity"}
+ROLES = CLIENT_KINDS
 ACTIVE = {"pending", "retry_wait", "claimed", "running", "uncertain"}
 
 
@@ -36,6 +37,24 @@ def enqueue(run, **inputs):
 
 
 class MailboxService:
+    def list_mailbox_runs(self, space_id, recipient_role=None):
+        """Discover only runs owned by this OS identity, after the space ACL check."""
+        self.space(space_id)
+        if recipient_role is not None:
+            role_check(recipient_role)
+        result = []
+        for run in self.store.list("mailbox_run"):
+            task = self.store.get("task", run["task_id"])
+            if task["space_id"] != space_id or task["owner"] != self.identity.name:
+                continue
+            self.mailbox_run(run["state"]["id"])
+            roles = sorted({m["recipient_role"] for m in run["messages"]} | {
+                run["state"]["config"][p]["kind"] for p in ("author", "reviewer")})
+            if recipient_role is None or recipient_role in roles:
+                result.append({"run_id": run["state"]["id"], "task_id": run["task_id"],
+                               "status": run["state"]["status"], "roles": roles})
+        return result
+
     def mailbox_run(self, run_id, write=False):
         run = self.store.get("mailbox_run", run_id)
         if run.get("schema") != 1:

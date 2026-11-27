@@ -72,6 +72,21 @@ def test_request_changes_then_accept_and_no_operator_effects(run_fixture):
     assert coordinator.service.store.list("attempt") == []
 
 
+def test_legacy_execution_applies_explicit_client_environment(run_fixture, monkeypatch):
+    coordinator, document = run_fixture
+    monkeypatch.setenv("AK_TEST_ROUTE_SOURCE", "test-only-value")
+    for role in ("author", "reviewer"):
+        coordinator.config[role]["environment"] = {"AK_TEST_ROUTE_TARGET": "AK_TEST_ROUTE_SOURCE"}
+    coordinator.save()
+    client = fake_client(coordinator, document, ("accept",))
+    def run(*args, env=None):
+        assert env["AK_TEST_ROUTE_TARGET"] == "test-only-value"
+        return client(*args)
+    monkeypatch.setattr("agent_knowledge.coordinator.run_process", run)
+    coordinator.runner = run
+    assert coordinator.run()["status"] == "awaiting_operator_review"
+
+
 @pytest.mark.parametrize("verdicts,same,expected", [(("request_changes",), False, "round_limit"),
                                                   (("request_changes",), True, "no_progress"),
                                                   (("blocked",), False, "blocked")])
