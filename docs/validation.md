@@ -1,5 +1,51 @@
 # Validation status — 2026-11-07
 
+## Structured feedback and CLI revisions — 2026-11-27
+
+The feedback/coordinator tests use controlled synthetic clients and disposable SQLite/Git state.
+They are not provider-model evaluations. Coverage includes proposal/space permissions, exact
+candidate/digest binding, immutable correction history, idempotency conflicts, stale evidence,
+author retrieval through actual stdio MCP, operator tool denial, request-changes then acceptance,
+round limits, unchanged candidate trees, blocked feedback, timeout, response loss on both author
+and reviewer steps, restart reconciliation, zero-exit/no-artifact results, stop/deadline handling,
+credential/argv validation and real subprocess-tree timeout cleanup. Acceptance leaves every
+proposal pending and creates no publication attempt or grant.
+
+The initial restricted full run reported 50 passed, two PostgreSQL skips and two failures in
+existing synthetic local Git remote tests caused by Windows MSYS sandbox permissions. A
+targeted unrestricted rerun passed all 22 selected tests, including those two remote cases and
+the feedback/coordinator suite. The final unrestricted full suite passed **55 tests**, with
+**two PostgreSQL tests skipped**, in 187.48 seconds. A subsequent focused deadline check passed
+in 1.94 seconds after adding a guard against starting a client when request preparation itself
+exhausts the total deadline. Its runner assertion verifies that no process is launched.
+The npm launcher passed five checks and offline package installation passed one check, including
+the updated package documentation allowlist. No package was published.
+
+An actual **no-model** subprocess smoke in the new ignored `revision-smoke-20261127` session
+discovered 15 MCP tools, appended and retrieved explicitly transport-only `blocked` feedback,
+and denied `review`. The seed proposal remained `pending/pending`; accepted knowledge was not
+published. `stdio-feedback-smoke.json` records the protocol transcript, exit code and tool list.
+
+The authorized real double-client smoke is **blocked before model execution**. Neither `dsh`
+nor `agy` was found through sandbox or real-user command discovery. Read-only package inspection
+found Harness Desktop 0.2.2-rc.5 and Antigravity Desktop 2.35.2, which are not evidence of standalone
+CLI availability. Therefore installed CLI `--help`, CLI authentication, selected model entitlement,
+headless MCP loading and real author/reviewer model behavior remain unverified. Current official
+headless/CLI documentation was inspected; no undocumented desktop entry point, UI automation,
+credential copying or permission bypass was attempted. Provider-model calls: **0**; completed
+real rounds: **0**, configured maximum: **2**.
+
+The isolated session keeps `loop.json`, `run/run.json` (`blocked_preflight`), `run/preflight.json`
+and `validation.json` for inspection. CLI `resume` rechecks preflight; because the total deadline
+is durable, a substantially delayed installation/login requires a fresh run directory. All original
+opt-population-team records and source/results were preserved. Read-only database inspection
+confirmed the latest historical proposal was `1dc3b6dd-3f83-4823-8d1b-0a0cb548f1f7`, still pending,
+with its external request-changes recommendation; it was not imported as current feedback.
+
+These results do not establish separate authenticated identities, cross-machine operation,
+PostgreSQL compatibility, a monetary cost cap, or enforced isolation against same-account code.
+See [configuration and recovery](revision-loop.md).
+
 ## Local team fixture — 2026-11-27
 
 The clean opt-population-reconstruct source at `c4e7648039190825f0a8a2db2c8ed1c0b35d4747` was captured into a separate local text snapshot. Four source-backed seed documents were reviewed under the user's local test setup authorization and published only to the dedicated local knowledge repository. Four focused unittest checks passed for MCP evidence schema types, revision pinning, accepted/draft isolation, configuration state pinning, prompt rendering and refusal to overwrite a session.

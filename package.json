@@ -13,6 +13,7 @@
     "docs/workflow.md",
     "docs/design.md",
     "docs/local-team-test.md",
+    "docs/revision-loop.md",
     "docs/validation.md",
     "pyproject.toml"
   ],

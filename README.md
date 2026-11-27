@@ -12,6 +12,19 @@ python -m agent_knowledge --help
 
 Run in a trusted OS account with private filesystem permissions. This version is a local application; it has no authenticated multi-user network service.
 
+### Local revision CLI
+
+The optional revision coordinator requires the standalone DeepSeek Harness and Antigravity CLIs,
+each configured with the same local stdio MCP state. See [configuration and usage](docs/revision-loop.md).
+
+```powershell
+python -m agent_knowledge.coordinator preflight --config .local/loop.json
+python -m agent_knowledge.coordinator start --config .local/loop.json --run-dir .local/loop-run
+python -m agent_knowledge.coordinator resume --run-dir .local/loop-run
+python -m agent_knowledge.coordinator status --run-dir .local/loop-run
+python -m agent_knowledge.coordinator stop --run-dir .local/loop-run
+```
+
 ### npm installation
 
 Node.js 22+, Python 3.12+ and Git are required for the npm entry point. The npm package bundles the Python application and starts it directly; SQLite mode needs no pip installation. Python remains the runtime, and optional Python dependencies such as psycopg must still be installed into the selected interpreter.
@@ -45,6 +58,8 @@ After installing the archive, configure a stdio MCP host to execute `ak` with ar
 ## Structure
 
 - `agent_knowledge/service.py`: shared application workflows and access checks.
+- `agent_knowledge/feedback.py`: structured advisory issue validation and schema.
+- `agent_knowledge/coordinator.py`: bounded CLI author/reviewer runs and recovery.
 - `agent_knowledge/store.py`: versioned SQLite/PostgreSQL storage and event history.
 - `agent_knowledge/knowledge.py`: Markdown schema, immutable snapshots and Git publication.
 - `agent_knowledge/client.py`, `cli.py`, `mcp.py`: shared client, operator CLI and stdio MCP.
@@ -90,7 +105,7 @@ Run the guidance-mode MCP server by configuring a host to launch the following c
 python -m agent_knowledge --state .local/state.sqlite mcp
 ```
 
-The server supports the pinned MCP `2025-06-18` stdio protocol. It exposes task, retrieval, draft, proposal and offer tools; review, publication grants and model-load acknowledgements are excluded. Installing MCP does not automatically instrument the host.
+The server supports the pinned MCP `2025-06-18` stdio protocol. It exposes task, retrieval, proposal, structured feedback and offer tools; review, publication grants and model-load acknowledgements are excluded. Installing MCP does not automatically instrument the host.
 
 Back up and restore into a new destination:
 
@@ -101,8 +116,5 @@ python -m agent_knowledge restore .local/restored --source .local/backups/demo
 
 For PostgreSQL, install `.[postgres,test]`, set `AK_DATABASE_URL` for application use, and `AK_TEST_POSTGRES` to an isolated test database for backend contract tests. Do not commit DSNs. PostgreSQL does not enable multi-host operation; its backup requires a separate `pg_dump` workflow.
 
-## Project progress
-
-Version 0.1 implements local reviewed knowledge publication, fixed-snapshot FTS/relationship retrieval, collaboration state, context offers, an Ollama host adapter, stdio MCP and SQLite backup/restore. The application source repository is [agent-knowledge-management](https://github.com/ZS912719/agent-knowledge-management). Knowledge publication code requires an explicit target-specific grant; automated tests use only disposable local bare remotes. Source-code delivery does not authorize knowledge publication, deployment or a public release.
-
-See [design and boundaries](docs/design.md) and [validation status](docs/validation.md) for tested behavior and remaining work. Semantic retrieval, notifications, Obsidian plugins, authenticated multi-user service mode and distributed PostgreSQL operation are later stages.
+See [workflow](docs/workflow.md) for operator calls, [revision CLI usage](docs/revision-loop.md)
+for client configuration and recovery, and [design](docs/design.md) for the application structure.

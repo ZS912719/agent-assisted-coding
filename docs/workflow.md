@@ -20,6 +20,12 @@ Proposals retain an exact candidate, diff, rationale, input digest and evidence 
 
 ## Review and publish
 
+Agent authors and reviewers can exchange version-bound advisory feedback through
+`submit_feedback` and `get_feedback` before operator review. Corrections append new records;
+revisions create new proposals. See [the local revision loop](revision-loop.md) for the complete
+contract, CLI configuration, bounded execution and recovery. An `accept` recommendation is
+not formal approval and cannot grant publication or invalidate evidence.
+
 ```powershell
 python -m agent_knowledge --state .local/state.sqlite review-show PROPOSAL_ID
 ```

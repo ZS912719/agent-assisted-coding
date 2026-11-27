@@ -1,5 +1,10 @@
 # Local opt-population collaboration test
 
+For structured author/reviewer feedback and the bounded **CLI** loop, use
+[revision-loop.md](revision-loop.md). Desktop setup below does not establish headless CLI
+authentication or MCP inheritance. Preserve this historical session; use a fresh destination
+without `--publish-seed` for a pending-proposal-only smoke test.
+
 This setup connects Antigravity IDE and DeepSeek Harness Desktop to the same local SQLite state and dedicated knowledge Git repository through separate stdio processes. It adds no network listener or independent client identity. Clients running under one OS account share that identity; distinct task IDs separate their work.
 
 ## Provisioning

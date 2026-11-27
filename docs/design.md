@@ -16,6 +16,14 @@ The CLI operator transport can review and grant publication. The MCP transport c
 
 ## Concurrency and publication
 
+Structured advisory feedback is an immutable schema-v1 record kind using the same serialized
+mutations and atomic record/event writes. Exact candidate/approval digest, current evidence,
+baseline and policy checks prevent stale recommendations from becoming effective. Proposal
+access remains author-or-operator; same-account role assignments add no identity assurance.
+Correction links preserve every earlier record. No schema migration or capability grant is needed.
+The [local CLI coordinator](revision-loop.md) keeps its own versioned run file and reconciles
+reserved artifact IDs after interrupted calls; it never invokes formal operator actions.
+
 Database transactions contain only SQL. A workstation process lock serializes state mutations and Git publication, while aggregate versions catch stale clients. Network and Git work happen outside database transactions. Task leases have expiry and monotonically increasing fencing tokens, independent of publication. This conservative single-workstation lock is not a distributed lock. PostgreSQL does not enable multi-host operation.
 
 Proposals are immutable; revisions create new proposals. Review binds candidate commit, input digest, and evidence version digest. `approve`, `reject`, `narrow_scope` and `request_evidence` are separate decisions; the latter two require a new narrowed/supplemented proposal. A separate grant names `local` or `remote:<configured-name>`. Remote targets require an explicit operator call; the application never grants them automatically. Broader scope is visible in the exact candidate diff and needs a fresh review.
