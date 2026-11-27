@@ -4,6 +4,11 @@ The [SQLite role mailboxes](mailboxes.md) extend the revision coordinator with a
 scheduler, independent message leases and atomic receipt/next-message transitions. Schema-v1
 run aggregates use existing records/events; task ACLs and publication authority remain unchanged.
 
+One adapter registry supplies DeepSeek, Antigravity, Codex and Claude argv contracts. Workflow
+phases remain author/reviewer, and MCP run discovery preserves private task ownership. The
+[cross-machine prerequisites](mailboxes.md#path-toward-cross-machine-collaboration) are future
+authenticated transport and worker requirements, not a deployed network capability.
+
 ## Authority
 
 The application repository contains code only. Each space points at a separate bare Git repository whose `knowledge` branch contains regular Markdown files only. An optional editor clone can be opened as an Obsidian vault. Editor changes must be submitted as proposals; saving or committing in that clone does not accept knowledge. V1 connects empty bare repositories; existing content must be imported through proposals. The database's `accepted_head` names the accepted, locally published Git history. Unreviewed candidate commits cannot be searched through the application.

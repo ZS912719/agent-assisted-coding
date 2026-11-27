@@ -1,5 +1,49 @@
 # Validation status — 2026-11-07
 
+## Four-client mailbox follow-up — 2026-11-27
+
+Current code adds a shared DeepSeek/Antigravity/Codex/Claude adapter registry, configurable
+author/reviewer routing, private MCP run discovery and provider session/token handling. These
+client availability observations supersede the earlier CLI-missing observations below.
+
+Grouped Python regression runs cover all 104 currently collected tests: **102 passed, two
+PostgreSQL checks skipped**. The main adapter/scheduler/coordinator/feedback/schema group passed
+67 tests in 448.55 seconds; workflow/storage/transport/local-fixture boundaries passed 32 with
+two skips in 217.75 seconds. Added adapter/probe checks and the legacy environment-mapping check
+passed separately. Overlapping focused reruns are not additional unique tests: the latest
+adapter suite passed 20 in 0.48 seconds, real stdio plus adapter checks passed 20 in 27.97 seconds,
+and the legacy environment check passed in 14.80 seconds. npm launcher checks passed 5/5; the
+updated offline archive test passed 1/1 and includes the adapter and Codex/Claude configuration.
+
+Simulated providers exercise Codex/Claude in both directions, DeepSeek/Codex and
+Codex/Antigravity through request-changes then acceptance, with exact routing, same candidate/
+feedback checks, no publication effects and normalized token counts. Real stdio MCP discovers
+19 tools, calls private run discovery, lists/reads the new role mailboxes and retries an original
+instruction idempotently. Unknown roles, foreign private runs and absent space access are denied.
+The existing lease/fencing, process recovery, task privacy and accepted-search tests still pass.
+
+The isolated ignored `four-client-invocation-20261127` session used a new empty source repository.
+`scripts/check_clients.py` made at most one 45-second no-tool marker attempt per compatible client:
+
+| Client | Installed CLI | Marker result | MCP/mailbox model workflow |
+| --- | --- | --- | --- |
+| Codex | 0.171.0-alpha.13.2 | Verified assistant marker, exit 0 | Not tested |
+| Antigravity | 1.5.18 | Verified final marker, exit 0 | Not tested |
+| DeepSeek Harness | 0.2.2-rc.5 | Headless started; exit 1, MISSING_CREDENTIAL for deepseek-official | Blocked |
+| Claude Code | No executable found | Not invoked | Unverified |
+
+There were three client invocation attempts and two successful model responses. DeepSeek's error
+states that the selected headless route needs credentials; no API key was printed or requested
+in chat, and no model/provider/login configuration was changed. The sandboxed launcher initially
+resolved LOCALAPPDATA into the sandbox package; checking the explicit shipped executable/script
+entry with process-only Electron mode verified real headless help. Existing IDE/Desktop settings
+were preserved. A successful marker does not certify MCP permissions or an actual feedback loop.
+
+No real proposal/feedback model cycle, cross-machine transport or independent-account isolation
+is claimed. Cross-machine worker registration/authentication and portable artifacts remain future
+requirements. No original project or historical session was modified, no shared knowledge was
+published, and the local knowledge vault is not pushed to the plugin repository.
+
 ## SQLite mailboxes and resident scheduler — 2026-11-27
 
 The implementation extends the existing structured feedback/coordinator; see

@@ -28,7 +28,7 @@ formal approval or publication. Run outcomes separately include `awaiting_operat
 `blocked`, `round_limit`, `no_progress`, `timeout`, `budget_exhausted`, and `baseline_changed`.
 An acceptance recommendation leaves review/publication pending and creates no grant.
 
-`deepseek` and `antigravity` are routing labels under the same OS account. They confer no independent
+`deepseek`, `antigravity`, `codex`, and `claude` are routing labels under the same OS account. They confer no independent
 authentication, task ownership or security isolation. Space ACLs, private task ownership, proposal
 access, candidate/digest currency and feedback association apply before dispatch and retrieval.
 Operator review/grant/publish remain excluded from MCP.
@@ -87,8 +87,10 @@ each record mutation appends an event atomically. Protect these files using OS p
 
 ## MCP discovery and messages
 
-The three new MCP tools are `send_message`, `list_mailbox(run_id, recipient_role)`, and
-`get_message(run_id, message_id)`. `send_message` accepts the run's reserved instruction only;
+MCP exposes `list_mailbox_runs(space_id, recipient_role=None)`, `send_message`,
+`list_mailbox(run_id, recipient_role)`, and `get_message(run_id, message_id)`.
+Run discovery checks space access before returning only the caller's private runs, including
+both configured participants before the first review message. `send_message` accepts the run's reserved instruction only;
 it cannot create arbitrary tasks or replace a pinned candidate. To retry an older instruction,
 pass its `business_key` and original fields: identical inputs return the original receipt,
 conflicting content is rejected. `list_mailbox` returns active work for the requested known role.
@@ -133,3 +135,70 @@ The parent cooperatively checks stop and renews leases while consuming pipes. Ab
 can leave a live child: restart inspects its identity before progressing, never launches the same
 message again, and records uncertainty when verification is impossible. No exactly-once model-call
 guarantee or adversarial same-account sandbox is claimed.
+
+## Codex and Claude Code clients
+
+Either workflow phase accepts any of `deepseek`, `antigravity`, `codex`, or `claude`. Routing follows
+`config.author.kind` and `config.reviewer.kind`; old runs retain their routing and schema. A run
+still has two serial phases, not four concurrent workers. Replace placeholders in the
+[Codex/Claude example](../examples/mailbox-codex-claude.json) and provision its space first.
+Update the installed MCP backend and refresh tool discovery in each client; the new server lists
+19 tools. Existing client tool caches and separately installed old package copies do not update
+automatically when this checkout changes.
+
+| Kind | Foreground invocation | Prompt |
+| --- | --- | --- |
+| deepseek | `dsh --profile PROFILE --json --approval-policy never -` | stdin |
+| antigravity | `agy --output-format json -p PROMPT` | argv |
+| codex | `codex exec --config 'approval_policy="never"' --sandbox read-only --json -` | stdin |
+| claude | `claude --print --output-format json --permission-mode dontAsk PROMPT` | argv |
+
+Use executable/Node command prefixes and put provider options in `args`. A Windows `.cmd` shim
+is not suitable for shell-free launch. For a bundled Electron launcher use the documented
+executable/script argv and process-only `ELECTRON_RUN_AS_NODE=1` environment mapping. Use explicit
+paths because sandboxed LOCALAPPDATA can differ. Never fall back to Desktop UI automation.
+
+Codex needs its actual CLI authentication, chosen model, trusted workspace and MCP configuration.
+Claude can load session-only MCP JSON through `args=["--mcp-config","..."]`. Preapprove only
+required tools, for example `--allowedTools Read,Glob,Grep,mcp__team-knowledge__review_packet,mcp__team-knowledge__submit_feedback`
+for a reviewer, extending the list only for its required retrieval operations. An author also
+needs evidence/propose access. `dontAsk` denies unapproved tools; it does not auto-approve them.
+The example requires this explicit permission setup before unattended execution. The adapters
+never change Desktop/IDE login, models or MCP settings. Resume/continue, remote/background and
+permission-bypass switches are rejected. Each invocation is a new foreground session; recovery
+reconciles service artifacts rather than silently resuming a provider conversation.
+
+Receipts capture Codex `thread_id`, Claude `session_id` and existing provider IDs. Observed usage
+uses reported totals or input plus output tokens; raw usage is preserved. This is not a cost cap.
+Exit 0 and provider prose do not replace exact proposal/feedback verification.
+
+References: [Codex non-interactive mode](https://learn.chatgpt.com/docs/non-interactive-mode),
+[Claude Code programmatic use](https://code.claude.com/docs/en/headless), and
+[Claude CLI reference](https://code.claude.com/docs/en/cli-reference). Installed help must also pass.
+
+```powershell
+python scripts/check_clients.py --config .local/client-probe.json --destination .local/client-help
+python scripts/check_clients.py --config .local/client-probe.json --destination .local/client-marker --invoke --timeout 45
+```
+
+Probe input is `{"clients":{"codex":{"kind":"codex","command":["codex"],"cwd":"YOUR_ISOLATED_WORKSPACE"}}}`.
+Each destination must be new. Default behavior checks help/version only. `--invoke` permits at
+most one marker call per compatible client, with no retry. Only assistant/final output confirms
+the marker, not an echoed prompt. A marker response proves model connectivity only, not MCP
+permissions or a completed mailbox workflow. Protect the redacted local receipts with OS permissions.
+
+## Path toward cross-machine collaboration
+
+Installing the stdio MCP plugin lets clients discover and inspect configured local runs. An
+operator must still provision the space/run and start the scheduler. Installation alone does
+not register a remote worker or make separate SQLite files a shared queue. Current OS ownership,
+local paths, SQLite and workstation locking remain local contracts. Never synchronize live
+SQLite/WAL files through Git or file synchronization.
+
+Further implementation needs authenticated shared transport, stable server principals and worker
+registration, server-side ACLs, and a local dispatcher on each host. Candidate/evidence references
+must be portable immutable snapshots. Remote lease/fencing/idempotency and uncertain-result
+reconciliation must preserve the existing feedback and publication boundaries. A real two-host,
+independent-account test is required before claiming cross-machine collaboration. This change
+adds none of that network infrastructure. Keep team knowledge/session data outside the plugin
+source repository; the local knowledge vault branch is not pushed with client support.
