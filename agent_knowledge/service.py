@@ -11,6 +11,7 @@ from .errors import Conflict, Denied, KnowledgeError
 from .knowledge import KnowledgeRepo, digest, render, validate
 from .store import encode
 from .locking import serialized
+from .mailbox import MailboxService
 
 POLICY = {"version": 1, "review_transport": "local_os_operator", "separate_publication_grant": True, "scope": "single_workstation", "evidence_change_revokes_approval": True}
 
@@ -44,7 +45,7 @@ class Identity:
         return cls(name, operator, adapter)
 
 
-class Service:
+class Service(MailboxService):
     def __init__(self, store, identity):
         self.store = store
         self.identity = identity

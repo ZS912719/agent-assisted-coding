@@ -6,6 +6,8 @@ from .errors import Denied, KnowledgeError
 
 AGENT_METHODS = {"start_task", "task", "update_task", "claim_task", "restart_task", "evidence", "search", "impact", "propose", "proposal", "review_packet", "announce", "load_offer", "submit_feedback", "get_feedback"}
 OPERATOR_METHODS = AGENT_METHODS | {"create_space", "invalidate", "review", "grant", "publish"}
+AGENT_METHODS.update({"send_message", "get_message", "list_mailbox"})
+OPERATOR_METHODS.update(AGENT_METHODS)
 
 
 class Client:
@@ -40,6 +42,10 @@ class Client:
                 properties["supersedes"] = {"type": ["string", "null"], "minLength": 1}
                 for key in ("feedback_id", "proposal_id", "candidate_commit", "approval_digest"):
                     properties[key]["minLength"] = 1
+            if name == "send_message":
+                properties["recipient_role"]["enum"] = ["deepseek", "antigravity"]
+                for key in ("candidate_commit", "candidate_digest", "feedback_id", "causation_id", "business_key"):
+                    properties[key]["type"] = ["string", "null"]
             tools.append({"name": name, "description": f"Knowledge service: {name}. OS identity and server ACLs apply. Guidance mode does not enforce context loading.", "inputSchema": {"type": "object", "properties": properties, "required": [key for key, value in parameters.items() if value.default is inspect.Parameter.empty], "additionalProperties": False}})
             if name == "submit_feedback":
                 tools[-1]["inputSchema"]["allOf"] = [{"if": {"properties": {"recommendation": {"const": "request_changes"}}},

@@ -1,5 +1,39 @@
 # Implementation prompts
 
+## SQLite role mailboxes and one local scheduler — 2026-11-27
+
+> Inspect clean/dirty Git state and preserve existing work. Read team-knowledge-vault architecture,
+> feedback/revision and context-index notes with git show, then trace service/store/locking,
+> client/MCP/CLI, coordinator, tests and local-team docs. Extend the existing structured feedback
+> and Coordinator rules rather than creating another feedback protocol. Persist two logical role
+> queues (deepseek author and antigravity reviewer) in an explicit schema-1 SQLite run aggregate
+> using existing records/events CAS. Preserve private OS task ownership, space/proposal ACLs,
+> exact candidate/digest/feedback associations and historical immutable instructions. Include
+> business idempotency, correlation/causation IDs, bounded attempts, independent message leases,
+> availability, increasing fences and structured receipts/errors. Commit state/event changes and
+> receipt/next-message handoff together; reconcile service artifacts after interruption using
+> deterministic reserved IDs. Extend Coordinator via a SQLite-backed Scheduler, retain legacy
+> run-file recovery and route new coordinator CLI starts to the scheduler. Provide create,
+> preflight, resident run, single step, dry-run, status, stop, resume and cancel. Use a separate
+> fail-fast scheduler lock, short service mutation locks, argv child launches, pipe consumption,
+> heartbeat renewals, deadlines and process-tree termination. Record PID plus OS creation time;
+> live/unknown processes block progress, ambiguous launch windows require explicit exited-tree
+> confirmation, and missing artifacts never trigger automatic paid replay. Reuse exact feedback,
+> request-changes/accept/blocked, unchanged-tree detection and round/budget limits. Keep review,
+> grant and publish operator-only. Inspect actual installed CLI help and official documentation;
+> never change Desktop/IDE settings, use UI injection, overwrite historical sessions or modify the
+> original opt-population repository. Test simulated providers and actual stdio/process plumbing
+> separately, then perform no-model preflight in a fresh local session. Only if compatible CLI,
+> login, model and MCP permissions exist, run at most two real read-only audit rounds with pending
+> proposals. Otherwise record blockers and zero real calls. Update usage/design/workflow/testing
+> docs, ignored Chinese LOCAL_PROGRESS.md and the vault/context index; make focused English
+> Conventional Commits, retain a development branch, and never push, publish packages, install
+> startup services, add networking/authentication or update Codex long-term memory.
+
+Implementation stages: first add the mailbox service/transport contract; then add the scheduler,
+shared subprocess extension and regression coverage; finally record deployment and verification
+evidence and update the knowledge branch without overwriting its existing history.
+
 ## Structured feedback and bounded local revision runs — 2026-11-27
 
 > Inspect current Git state, callers, service/storage/client/MCP/CLI/locking code, tests, local-team scripts and design/workflow documentation. Read relevant team-knowledge-vault notes with git show and inspect the four historical opt-population-team reports without editing them or the original source project. Implement immutable, idempotent structured advisory feedback bound to proposal ID, exact candidate commit and approval digest, with server identity/time, stable actionable issues, evidence references, limitations and explicit correction links. Preserve existing proposal/space access and operator boundaries. Reuse schema-v1 records/events without a destructive migration. Expose accurate MCP schemas and proposal-scoped discovery including effective and superseded records. Implement a durable local CLI coordinator for DeepSeek Harness headless and Antigravity CLI, using explicit argv/profile/model/workspace configuration and actual help/version preflight. Default to three author-review rounds; enforce step/total timeouts, stable attempt/artifact IDs, stop/status/resume, source/knowledge baseline checks, no-progress detection, artifact verification, usage capture and conservative uncertain-call reconciliation without automatic paid replay. Never approve, grant, invalidate or publish. Test simulated client outcomes separately from real stdio transports and provider-model calls. After simulation and no-model preflight, allow at most two real read-only audit rounds in a new isolated session only if supported CLIs, authentication and permissions exist. Preserve all original client model settings and historical artifacts. Update English docs, this reproducible prompt, ignored Chinese LOCAL_PROGRESS.md and the knowledge vault/context index; make focused local Conventional Commits, restore a development branch, and do not push, publish packages, deploy services or update Codex long-term memory.
