@@ -1,5 +1,25 @@
 # Implementation prompts
 
+## Configure Codex global knowledge MCP — 2026-11-28
+
+> Configure only Codex's user-level knowledge MCP, excluding Antigravity, DeepSeek and Claude.
+> Inspect the supported CLI and existing settings without exposing credentials. Provision a new
+> independent local database and empty private space instead of reusing historical test sessions.
+> Back up the user configuration, add team-knowledge with explicit Node/Python/launcher paths and
+> consistent --state/AK_DATABASE_URL binding, and preserve every existing model, auth and MCP
+> setting. Verify CLI registration, actual stdio discovery and read-only mailbox/search calls;
+> do not start models, change approval policy, import/publish knowledge or push the vault.
+
+Result: global `team-knowledge` is registered in the user's Codex config. Its local data lives
+under ignored `.local/global-knowledge/`, with empty space `local-team` and a separate knowledge
+Git repository. CLI readback, 19-tool stdio discovery, `list_mailbox_runs` and `search` succeeded.
+The Codex CLI unexpectedly dropped existing `node_repl.args` while saving; the original settings
+were restored byte-for-byte as a prefix, followed by only the new entry, and semantic equality
+was rechecked. Existing model/auth/other MCP settings and other clients are unchanged. Protected
+local backups, installation report and transcript remain ignored. Model calls/publications: zero.
+Reload MCP or restart Codex to expose the new server in subsequent sessions. No application code
+changed; verification used the actual registered command rather than a simulated client.
+
 ## Recheck DeepSeek after local credential setup — 2026-11-27
 
 > Exclude Claude Code. Retry the existing DeepSeek headless profile and provider route once in a
