@@ -17,6 +17,19 @@ class ClientSchemaTests(unittest.TestCase):
             self.assertEqual(schema["properties"]["reference"]["type"], "object")
             self.assertEqual(schema["properties"]["limitations"], {"type": "array", "items": {"type": "string"}})
 
+    def test_mailbox_run_role_schema_is_non_nullable_and_optional(self):
+        with tempfile.TemporaryDirectory() as folder:
+            service = Service(RecordStore(Path(folder) / "state.sqlite"), Identity("tester"))
+            schemas = {item["name"]: item["inputSchema"] for item in Client(service, agent=True).schemas()}
+            self.assertEqual(len(schemas), 19)
+            role = {"type": "string", "enum": ["antigravity", "claude", "codex", "deepseek"]}
+            run_schema = schemas["list_mailbox_runs"]
+            self.assertEqual(run_schema["properties"]["recipient_role"], role)
+            self.assertEqual(run_schema["required"], ["space_id"])
+            mailbox_schema = schemas["list_mailbox"]
+            self.assertEqual(mailbox_schema["properties"]["recipient_role"], role)
+            self.assertIn("recipient_role", mailbox_schema["required"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -49,8 +49,8 @@ class Client:
                     properties[key]["type"] = ["string", "null"]
             if name in {"list_mailbox", "list_mailbox_runs"}:
                 from .adapters import CLIENT_KINDS
-                properties["recipient_role"] = {"type": ["string", "null"] if name == "list_mailbox_runs" else "string",
-                                                "enum": sorted(CLIENT_KINDS) + ([None] if name == "list_mailbox_runs" else [])}
+                # Some MCP hosts drop tools with nullable enums; omit the optional role to list all roles.
+                properties["recipient_role"] = {"type": "string", "enum": sorted(CLIENT_KINDS)}
             tools.append({"name": name, "description": f"Knowledge service: {name}. OS identity and server ACLs apply. Guidance mode does not enforce context loading.", "inputSchema": {"type": "object", "properties": properties, "required": [key for key, value in parameters.items() if value.default is inspect.Parameter.empty], "additionalProperties": False}})
             if name == "submit_feedback":
                 tools[-1]["inputSchema"]["allOf"] = [{"if": {"properties": {"recommendation": {"const": "request_changes"}}},

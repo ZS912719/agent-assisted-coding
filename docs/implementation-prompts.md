@@ -1,5 +1,24 @@
 # Implementation prompts
 
+## Make mailbox run discovery host-compatible — 2026-11-29
+
+> Recheck the clean worktree and the current mailbox/MCP schemas. Change only the agent-facing
+> `list_mailbox_runs` input schema so `recipient_role` is an optional non-null string enum of
+> deepseek, antigravity, codex and claude; callers omit it to list all roles. Keep the service
+> signature, space ACL, private-run filtering, reserved instructions and message behavior
+> unchanged. Add a focused regression asserting the agent transport still lists 19 tools, the
+> role enum contains no null, and `recipient_role` remains optional only on `list_mailbox_runs`.
+> Run the focused schema test, the mailbox/scheduler suite and a real stdio schema check. Document
+> the omission semantics, record the change in `LOCAL_PROGRESS.md` and the local vault, and commit
+> locally; do not start models, mutate live mailbox state, push, or publish.
+
+Result: `list_mailbox_runs.recipient_role` now exposes a non-null four-role enum and remains
+optional; no service, ACL, workflow or message behavior changed. The focused schema test passed
+2/2 and the scheduler/mailbox suite passed 26/26 in 449.12 seconds. A new stdio process listed 19
+tools, returned the non-null schema, and accepted both the omitted role and `deepseek` role
+against a read-only state copy. The already-running DSH MCP connection keeps its previous schema
+until the client reloads or restarts the server.
+
 ## Configure Codex global knowledge MCP — 2026-11-28
 
 > Configure only Codex's user-level knowledge MCP, excluding Antigravity, DeepSeek and Claude.

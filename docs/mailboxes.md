@@ -89,6 +89,8 @@ each record mutation appends an event atomically. Protect these files using OS p
 
 MCP exposes `list_mailbox_runs(space_id, recipient_role=None)`, `send_message`,
 `list_mailbox(run_id, recipient_role)`, and `get_message(run_id, message_id)`.
+`list_mailbox_runs` advertises `recipient_role` as a non-null string enum; omit the optional role
+to list every role. This keeps the tool visible to hosts that reject nullable enums.
 Run discovery checks space access before returning only the caller's private runs, including
 both configured participants before the first review message. `send_message` accepts the run's reserved instruction only;
 it cannot create arbitrary tasks or replace a pinned candidate. To retry an older instruction,
