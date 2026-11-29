@@ -31,6 +31,8 @@ def main(argv=None):
     review.add_argument("proposal")
     team_review = commands.add_parser("team-review", help="Display the exact preflight, inbox and digest for human approval")
     team_review.add_argument("check")
+    configure = commands.add_parser("configure", help="Open the local MCP plugin settings window")
+    configure.add_argument("--space-id", help="Initially selected managed project")
     host = commands.add_parser("host", help="Send exact context to local Ollama and record a receipt")
     host.add_argument("--offer", required=True)
     host.add_argument("--model", required=True)
@@ -56,6 +58,10 @@ def main(argv=None):
             if args.command == "mcp":
                 from .mcp import serve
                 serve(service)
+                return 0
+            if args.command == "configure":
+                from .settings import show_settings
+                show_settings(service, args.space_id)
                 return 0
             if args.command == "call":
                 data = sys.stdin.read() if args.input == "-" else Path(args.input).read_text(encoding="utf-8-sig")

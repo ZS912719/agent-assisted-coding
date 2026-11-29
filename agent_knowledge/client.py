@@ -25,6 +25,7 @@ TEAM_DESCRIPTIONS = {
 AGENT_METHODS.update(TEAM_METHODS)
 OPERATOR_METHODS.update(AGENT_METHODS)
 OPERATOR_METHODS.update({"configure_team", "confirm_membership", "inspect_work", "decide_work", "reconcile_work"})
+OPERATOR_METHODS.add("configure_unattended")
 
 
 class Client:

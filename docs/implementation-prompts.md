@@ -1,5 +1,37 @@
 # Implementation prompts
 
+## Expose optional unattended scheduling in a local configuration GUI — 2026-11-29
+
+> Correct the earlier blanket exclusion of unattended scheduling: make it a default-off option
+> for managed local collaboration, exposed in a plugin configuration GUI. Inspect the current
+> task/role approval, scheduler/legacy coordinator, worker environment, process cancellation,
+> package and tests; read local vault notes with git show. Verify what existing host MCP settings
+> UIs actually provide using official product documentation, and distinguish connection settings
+> from this plugin's business configuration. Use a dependency-free Python/Tk local operator
+> window with project selection, persistent toggle, reason, Save and Reload; provide a CLI
+> fallback when Tk/display is unavailable. Do not assume an arbitrary checkbox can be injected
+> into every host. Store consent with a revision; reject stale policy edits without treating
+> ordinary progress/heartbeat updates as conflicting policy changes. Let a human's concrete
+> scheduler create command approve only its exact bounded config, source baseline, participants,
+> feature/scope and budgets. Require distinct confirmed local author/reviewer IDs and capabilities,
+> reuse duplicate registration and preserve unresolved work. Gate workers by phase, config digest,
+> role, deadline and consent revision; inherit the exact worker agent ID. Revocation must stop new
+> dispatch and deny further MCP writes while normal process polling requests child-tree shutdown.
+> Off then On must not revive old approvals. Preserve uncertain-call/no-automatic-replay, human
+> external-instruction approval, advisory/publication boundaries, operator-only setting changes,
+> readable progress records and idempotent completion broadcasts. Retain legacy reads and status/
+> stop/cancel, keep old file-state coordinators excluded, and do not start models on GUI Save.
+> Add functional Tk widget/controller, actual stdio worker-permission, bounded cycle, role/scope,
+> duplicate, phase, cancellation/revocation and offline-package checks. Update English deployment
+> docs and prompt/results, ignored Chinese LOCAL_PROGRESS.md and the local-only knowledge vault;
+> make focused Conventional Commits. Preserve installed clients, real databases, credentials and
+> source projects; do not call models, install startup services or deploy networking/cloud services.
+
+Result: the GUI is opened through `ak configure`; the same policy is readable through MCP
+`team_status` and writable only through the local operator transport. See
+[unattended settings](unattended-settings.md) for launch, concrete task approval and revocation.
+Final checks are recorded in [validation](validation.md).
+
 ## Implement human-approved onboarding and duplicate-aware team development — 2026-11-29
 
 > Implement the first stage of out-of-box collaboration, following the discussed design: require

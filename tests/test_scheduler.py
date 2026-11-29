@@ -42,8 +42,8 @@ def test_managed_team_requires_stopped_scheduler_and_blocks_old_execution(schedu
             operator.configure_team("demo", "Managed work")
     assert operator._team("demo") is None
     operator.configure_team("demo", "Managed work")
-    with pytest.raises(Denied):
-        scheduler.reload()
+    scheduler.reload()  # Reading history remains available after conversion.
+    assert scheduler.step()["status"] == "authorization_required"
     directory = scheduler.directory.parent / "forbidden-managed-run"
     with pytest.raises(Denied):
         Scheduler.create(directory, scheduler.config)

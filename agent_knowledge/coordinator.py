@@ -254,11 +254,14 @@ class Coordinator:
         return (self.directory / "STOP").exists()
 
     def baseline_valid(self):
-        self.service.refuse_managed_scheduler(self.config["space_id"])
+        self.authorize_execution()
         space = self.service.space(self.config["space_id"])
         return (source_snapshot(self.config["source"]) == self.state["baseline"]["source"]
                 and space["accepted_head"] == self.state["baseline"]["knowledge"]
                 and KnowledgeRepo(space["repository"]).head() == space["accepted_head"])
+
+    def authorize_execution(self):
+        self.service.refuse_managed_scheduler(self.config["space_id"])
 
     def ids(self):
         prefix = f"{self.state['id']}-r{self.state['round']}"
