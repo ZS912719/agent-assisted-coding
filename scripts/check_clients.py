@@ -28,6 +28,10 @@ def response_text(kind, output):
             texts.append(event.get("response", ""))
         elif kind == "claude" and event.get("type") == "result":
             texts.append(event.get("result", ""))
+        elif kind == "opencode" and event.get("type") == "text":
+            part = event.get("part", {})
+            if isinstance(part, dict) and part.get("type") == "text":
+                texts.append(part.get("text", ""))
         elif kind == "deepseek":
             for message in (event, event.get("message", {})):
                 if isinstance(message, dict) and message.get("role") == "assistant":

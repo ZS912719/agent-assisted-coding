@@ -31,7 +31,10 @@ def test_argv_and_help_contract(tmp_path, kind):
         assert "--json" in argv and argv[-1] == "-"
     else:
         assert stdin == "" and argv[-1] == prompt
-        assert "--output-format" in argv
+        assert ("--format" if kind == "opencode" else "--output-format") in argv
+    if kind == "opencode":
+        assert argv[1:3] == ["run", "--standalone"]
+        assert argv[-4:-1] == ["--format", "json", "--"]
     if kind == "codex":
         assert argv[1] == "exec" and argv[argv.index("--sandbox") + 1] == "read-only"
     if kind == "claude":
@@ -85,3 +88,36 @@ def test_probe_does_not_accept_echoed_prompt_as_a_response():
     from scripts.check_clients import MARKER, response_text
     assert response_text("codex", {"events": [{"type": "user", "text": MARKER}]}) == ""
     assert response_text("deepseek", {"events": [{"type": "final", "text": MARKER}]}) == MARKER
+
+
+@pytest.mark.parametrize("args", [["--session", "old"], ["-s", "old"], ["-c"], ["--fork"],
+    ["--attach=x"], ["--server", "http://localhost"], ["--auto"], ["--command", "custom"],
+    ["--dir", "elsewhere"], ["--format=text"], ["--worktree"], ["--"], ["run"],
+    ["--model"], ["--model="], ["--model", "--auto"], ["--agent=--auto"]])
+def test_opencode_cannot_replace_fresh_local_foreground_contract(tmp_path, args):
+    value = config(tmp_path, "opencode")
+    value["author"]["args"] = args
+    with pytest.raises(KnowledgeError):
+        validate_config(value)
+
+
+def test_opencode_literal_prompt_usage_and_marker(tmp_path):
+    from scripts.check_clients import MARKER, response_text
+    value = config(tmp_path, "opencode")
+    value["author"]["args"] = ["--model=provider/model", "--agent", "reviewer", "--title", "audit"]
+    validate_config(value)
+    prompt = '--auto "$()" 检查'
+    argv, stdin = invocation(value["author"], prompt)
+    assert argv[-2:] == ["--", prompt] and stdin == ""
+    events = [dict(type="text", sessionID="oc", part=dict(type="text", text=MARKER)),
+              dict(type="step_finish", sessionID="oc", part=dict(type="step-finish",
+                   sessionID="oc", tokens=dict(total=20, input=3, output=2, reasoning=1,
+                                                cache=dict(read=15, write=0))))]
+    output = parse_output("\n".join(json.dumps(e) for e in events))
+    assert output["client_run_ids"] == ["oc"] and observed_tokens(output) == 20
+    assert output["usage"] == [events[1]["part"]["tokens"]]
+    assert response_text("opencode", output) == MARKER
+    assert response_text("opencode", {"events": [dict(type="user", part=dict(type="text", text=MARKER))]}) == ""
+    del events[1]["part"]["tokens"]["total"]
+    assert observed_tokens(parse_output(json.dumps(events))) == 20
+    assert observed_tokens(parse_output(json.dumps(events[:1]))) == 0

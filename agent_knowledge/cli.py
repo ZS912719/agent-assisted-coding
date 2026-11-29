@@ -33,6 +33,9 @@ def main(argv=None):
     team_review.add_argument("check")
     configure = commands.add_parser("configure", help="Open the local MCP plugin settings window")
     configure.add_argument("--space-id", help="Initially selected managed project")
+    opencode = commands.add_parser("opencode-config", help="Print an OpenCode MCP config fragment without changing settings")
+    opencode.add_argument("--server-name", default="team-knowledge")
+    opencode.add_argument("--config-version", type=int, choices=(1, 2), default=2)
     host = commands.add_parser("host", help="Send exact context to local Ollama and record a receipt")
     host.add_argument("--offer", required=True)
     host.add_argument("--model", required=True)
@@ -44,7 +47,10 @@ def main(argv=None):
             command.add_argument("--source", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "restore":
+        if args.command == "opencode-config":
+            from .opencode import build_config
+            result = build_config(args.state, args.agent_id, args.server_name, args.config_version)
+        elif args.command == "restore":
             result = restore(args.source, args.destination)
         else:
             import os

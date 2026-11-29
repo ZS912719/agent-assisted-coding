@@ -393,7 +393,8 @@ def test_legacy_coordinator_obeys_same_scheduler_lock(scheduled):
 
 
 @pytest.mark.parametrize("author,reviewer", [("codex", "claude"), ("claude", "codex"),
-                                           ("deepseek", "codex"), ("codex", "antigravity")])
+                                           ("deepseek", "codex"), ("codex", "antigravity"),
+                                           ("opencode", "codex"), ("deepseek", "opencode")])
 def test_configurable_client_roles_and_mcp_discovery(run_fixture, author, reviewer):
     coordinator, document = run_fixture
     config = copy.deepcopy(coordinator.config)
@@ -434,13 +435,13 @@ def test_configurable_client_roles_and_mcp_discovery(run_fixture, author, review
     assert scheduler.state["tokens_observed"] == 20
     assert all(p["review_status"] == p["publication_status"] == "pending" for p in scheduler.store.list("proposal"))
     schemas = {s["name"]: s["inputSchema"] for s in Client(scheduler.service, agent=True).schemas()}
-    assert schemas["send_message"]["properties"]["recipient_role"]["enum"] == ["antigravity", "claude", "codex", "deepseek"]
+    assert schemas["send_message"]["properties"]["recipient_role"]["enum"] == ["antigravity", "claude", "codex", "deepseek", "opencode"]
     assert "list_mailbox_runs" in schemas
-    if (author, reviewer) == ("codex", "claude"):
+    if (author, reviewer) in {("codex", "claude"), ("opencode", "codex")}:
         first = run["messages"][0]
         instructions = {k: first[k] for k in run["instruction"]}
-        calls = [("list_mailbox_runs", {"space_id": "demo", "recipient_role": "codex"}),
-                 ("list_mailbox", {"run_id": scheduler.run_id, "recipient_role": "claude"}),
+        calls = [("list_mailbox_runs", {"space_id": "demo", "recipient_role": author}),
+                 ("list_mailbox", {"run_id": scheduler.run_id, "recipient_role": reviewer}),
                  ("get_message", {"run_id": scheduler.run_id, "message_id": first["message_id"]}),
                  ("send_message", dict(run_id=scheduler.run_id, business_key=first["business_key"], **instructions))]
         messages = [{"id": 1, "method": "initialize"}, {"method": "notifications/initialized"},

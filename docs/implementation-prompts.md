@@ -1,5 +1,30 @@
 # Implementation prompts
 
+## Add OpenCode MCP configuration and mailboxes — 2026-11-30
+
+> Adapt the team-knowledge MCP plugin for OpenCode and provide its mailbox interface without
+> affecting existing functionality. Trace the adapter registry, CLI/preflight, process lifecycle,
+> structured output, routing/schema generation, team inbox/approval and npm packaging; read the
+> relevant local vault using git show. Check official OpenCode documentation and installed help.
+> Reuse the shared stdio server, queues and managed-team workflow. Add an explicit side-effect-free
+> OpenCode configuration generator usable from Python and the packed npm launcher, binding local
+> state and a stable logical worker ID, and distinguish V1/V2 MCP formats. Support OpenCode 2 as
+> either scheduler participant with a fresh standalone foreground server, literal argv/JSONL,
+> no automatic approval and no resume/server/workspace/command overrides. Retain session IDs and
+> observed usage. Keep all four existing adapters and their defaults, schema-v1 history, ACLs,
+> idempotency, fencing, duplicate checks, work approval, uncertain recovery and publication limits.
+> Add focused literal-argv/configuration/real-stdio/inbox and both-phase scheduler regressions,
+> validate the independently installed npm archive, and run the existing suite. Test actual
+> OpenCode connection in an isolated no-model workspace if possible. Preserve host settings,
+> credentials, real databases and existing sessions; do not call providers, publish or push.
+> Update English usage/prompt/results, ignored Chinese LOCAL_PROGRESS.md and the local vault/index;
+> commit focused changes with English Conventional Commits.
+
+Approach: extend the existing client registry and shared output parser; expose `ak opencode-config`
+as a read-only JSON-fragment builder and package the OpenCode guide/managed example. The existing
+`team_inbox` is the logical-worker mailbox; legacy run mailboxes route by the new `opencode` kind.
+Validation results are recorded in [validation](validation.md).
+
 ## Expose optional unattended scheduling in a local configuration GUI — 2026-11-29
 
 > Correct the earlier blanket exclusion of unattended scheduling: make it a default-off option

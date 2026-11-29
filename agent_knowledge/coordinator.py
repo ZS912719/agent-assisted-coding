@@ -187,7 +187,7 @@ def parse_output(text):
             for key, item in value.items():
                 if key in {"usage", "tokenUsage"} and isinstance(item, dict):
                     usage.append(item)
-                if key in {"session_id", "sessionId", "conversation_id", "thread_id"} and isinstance(item, str):
+                if key in {"session_id", "sessionId", "sessionID", "conversation_id", "thread_id"} and isinstance(item, str):
                     sessions.append(item)
                 if isinstance(item, (dict, list)):
                     visit(item)
@@ -195,6 +195,11 @@ def parse_output(text):
             for item in value:
                 visit(item)
     visit(events)
+    for event in events:
+        if event.get("type") == "step_finish":
+            part = event.get("part")
+            if isinstance(part, dict) and isinstance(part.get("tokens"), dict):
+                usage.append(part["tokens"])
     return {"events": events, "usage": usage, "client_run_ids": sorted(set(sessions))}
 
 
@@ -206,6 +211,14 @@ def observed_tokens(output):
             total += max(0, item["total_tokens"])
         elif all(type(item.get(key)) is int and item[key] >= 0 for key in ("input_tokens", "output_tokens")):
             total += item["input_tokens"] + item["output_tokens"]
+        elif type(item.get("total")) is int:
+            total += max(0, item["total"])
+        elif all(type(item.get(key)) is int and item[key] >= 0 for key in ("input", "output")):
+            total += item["input"] + item["output"]
+            cache = item.get("cache", {})
+            if isinstance(cache, dict):
+                total += sum(cache[key] for key in ("read", "write")
+                             if type(cache.get(key)) is int and cache[key] >= 0)
     return total
 
 
