@@ -219,6 +219,7 @@ class Coordinator:
         self.config = self.state["config"]
         validate_config(self.config)
         self.service = Service(RecordStore(self.config["state"]), Identity.local())
+        self.service.refuse_managed_scheduler(self.config["space_id"])
         self.runner = runner
 
     @classmethod
@@ -230,9 +231,10 @@ class Coordinator:
         for role in ("author", "reviewer"):
             config[role]["cwd"] = str(Path(config[role]["cwd"]).resolve())
         directory = Path(directory).resolve()
-        directory.mkdir(parents=True, exist_ok=False)
         service = Service(RecordStore(config["state"]), Identity.local())
+        service.refuse_managed_scheduler(config["space_id"])
         space = service.space(config["space_id"], True)
+        directory.mkdir(parents=True, exist_ok=False)
         baseline = {"source": source_snapshot(config["source"]), "knowledge": space["accepted_head"]}
         state = {"schema": 1, "id": uuid.uuid4().hex, "config": config, "baseline": baseline,
                  "deadline": time.time() + config["total_timeout"], "status": "blocked_preflight" if require_preflight else "ready", "round": 1,
@@ -252,6 +254,7 @@ class Coordinator:
         return (self.directory / "STOP").exists()
 
     def baseline_valid(self):
+        self.service.refuse_managed_scheduler(self.config["space_id"])
         space = self.service.space(self.config["space_id"])
         return (source_snapshot(self.config["source"]) == self.state["baseline"]["source"]
                 and space["accepted_head"] == self.state["baseline"]["knowledge"]

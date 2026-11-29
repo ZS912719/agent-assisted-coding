@@ -32,6 +32,12 @@ Result: implementation and verification are recorded with the delivery commits a
 [team onboarding](team-onboarding.md). Exact test outcomes are maintained in
 [validation](validation.md).
 
+Delivery stage 1: `924660c` adds the team/service core, operator confirmation, preflight checks,
+work leases, completion broadcasts and recoverable Markdown records. Stage 2 exposes 28 MCP
+tools, accessible-project discovery, persistent-role restoration and exact CLI review, gates
+legacy mutations and prevents scheduler/host bypasses. Stage 3 documents installation/migration
+and includes the new guide in the offline npm package. No live client or historical state is changed.
+
 ## Make mailbox run discovery host-compatible — 2026-11-29
 
 > Recheck the clean worktree and the current mailbox/MCP schemas. Change only the agent-facing

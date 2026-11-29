@@ -21,7 +21,7 @@ class ClientSchemaTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             service = Service(RecordStore(Path(folder) / "state.sqlite"), Identity("tester"))
             schemas = {item["name"]: item["inputSchema"] for item in Client(service, agent=True).schemas()}
-            self.assertEqual(len(schemas), 19)
+            self.assertEqual(len(schemas), 28)
             role = {"type": "string", "enum": ["antigravity", "claude", "codex", "deepseek"]}
             run_schema = schemas["list_mailbox_runs"]
             self.assertEqual(run_schema["properties"]["recipient_role"], role)

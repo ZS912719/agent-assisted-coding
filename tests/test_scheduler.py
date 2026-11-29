@@ -31,6 +31,29 @@ def latest(scheduler):
     return scheduler.service.mailbox_run(scheduler.run_id)["messages"][-1]
 
 
+def test_managed_team_requires_stopped_scheduler_and_blocks_old_execution(scheduled):
+    scheduler, _ = scheduled
+    operator = Service(scheduler.store, Identity.local(operator=True))
+    with pytest.raises(Conflict):
+        operator.configure_team("demo", "Managed work")
+    scheduler.control("stop")
+    with scheduler_lock(scheduler.store.location):
+        with pytest.raises(Conflict):
+            operator.configure_team("demo", "Managed work")
+    assert operator._team("demo") is None
+    operator.configure_team("demo", "Managed work")
+    with pytest.raises(Denied):
+        scheduler.reload()
+    directory = scheduler.directory.parent / "forbidden-managed-run"
+    with pytest.raises(Denied):
+        Scheduler.create(directory, scheduler.config)
+    assert not directory.exists()
+    from agent_knowledge.coordinator import Coordinator
+    with pytest.raises(Denied):
+        Coordinator.create(directory, scheduler.config)
+    assert not directory.exists()
+
+
 def test_loop_routes_atomic_handoffs_and_no_publication(scheduled):
     scheduler, _ = scheduled
     assert scheduler.run(once=True)["phase"] == "reviewer"
@@ -140,7 +163,8 @@ def test_single_scheduler_lock_does_not_block_service(scheduled):
         assert result.returncode == 0, result.stderr
         replies = [json.loads(line) for line in result.stdout.splitlines()]
         assert "send_message" in {t["name"] for t in replies[1]["result"]["tools"]}
-        assert all(not r["result"]["isError"] for r in replies[2:])
+        assert all(not r["result"]["isError"] for r in replies[2:4])
+        assert replies[4]["result"]["isError"]  # Legacy reads remain available; MCP writes require onboarding.
 
 
 @pytest.mark.parametrize("verdicts,same,status", [(("request_changes",), False, "round_limit"),
@@ -428,6 +452,7 @@ def test_configurable_client_roles_and_mcp_discovery(run_fixture, author, review
             capture_output=True, text=True, timeout=20, env=dict(os.environ, AK_DATABASE_URL=scheduler.store.location))
         assert process.returncode == 0, process.stderr
         replies = [json.loads(line)["result"] for line in process.stdout.splitlines()]
-        assert len(replies[1]["tools"]) == 19
-        assert all(not reply["isError"] for reply in replies[2:])
+        assert len(replies[1]["tools"]) == 28
+        assert all(not reply["isError"] for reply in replies[2:5])
+        assert replies[5]["isError"]
         assert json.loads(replies[2]["content"][0]["text"])[0]["run_id"] == scheduler.run_id

@@ -10,7 +10,7 @@ import pytest
 from agent_knowledge.client import Client
 from agent_knowledge.errors import Conflict, Denied, KnowledgeError
 from agent_knowledge.service import Identity, Service
-from conftest import propose
+from conftest import approved_work, managed_agent, propose
 
 
 def arguments(proposal, key="f1", **changes):
@@ -23,7 +23,9 @@ def arguments(proposal, key="f1", **changes):
 def test_feedback_idempotency_corrections_and_author_read(system):
     service = system[0]
     proposal = propose(system)
-    client = Client(Service(service.store, Identity("alice")), agent=True)
+    agent = managed_agent(service)
+    approved_work(service, agent)
+    client = Client(agent, agent=True)
     args = arguments(proposal)
     first = client.call("submit_feedback", args)
     assert first == client.call("submit_feedback", args)
@@ -88,6 +90,10 @@ def test_real_stdio_discovery_feedback_and_operator_denial(system, monkeypatch):
     doc["scope"]["access"].append(actual)
     local = Service(service.store, Identity.local())
     proposal = local.propose("demo", space["accepted_head"], [{"action": "upsert", "path": "note.md", "document": doc}], "stdio check")
+    operator = Service(service.store, Identity(actual, operator=True))
+    agent = managed_agent(operator)
+    approved_work(operator, agent)
+    monkeypatch.setenv("AK_AGENT_ID", "writer")
     messages = [{"id": 1, "method": "initialize"}, {"method": "notifications/initialized"},
                 {"id": 2, "method": "tools/list"}]
     for name, args in [("submit_feedback", arguments(proposal)), ("get_feedback", {"proposal_id": proposal["id"]}),

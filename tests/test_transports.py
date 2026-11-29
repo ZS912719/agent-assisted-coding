@@ -29,7 +29,8 @@ def test_mcp_initialization_tools_and_denied_review(system):
     assert replies[0]["result"]["protocolVersion"] == "2025-06-18"
     assert "review" not in {tool["name"] for tool in replies[1]["result"]["tools"]}
     assert replies[2]["result"]["isError"]
-    assert not replies[3]["result"]["isError"]
+    assert replies[3]["result"]["isError"]
+    assert "Onboarding required" in replies[3]["result"]["content"][0]["text"]
 
 
 def test_cli_runs_as_real_subprocess(tmp_path):

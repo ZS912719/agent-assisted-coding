@@ -80,6 +80,7 @@ class Scheduler(Coordinator):
         self.state = copy.deepcopy(self.record["state"])
         self.config = self.state["config"]
         validate_config(self.config)
+        self.service.refuse_managed_scheduler(self.config["space_id"])
         self.directory = Path(self.record["directory"])
 
     @classmethod
@@ -99,9 +100,10 @@ class Scheduler(Coordinator):
         for role in ("author", "reviewer"):
             config[role]["cwd"] = str(Path(config[role]["cwd"]).resolve())
         directory = Path(directory).resolve()
-        directory.mkdir(parents=True, exist_ok=False)
         service = Service(RecordStore(config["state"]), Identity.local())
+        service.refuse_managed_scheduler(config["space_id"])
         space = service.space(config["space_id"], True)
+        directory.mkdir(parents=True, exist_ok=False)
         key = uuid.uuid4().hex
         task = service.start_task(space["id"], config["task"], key + "-task")
         state = dict(schema=1, id=key, config=config,

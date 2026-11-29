@@ -3,6 +3,7 @@
 import argparse
 import json
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 from .backup import backup, restore
@@ -19,6 +20,7 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(prog="ak")
     parser.add_argument("--state", default=".local/state.sqlite", help="SQLite file or PostgreSQL DSN (prefer AK_DATABASE_URL environment variable for secrets)")
+    parser.add_argument("--agent-id", help="Stable local agent routing ID; defaults to AK_AGENT_ID (not authentication)")
     commands = parser.add_subparsers(dest="command", required=True)
     call = commands.add_parser("call", help="Call an application method using a JSON input file")
     call.add_argument("method", choices=sorted(OPERATOR_METHODS))
@@ -27,6 +29,8 @@ def main(argv=None):
     commands.add_parser("methods", help="List agent tool schemas")
     review = commands.add_parser("review-show", help="Display an exact candidate diff and review summary")
     review.add_argument("proposal")
+    team_review = commands.add_parser("team-review", help="Display the exact preflight, inbox and digest for human approval")
+    team_review.add_argument("check")
     host = commands.add_parser("host", help="Send exact context to local Ollama and record a receipt")
     host.add_argument("--offer", required=True)
     host.add_argument("--model", required=True)
@@ -47,6 +51,8 @@ def main(argv=None):
                 Path(location).resolve().parent.mkdir(parents=True, exist_ok=True)
                 location = str(Path(location).resolve())
             service = Service(RecordStore(location), Identity.local(operator=args.command != "mcp", adapter=args.command == "host"))
+            if args.agent_id is not None:
+                service.identity = replace(service.identity, agent_id=args.agent_id)
             if args.command == "mcp":
                 from .mcp import serve
                 serve(service)
@@ -56,6 +62,8 @@ def main(argv=None):
                 result = Client(service).call(args.method, json.loads(data))
             elif args.command == "methods":
                 result = Client(service, agent=True).schemas()
+            elif args.command == "team-review":
+                result = service.inspect_work(args.check)
             elif args.command == "review-show":
                 packet = service.review_packet(args.proposal)
                 proposal = packet["proposal"]
