@@ -12,6 +12,7 @@ from .knowledge import KnowledgeRepo, digest, render, validate
 from .store import encode
 from .locking import serialized
 from .mailbox import MailboxService
+from .team import TeamService
 
 POLICY = {"version": 1, "review_transport": "local_os_operator", "separate_publication_grant": True, "scope": "single_workstation", "evidence_change_revokes_approval": True}
 
@@ -29,6 +30,7 @@ class Identity:
     name: str
     operator: bool = False
     adapter: bool = False
+    agent_id: str | None = None
 
     @classmethod
     def local(cls, operator=False, adapter=False):
@@ -42,10 +44,10 @@ class Identity:
         else:
             import pwd
             name = pwd.getpwuid(os.getuid()).pw_name
-        return cls(name, operator, adapter)
+        return cls(name, operator, adapter, os.environ.get("AK_AGENT_ID"))
 
 
-class Service(MailboxService):
+class Service(MailboxService, TeamService):
     def __init__(self, store, identity):
         self.store = store
         self.identity = identity
@@ -59,6 +61,8 @@ class Service(MailboxService):
         roles = space["members"].get(self.identity.name, [])
         if ("write" if write else "read") not in roles:
             raise Denied("Space access denied before retrieval")
+        if write:
+            self.require_team_work(space_id)
         return space
 
     @serialized
@@ -109,6 +113,7 @@ class Service(MailboxService):
     @serialized
     def update_task(self, task_id, expected, status, handoff="", fence=None):
         task = self.task(task_id)
+        self.space(task["space_id"], True)
         if status not in {"open", "in_progress", "delivered", "blocked"}:
             raise KnowledgeError("Invalid task status")
         if task["lease_until"] > 0 and (task["lease_until"] <= time.time() or fence != task["fence"]):
@@ -120,6 +125,7 @@ class Service(MailboxService):
     @serialized
     def claim_task(self, task_id, expected, seconds=300):
         task = self.task(task_id)
+        self.space(task["space_id"], True)
         if not 1 <= seconds <= 3600 or task["lease_until"] > time.time():
             raise Conflict("Task lease is active or duration is invalid")
         task.update(fence=task["fence"] + 1, lease_until=time.time() + seconds)
@@ -128,6 +134,7 @@ class Service(MailboxService):
     @serialized
     def restart_task(self, task_id, expected):
         task = self.task(task_id)
+        self.space(task["space_id"], True)
         task["epoch"] = identifier()
         return self.store.put("task", task_id, task, expected)
 
@@ -152,7 +159,11 @@ class Service(MailboxService):
         if not reason:
             raise KnowledgeError("Invalidation reason required")
         evidence.update(validity="invalid", invalidated_at=now(), reason=reason)
-        return self.store.put("evidence", evidence_id, evidence, expected)
+        saved = self.store.put("evidence", evidence_id, evidence, expected)
+        team = self._team(evidence["space_id"])
+        if team is not None:
+            saved = dict(saved, record=self._sync_team(team))
+        return saved
 
     def evidence_set(self, space_id, documents):
         result = {}
@@ -414,11 +425,15 @@ class Service(MailboxService):
         if proposal["publication_status"] != "published":
             proposal.update(publication_status="published", published_commit=proposal["candidate"])
             self.store.put("proposal", proposal_id, proposal, proposal["version"])
+        team = self._team(space["id"])
+        if team is not None:
+            attempt = dict(attempt, record=self._sync_team(team))
         return attempt
 
     @serialized
     def announce(self, task_id, epoch, code_snapshot, scope, previous_commit=None, required_ids=None, offer_id=None):
         task = self.task(task_id)
+        self.space(task["space_id"], True)
         if epoch != task["epoch"]:
             raise Conflict("Wrong task session epoch")
         if not isinstance(code_snapshot, dict) or not {"repository", "commit"} <= code_snapshot.keys():

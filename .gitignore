@@ -13,6 +13,7 @@ __pycache__/
 *.bundle
 *.log
 LOCAL_PROGRESS.md
+team-records/
 dist/
 build/
 node_modules/

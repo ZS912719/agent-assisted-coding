@@ -1,5 +1,37 @@
 # Implementation prompts
 
+## Implement human-approved onboarding and duplicate-aware team development — 2026-11-29
+
+> Implement the first stage of out-of-box collaboration, following the discussed design: require
+> a user-confirmed functional role and task boundary, display external mailbox instructions and
+> require exact human permission before execution, retain a human-readable Markdown team record
+> with target-project progress, and reduce duplicate development through preflight knowledge/inbox
+> inspection, atomic work registration, and completion broadcasts. Trace existing service, ACL,
+> MCP/client schemas, task/proposal/feedback, scheduler/coordinator, storage, host and package callers.
+> Inspect relevant local vault notes with git show. Reuse schema-v1 records/events and the local
+> mutation lock. Introduce stable logical agent IDs without claiming new authentication. Keep setup,
+> role confirmation, exact-digest decisions and recovery operator-only; never expose self-approval
+> through MCP. Return complete preflight context and reject stale team/knowledge/evidence snapshots,
+> enforce structured capability/path boundaries, prevent duplicate concurrent starts, preserve
+> expired work until human reconciliation, and record intentional overlap justifications. Save
+> reported completion and recipient informational messages in one aggregate transaction, with
+> idempotent retries and offline inbox recovery. Keep reported results distinct from accepted
+> knowledge and publication authority. Generate Markdown atomically beside local SQLite, exclude
+> restricted knowledge, preserve the previous valid file on failure, expose synchronization status
+> and retry through team_status. Fail closed for legacy MCP mutations without onboarding; retain
+> legacy reads and unmanaged Python/operator workflows. Prevent old unattended schedulers and the
+> built-in host from bypassing managed authorization. Do not alter historical test sessions,
+> original target projects, model settings, credentials or installed client configuration. Do not
+> add network services, cloud deployment, notification claims or provider-model calls. Add focused
+> authorization, concurrency, recovery, privacy and actual stdio/CLI regression tests; run relevant
+> full checks and offline packaging tests. Document migration and deployment, update ignored Chinese
+> LOCAL_PROGRESS.md, update the local-only knowledge vault/context index, and split delivery into
+> focused English Conventional Commits. Do not push the knowledge vault or modify long-term memory.
+
+Result: implementation and verification are recorded with the delivery commits and in
+[team onboarding](team-onboarding.md). Exact test outcomes are maintained in
+[validation](validation.md).
+
 ## Make mailbox run discovery host-compatible — 2026-11-29
 
 > Recheck the clean worktree and the current mailbox/MCP schemas. Change only the agent-facing
