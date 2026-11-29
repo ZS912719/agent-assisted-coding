@@ -38,6 +38,10 @@ tools, accessible-project discovery, persistent-role restoration and exact CLI r
 legacy mutations and prevents scheduler/host bypasses. Stage 3 documents installation/migration
 and includes the new guide in the offline npm package. No live client or historical state is changed.
 
+Validation: full Python regression 121 passed/two PostgreSQL skips (518.61 seconds); final
+post-refinement contracts 7 passed (22.46 seconds); npm launcher 5 passed and offline package 1
+passed. Stage 2 commit: `59fe016`. No provider-model calls or remote deployments were performed.
+
 ## Make mailbox run discovery host-compatible — 2026-11-29
 
 > Recheck the clean worktree and the current mailbox/MCP schemas. Change only the agent-facing

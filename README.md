@@ -107,6 +107,14 @@ python -m agent_knowledge --state .local/state.sqlite mcp
 
 The server supports the pinned MCP `2025-06-18` stdio protocol. It exposes task, retrieval, proposal, structured feedback and offer tools; review, publication grants and model-load acknowledgements are excluded. Installing MCP does not automatically instrument the host.
 
+For agent mutations, first [enable team collaboration and confirm each agent's role](docs/team-onboarding.md).
+Configure a unique `--agent-id` or `AK_AGENT_ID` for each MCP client. Before developing, use
+`preflight_work`, obtain an exact operator decision, and call `begin_work`. Complete work with
+`finish_work` to persist progress and broadcast reported results. The generated
+`team-records/<space-digest>/TEAM_KNOWLEDGE.md` lives beside the SQLite database. Check
+`record.current` and call `team_status` to retry a failed Markdown update.
+Existing legacy MCP reads remain available; unmanaged MCP writes now require this setup.
+
 Back up and restore into a new destination:
 
 ```powershell

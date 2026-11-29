@@ -1,5 +1,14 @@
 # Design and trust boundaries
 
+Managed team spaces additionally use [human-confirmed onboarding and exact work approval](team-onboarding.md).
+One versioned team aggregate holds role requests, registered work and durable informational
+broadcasts. Preflight snapshots include visible accepted knowledge and evidence, inbox and work
+history; atomic registration rejects stale snapshots. Only the local operator confirms roles or
+approves work. This is a cooperative same-OS boundary, not proof of human presence or remote
+authentication. MCP mutations require managed work; legacy unattended coordinators refuse managed
+spaces. Generated Markdown is a recoverable view, with reported results kept distinct from accepted
+knowledge. No existing records are migrated or automatically enrolled.
+
 The [SQLite role mailboxes](mailboxes.md) extend the revision coordinator with a single local
 scheduler, independent message leases and atomic receipt/next-message transitions. Schema-v1
 run aggregates use existing records/events; task ACLs and publication authority remain unchanged.

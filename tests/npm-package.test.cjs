@@ -34,7 +34,8 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("examples/mailbox-codex-claude.json"));
     assert.ok(files.includes("docs/mailboxes.md"));
     assert.ok(files.includes("bin/ak.cjs"));
-    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|validation)\.md)$/.test(file)));
+    assert.ok(files.includes("docs/team-onboarding.md"));
+    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|team-onboarding|validation)\.md)$/.test(file)));
     fs.mkdirSync(consumer);
     fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
     run(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(workspace, metadata.filename)], consumer);

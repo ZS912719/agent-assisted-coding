@@ -1,5 +1,40 @@
 # Validation status — 2026-11-07
 
+## Managed onboarding, authorization and duplicate prevention — 2026-11-29
+
+Full Python regression: **121 passed, 2 skipped in 518.61 seconds**. The skips are the existing
+PostgreSQL checks without an isolated DSN. After final project-discovery and readable-record
+refinements, the final targeted contract suite passed **7/7 in 22.46 seconds**, covering actual
+stdio onboarding/approval/execution/completion/inbox delivery, CLI review, operator-tool exclusion,
+the built-in host authorization gate, schemas, durable idempotent completion, and transitive
+evidence warnings in generated Markdown. Earlier final focused coverage passed 31 with two skips;
+overlapping run counts are not additive.
+
+The regression covers confirmed roles and structured boundaries, exact external instruction
+matching, rejection, another owner's approval denial, immutable decisions, concurrent preflights,
+intentional overlap justification, stale knowledge/evidence, fencing and expiry, human recovery,
+atomic result/broadcast failure, restart retrieval, private-document exclusion and Markdown retry.
+Legacy scheduler tests verify stopped-run conversion, active-lock rejection and managed execution
+denial. Legacy reads remain available; legacy MCP writes without onboarding now fail intentionally.
+
+Reproduce the full regression with `python -m pytest -q` after installing the test extra. The
+final targeted check is:
+
+```powershell
+python -m pytest tests/test_team_transports.py tests/test_client_schema.py tests/test_team.py::test_completion_and_broadcast_are_one_durable_idempotent_event tests/test_team.py::test_record_preserves_transitive_evidence_warnings -q
+```
+
+The existing npm launcher suite passed **5/5**. `npm run test:package` passed **1/1**, verifying the
+offline archive includes the team module/guide, installs in an independent directory and starts
+a real MCP subprocess. `git diff --check` passed. Local test/runtime artifacts remain ignored.
+
+The user reported that the earlier three-agent local test passed; this implementation did not
+repeat provider-model runs. Tests use synthetic users, tasks, artifacts and injected model
+transport, alongside actual local MCP/CLI processes. No real client configuration, credential,
+historical database or original target-project source was modified. No network service, cloud
+deployment, desktop notification, automatic idle-chat wake-up or independent-account security
+test is claimed. See [onboarding and migration](team-onboarding.md) before upgrading live workers.
+
 ## Successful DeepSeek retry — 2026-11-27
 
 After the user configured credentials locally, one fresh isolated DeepSeek headless marker call
