@@ -7,7 +7,10 @@ history; atomic registration rejects stale snapshots. Only the local operator co
 approves work. This is a cooperative same-OS boundary, not proof of human presence or remote
 authentication. MCP mutations require managed work; legacy unattended coordinators refuse managed
 spaces. Generated Markdown is a recoverable view, with reported results kept distinct from accepted
-knowledge. No existing records are migrated or automatically enrolled.
+knowledge. An operator may opt into bounded managed scheduler runs through the default-off
+[local settings GUI](unattended-settings.md); exact configurations and role-bound work groups
+are recorded, and policy revision changes revoke old authority. Legacy file coordinators remain
+excluded. No existing records are migrated or automatically enrolled.
 
 The [SQLite role mailboxes](mailboxes.md) extend the revision coordinator with a single local
 scheduler, independent message leases and atomic receipt/next-message transitions. Schema-v1

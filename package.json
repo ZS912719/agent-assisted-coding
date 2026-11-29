@@ -16,6 +16,7 @@
     "docs/revision-loop.md",
     "docs/mailboxes.md",
     "docs/team-onboarding.md",
+    "docs/unattended-settings.md",
     "docs/validation.md",
     "pyproject.toml"
   ],

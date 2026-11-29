@@ -2,14 +2,17 @@
 
 This workflow adds role onboarding, exact work approval, duplicate checks, completion broadcasts
 and a generated Markdown progress record. It requires Python 3.12+, Git and local SQLite.
-It does not deploy HTTP, cloud scheduling, remote authentication, desktop notifications or model
-workers. Keep team data outside the plugin source repository.
+It does not deploy HTTP, cloud scheduling, remote authentication or desktop notifications.
+Onboarding starts no model workers. Keep team data outside the plugin source repository.
 
 ## Prepare a project and identify each agent
 
 Create a space using the existing [operator workflow](workflow.md), or choose an existing space.
 Stop/cancel every legacy mailbox scheduler before enabling the team. Pausing preserves history;
 managed spaces cannot resume that unattended scheduler. Back up important state first.
+
+To allow newly reviewed unattended runs after onboarding, use the default-off switch in
+[the plugin settings window](unattended-settings.md). Existing runs do not inherit that approval.
 
 The local human operator enables collaboration using `configure_team`:
 
@@ -192,9 +195,11 @@ regenerate the file beside the restored database.
 MCP now exposes 28 tools. Membership confirmation, setup, inspection, work decisions and recovery
 are operator-only, absent from agent discovery. All legacy MCP mutations require managed onboarding
 and a current approved work lease. Legacy reads remain available. Existing Python/CLI local workflows
-remain compatible in spaces that have not enabled managed collaboration; unattended schedulers
-explicitly refuse managed spaces, including reload/resume. Do not upgrade live unattended model
-runs without arranging this migration. No historical records are rewritten.
+remain compatible in spaces that have not enabled managed collaboration. Managed spaces now
+support an [optional unattended scheduler](unattended-settings.md) through explicit project
+consent and exact operator-approved task groups. Old run permissions are not reused; history
+and stop/cancel remain available. Do not upgrade live model runs without arranging migration.
+No historical records are rewritten.
 
 The operator CLI follows the existing trusted-local-OS contract. Approval is not a cryptographic
 proof of human presence: an adversarial process under the same OS account can invoke the CLI or

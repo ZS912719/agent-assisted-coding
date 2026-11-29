@@ -1,5 +1,33 @@
 # Validation status — 2026-11-07
 
+## Optional unattended scheduling and settings GUI — 2026-11-29
+
+Full Python regression: **131 passed, 2 skipped in 599.42 seconds**. The two skips remain the
+PostgreSQL checks without an isolated DSN. After final settings-revision and terminal-state
+refinements, the combined managed-team regression passed **28/28 in 162.75 seconds**. The final
+unattended delivery suite, including the added space-ACL revocation check, passed **8/8 in
+69.29 seconds**. Counts across these overlapping runs are not additive.
+
+`python -m pytest tests/test_unattended.py -q` covers default-off/operator-only configuration,
+exact bounded author/reviewer execution, current-phase MCP permission, no authority from the
+toggle alone, running revocation and no Off/On replay, malformed policy/scope, duplicate work,
+worker environment binding, actual stdio permission/revocation, and loss of space write access.
+The native Tk test actually creates widgets and invokes Save: it verifies persistence, ordinary
+progress changes, stale policy conflict and unavailable-project behavior. Tk/display were
+available here; the GUI test skips explicitly when a graphical runtime is unavailable elsewhere.
+
+`npm run test:package` passed **1/1**, checking the new modules, managed configuration example,
+packaged guide and `configure` CLI entry in an independently installed offline archive.
+`git diff --check` passed. Real provider-model calls, desktop notification integration, cloud
+deployment and startup-service installation: zero. The scheduler's simulated provider cycle and
+actual MCP subprocess checks are distinct from a real multi-client model-driven run.
+
+The implementation preserves same-account local trust, serial author/reviewer execution,
+advisory/publication separation and uncertain-call handling. All real backend/client settings
+and historical databases were preserved. Every worker must update/reload the new backend before
+the new policy can be relied on; daily toggles then need no MCP restart. See
+[unattended configuration](unattended-settings.md).
+
 ## Managed onboarding, authorization and duplicate prevention — 2026-11-29
 
 Full Python regression: **121 passed, 2 skipped in 518.61 seconds**. The skips are the existing

@@ -115,6 +115,16 @@ Configure a unique `--agent-id` or `AK_AGENT_ID` for each MCP client. Before dev
 `record.current` and call `team_status` to retry a failed Markdown update.
 Existing legacy MCP reads remain available; unmanaged MCP writes now require this setup.
 
+Open the local plugin settings window with Python/Tk to enable optional unattended scheduling:
+
+```powershell
+python -m agent_knowledge --state .local/state.sqlite configure --space-id demo
+```
+
+The option defaults to off. See [unattended configuration and usage](docs/unattended-settings.md)
+for exact run approval, participant roles, budgets and revocation. The host's MCP connection
+settings remain separate.
+
 Back up and restore into a new destination:
 
 ```powershell

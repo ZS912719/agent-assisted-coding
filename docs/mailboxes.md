@@ -2,8 +2,9 @@
 
 For new human-supervised development, use [team onboarding and approval](team-onboarding.md).
 Legacy run mailboxes remain readable, but MCP mutations now require an approved managed work
-lease. The unattended scheduler cannot run in a managed team space. Pause/cancel old runs before
-enabling this workflow; upgrading a running model session without migration may deny its writes.
+lease. Managed projects can opt into [unattended local scheduling](unattended-settings.md) from
+the plugin's local settings GUI. Pause/cancel old runs before enabling managed collaboration;
+upgrading a running model session without migration may deny its writes.
 The current MCP tool list contains 28 tools; the 19-tool counts below describe the earlier adapter
 release. Logical team agent IDs and functional roles are separate from legacy client-kind routing.
 

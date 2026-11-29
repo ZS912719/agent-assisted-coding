@@ -32,6 +32,12 @@ Result: the GUI is opened through `ak configure`; the same policy is readable th
 [unattended settings](unattended-settings.md) for launch, concrete task approval and revocation.
 Final checks are recorded in [validation](validation.md).
 
+Implementation commit: `54b4b77`. Full Python regression passed 131 with two PostgreSQL skips
+(599.42 seconds); subsequent final unattended tests passed 8/8 (69.29 seconds), including actual
+Tk widgets and real stdio worker revocation. The offline npm archive check passed 1/1. The earlier
+combined managed-team follow-up passed 28/28; overlapping test counts are not added together.
+Provider-model calls and changes to installed clients: zero.
+
 ## Implement human-approved onboarding and duplicate-aware team development — 2026-11-29
 
 > Implement the first stage of out-of-box collaboration, following the discussed design: require
