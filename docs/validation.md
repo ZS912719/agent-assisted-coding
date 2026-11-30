@@ -374,6 +374,10 @@ Source branch: `codex/github-first`; implementation commits `1e90ed7`, `9341c25`
   were denied. Shared-context revision was `d6fe56e`. The test exposed Windows legacy stream
   encoding; enforcing UTF-8 fixed it and a non-UTF-8 subprocess regression now covers that case.
 - Repository About description updated and read back; `git diff --check` passed.
+- After pushing the feature branch, the writable progress adapter updated execution assignment
+  and published one own-author `in_review` summary for each of Issues #1–#4. Repeating every
+  identical progress call returned `changed: false` without an extra comment. This is a real
+  same-account GitHub write/idempotency check, not a distributed claim or multi-account test.
 
 Tests cover pagination, repository/input validation, explicit write opt-in, own-author summary
 updates, duplicate-summary ambiguity, uncertain writes, source snapshot immutability, direct blob

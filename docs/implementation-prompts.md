@@ -332,3 +332,9 @@ Runs overlap and the full run started before final edits. See docs/validation.md
 live read-only evidence and the unexecuted provider/hosted-CI/two-device acceptance boundary.
 Repository About description was synchronized. Deliver only the feature branch; do not merge
 the default branch, push the local knowledge-vault branch, or change user model/auth settings.
+
+Delivery: pushed and verified codex/github-first; updated the existing local knowledge-vault
+topic and context index without pushing that branch. Actual writable progress updates created
+one in-review summary on each Issue #1–#4, and all four identical repeats were no-ops. Execution
+allocation in Issue bodies now identifies the current chat; Issues remain open for review and
+provider/hosted-CI/two-device acceptance is pending. No default-branch merge was performed.
