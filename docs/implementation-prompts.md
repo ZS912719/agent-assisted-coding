@@ -310,3 +310,5 @@ with scope/acceptance/validation fields and assigned them as requested.
 
 Issue #1 result: Added the Team task YAML form, PR template, capability index, decision record,
 human workflow, agent instructions, and README architecture. Further implementation follows.
+
+Issue #2 result: Added repository-bound GitHub task reads, paginated related work, committed context snapshots, opt-in progress updates and ignored receipts. Shared TaskTools serves CLI and four/five-tool MCP without database provisioning. Existing MCP delegates to the same protocol loop. Authentication is per device; comment updates do not claim a distributed lease. Validation: focused adapter and existing MCP regression tests, with results recorded in the validation log.

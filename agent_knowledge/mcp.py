@@ -8,8 +8,12 @@ from .team import INSTRUCTIONS
 
 
 def serve(service, incoming=None, outgoing=None):
+    return serve_client(Client(service, agent=True), INSTRUCTIONS, incoming, outgoing)
+
+
+def serve_client(client, instructions, incoming=None, outgoing=None):
+    """Serve a tool client without requiring a particular storage backend."""
     incoming, outgoing = incoming or sys.stdin, outgoing or sys.stdout
-    client = Client(service, agent=True)
     initialized = False
     ready = False
     for line in incoming:
@@ -20,7 +24,7 @@ def serve(service, incoming=None, outgoing=None):
             params = message.get("params", {})
             if method == "initialize":
                 initialized = True
-                result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "agent-knowledge", "version": "0.1.0"}, "instructions": INSTRUCTIONS}
+                result = {"protocolVersion": "2025-06-18", "capabilities": {"tools": {}}, "serverInfo": {"name": "agent-knowledge", "version": "0.1.0"}, "instructions": instructions}
             elif method == "notifications/initialized" and initialized:
                 ready = True
                 continue

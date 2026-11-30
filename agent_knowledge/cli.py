@@ -18,6 +18,10 @@ def main(argv=None):
     for stream in (sys.stdin, sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+    values = list(sys.argv[1:] if argv is None else argv)
+    if values[:1] == ["github"]:
+        from .github_tasks import main as github_main
+        return github_main(values[1:])
     parser = argparse.ArgumentParser(prog="ak")
     parser.add_argument("--state", default=".local/state.sqlite", help="SQLite file or PostgreSQL DSN (prefer AK_DATABASE_URL environment variable for secrets)")
     parser.add_argument("--agent-id", help="Stable local agent routing ID; defaults to AK_AGENT_ID (not authentication)")

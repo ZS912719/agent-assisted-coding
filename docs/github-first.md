@@ -30,3 +30,53 @@ or mentions only when someone needs to act. A delivered PR does not imply it has
 On a second device, clone/fetch the same repository, configure its own credentials, read the
 same Issue and versioned context, and inspect its execution assignment before starting work.
 Never synchronize SQLite/WAL, credentials, or live model sessions through Git.
+
+## Install and connect the lightweight tools
+
+Python 3.12+ and Git are sufficient; no extra runtime packages or SQLite setup are needed.
+Install with `python -m pip install -e .`, or use the existing npm launcher from this checkout.
+Set `GH_TOKEN` (or `GITHUB_TOKEN`) privately in the executing process. Give it repository contents
+and Issues read access; progress publishing additionally needs Issues write access. Each person
+uses their own identity. Do not copy a workstation's credential store to another device.
+
+```powershell
+ak github --repo OWNER/REPO --checkout . methods
+ak github --repo OWNER/REPO --checkout . call list_tasks --input examples/github-list.json
+ak github --repo OWNER/REPO --checkout . call get_task --input examples/github-task.json
+ak github --repo OWNER/REPO --checkout . call get_context --input examples/github-context.json
+ak github --repo OWNER/REPO --checkout . --allow-writes call report_progress --input examples/github-progress.json
+```
+
+`python -m agent_knowledge.github_tasks` and installed `ak-github` accept the arguments after
+`ak github`. Reads do not create a database, receipt, or model session. `get_context` reads only
+committed files; commit/fetch context updates before sharing them. Bind the checkout to the same
+repository as `--repo`. API pagination is consumed fully; GitHub lists can still change while
+pages are being read. Progress uses one marker per task and authenticated author; repeated
+identical updates are no-ops. It never edits another author's summary. Concurrent first writes
+can create duplicate comments; subsequent writes refuse ambiguity for manual reconciliation.
+Network failures after writes are uncertain: inspect remote comments before explicitly retrying.
+Receipts live in ignored `.local/github-receipts/` and contain references, not credentials.
+
+For OpenCode V2, merge the following into private project configuration, replacing placeholders
+with the actual executable and absolute checkout path. Keep unrelated configuration intact:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "github-team": {
+        "type": "local",
+        "command": ["ak", "github", "--repo", "OWNER/REPO", "--checkout", "CHECKOUT", "mcp"],
+        "disabled": false,
+        "codemode": false
+      }
+    }
+  }
+}
+```
+
+On Windows, use an executable Python entry point (`python -m agent_knowledge.github_tasks ...`)
+instead of a `.cmd` shim. Python must have this package installed. Inherit authentication from
+the parent process; never commit token values. Add `--allow-writes` before `mcp` only when
+progress publishing has been authorized. Read-only discovery exposes four tools; writable mode
+adds `report_progress`. This mode does not change existing local MCP settings or work approvals.
