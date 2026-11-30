@@ -92,7 +92,7 @@ def test_foreground_review_and_failure_receipts(source, tmp_path, monkeypatch, f
         config = json.loads((Path(cwd) / "opencode.json").read_text())
         assert config["permissions"][0]["effect"] == "deny"
         assert config["agents"]["overlap-review"]["permissions"] == config["permissions"]
-        assert config["agents"]["overlap-review"]["steps"] == 12
+        assert config["agents"]["overlap-review"]["steps"] == 20
         request = json.loads((Path(cwd) / "request.json").read_text())
         report = response(request)
         stdout = json.dumps({"type": "text", "part": {"text": json.dumps(report)}})

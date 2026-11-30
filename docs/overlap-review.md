@@ -32,7 +32,7 @@ by a SHA-256 digest so a task edit cannot reuse an earlier conclusion silently.
 ## Reports and authority
 
 Every destination must be new. `report.json`, `summary.md`, `manifest.json`, and `execution.json`
-are private run receipts. The execution file exists only if a provider was invoked. Do not retry
+are private run receipts. The execution file exists only if a provider was invoked.
 `response-format.json` records event counts, invalid line numbers and message counts without
 model text or source snippets. Parsing ignores blank lines and uses only the last assistant
 message/step; earlier narration and tool results cannot become the final report. Do not retry
@@ -45,10 +45,18 @@ base/head evidence. Paths and line numbers are checked against the snapshots. A 
 an existing base reference. No-overlap findings mean only that none were found in checked scope.
 The validator verifies references and structure, not the truth of the model's reasoning.
 
+The reviewer finalizes through a single-purpose `overlap-report` MCP server in its temporary
+workspace. Its `submit_report` tool validates the same bindings and evidence, redacts known
+credentials, and writes only the fixed `accepted-report.json` file. Identical submissions are
+idempotent; conflicting replacements are refused. A validated tool submission is authoritative
+even if the final assistant text is prose. `report-source.json` identifies tool submission versus
+the backward-compatible final-JSON fallback. A failed/timed-out process remains incomplete.
+This ephemeral sink is separate from the four read tools in the GitHub onboarding connection.
+
 OpenCode receives only isolated text snapshots, input metadata, a manifest and fixed instructions.
 Repository configurations and instructions are renamed with `.txt` and are not executable setup.
 The process receives a fresh HOME/XDG configuration and no GitHub token. The generated V2 policy
-denies tools except reading, globbing and searching within the snapshot workspace. It does not
+denies tools except reading, globbing, searching and the one report-submission tool. It does not
 run tests, edit source, post comments, claim tasks, approve knowledge or merge PRs.
 
 ## Limits

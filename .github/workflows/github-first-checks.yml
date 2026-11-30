@@ -34,7 +34,7 @@ jobs:
       - name: Install test dependencies
         run: python -m pip install -e ".[test]"
       - name: Check GitHub and OpenCode boundaries without model calls
-        run: python -m pytest -q tests/test_github_tasks.py tests/test_github_ci.py tests/test_overlap.py tests/test_adapters.py
+        run: python -m pytest -q tests/test_github_tasks.py tests/test_github_ci.py tests/test_overlap.py tests/test_overlap_report.py tests/test_adapters.py
       - name: Verify npm launcher
         run: npm test
       - name: Verify offline package installation

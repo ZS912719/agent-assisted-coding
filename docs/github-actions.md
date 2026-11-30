@@ -33,7 +33,7 @@ provider key or model call. It can run before the overlap workflow is merged int
 The provider is selected by the operator. Local desktop subscriptions/authentication are not
 assumed usable on a runner. The workflow pins OpenCode `@opencode/cli@2.3.2`, Node 22, Python
 3.12 and official Actions at immutable commit SHAs. Update these deliberately with regression
-checks. Provider calls consume quota; execution has a 300-second timeout and a 12-step agent
+checks. Provider calls consume quota; execution has a 300-second timeout and a 20-step agent
 limit, not a monetary cap. Canceling a workflow cannot retract an already sent model request.
 
 ## Execution and publication
@@ -99,15 +99,16 @@ do not establish an execution lease or replace explicit assignment.
 approved and merged as `3d6561d`. It adds only the review workflow to `main`; the larger runtime
 development line remains on `codex/github-first`. Actions lists the review workflow as active.
 
-The operator-controlled runtime pin is `abd1f9215687311a653a7dc27ee7a2f9d6fb8809`.
-[Hosted checks](https://github.com/ZS912719/agent-knowledge-management/actions/runs/46501297611)
+The initial operator-controlled runtime pin was `abd1f92`; the parser-fix runtime is
+`3f85d3257588e01d1ea66bdbbde3409ee925ad0e`.
+[Hosted checks](https://github.com/ZS912719/agent-knowledge-management/actions/runs/46503699447)
 passed on Ubuntu and Windows, including the Python boundaries, npm launcher and offline package.
 Configured variables select `deepseek/deepseek-flash` and `DEEPSEEK_API_KEY`. Labels `ready`
 and `overlap-review` exist; default workflow permissions are read, with PR approval disabled.
 
-The repository still needs the provider key in Actions secret `OPENCODE_REVIEW_API_KEY` before
-a model-backed run can succeed. Open [the new secret form](https://github.com/ZS912719/agent-knowledge-management/settings/secrets/actions/new)
-while logged into the repository owner account, enter that exact Name and the DeepSeek API key
-in Secret, then click Add secret. This is a repository Actions secret, not a personal account
-setting or a repository variable. Never send its value in chat. Secret-free CI success does not
-prove provider authentication, model quality, or independent-device operation.
+The operator added Actions secret `OPENCODE_REVIEW_API_KEY` privately; only its name/presence
+was inspected. To configure it on another repository, open [the new secret form](https://github.com/ZS912719/agent-knowledge-management/settings/secrets/actions/new)
+while logged into the owner account, enter that exact Name and the DeepSeek API key in Secret,
+then click Add secret. This is a repository Actions secret, not a personal account setting or
+a repository variable. Never send its value in chat. Secret-free CI alone does not prove
+provider authentication, model quality, or independent-device operation.

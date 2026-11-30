@@ -369,3 +369,16 @@ add content-free format diagnostics. Focused regressions cover multi-part fenced
 boundaries, refusal to fall back to an older answer, and diagnostic privacy.
 
 Parser-fix verification: 80 GitHub/CI/overlap/adapter tests passed in 15.60 seconds. Push the new runtime, wait for hosted checks, then perform one deliberate post-fix acceptance run; do not blindly rerun the previous revision or claim its discarded response was diagnosed.
+
+Second acceptance run 46504118429 also produced an incomplete report. Its safe diagnostics show
+valid NDJSON, four assistant messages, 29 tool calls and all 12 allowed steps consumed, but the
+last message was not JSON. No third unchanged replay was made. Root design correction: provide
+an ephemeral one-tool MCP report sink. The model submits typed report arguments; the sink uses
+the shared binding/evidence validator and a fixed output path, rejects conflicting resubmission,
+and redacts known credential values. Parent acceptance requires a clean provider exit and a
+validated report; final prose is no longer the sole machine interface. Keep final-JSON fallback
+for compatibility, reserve finalization steps, and allow 20 steps within the same 300-second
+limit. Add real stdio/no-provider regression plus trust-boundary and timeout checks. The user
+onboarding server remains read-only by default and does not expose this internal sink.
+
+Dedicated-report verification: 87 focused tests passed in 23.10 seconds, including a real subprocess stdio report submission whose final assistant text is intentionally non-JSON. Offline package test passed and includes the new sink. Wait for the new hosted Linux/Windows checks before changing the runtime pin and performing one final end-to-end acceptance of the corrected interface.
