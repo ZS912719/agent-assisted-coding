@@ -1,5 +1,7 @@
 # Agent Knowledge
 
+Agent Knowledge helps humans and AI agents retain project context across sessions, avoid reusing outdated or unverified conclusions, and coordinate work on a single workstation. It stores shared knowledge as Git-versioned Markdown, links proposals to supporting evidence, and makes reviewed, accepted knowledge searchable through a CLI and stdio MCP server. Team roles, work approvals, durable inboxes, role mailboxes, structured feedback, and a resumable local scheduler support collaboration across compatible agent clients, while formal knowledge review and publication remain under operator control.
+
 ## Dependencies and deployment
 
 Python 3.12+ and Git are required. The local SQLite/FTS5 implementation has no third-party runtime dependencies. PostgreSQL requires the optional psycopg extra and a separately administered database. Ollama is optional and required only for the instrumented local model host.

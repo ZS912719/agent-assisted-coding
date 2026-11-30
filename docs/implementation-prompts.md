@@ -1,5 +1,20 @@
 # Implementation prompts
 
+## Clarify the project overview and GitHub description — 2026-11-30
+
+> Add an opening overview paragraph to the README explaining the problem the project addresses
+> and its implemented features. Inspect current documentation and implementation, then describe
+> project context retention, versioned Markdown, evidence-linked proposals, accepted knowledge
+> retrieval, CLI/MCP access and local agent collaboration. Preserve the single-workstation and
+> operator-controlled review/publication boundaries. Update the existing GitHub repository
+> description with a concise matching summary. Keep README paths relative, record the outcome,
+> update ignored Chinese progress and relevant local knowledge, and use an English Conventional
+> Commit for the documentation changes.
+
+Result: Added the README overview and saved the matching GitHub About description, verified
+on the repository page. This is a documentation and repository metadata update; runtime behavior
+is unchanged. Validation covers the diff, README path policy and ignored progress tracking.
+
 ## Add OpenCode MCP configuration and mailboxes — 2026-11-30
 
 > Adapt the team-knowledge MCP plugin for OpenCode and provide its mailbox interface without
