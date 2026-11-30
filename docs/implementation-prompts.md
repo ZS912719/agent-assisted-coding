@@ -348,3 +348,12 @@ Approach: Add Linux/Windows secret-free checks that run from the feature branch,
 Activation refinement: main is approximately 9,000 lines behind the development branch. Support an operator-controlled OPENCODE_TOOLS_REF immutable runtime pin so a workflow-only activation PR can enable Actions without silently merging unrelated development. The publisher still uses the exact checkout commit. Repository variables select deepseek/deepseek-flash and DEEPSEEK_API_KEY, labels ready/overlap-review exist, and default workflow permissions are read with PR approval disabled. No provider secret was copied or created.
 
 Local verification before hosted CI: 76 GitHub/CI/overlap/adapter tests passed (14.89 seconds); offline package test passed and includes the onboarding prompt. Tests exercise missing/available key configuration without disclosing values and accept empty successful GitHub API responses for repository setting writes. Hosted results will be recorded after the branch push.
+
+Hosted delivery result: source commit abd1f92 passed the actual Linux and Windows Actions run
+46501297611. Pinned that runtime through OPENCODE_TOOLS_REF. Created a one-file activation
+PR #5, then merged it only after the user explicitly approved activation. Main now contains the
+review workflow at 3d6561d without the other approximately 9,000 lines of development changes.
+Actions reports the workflow active. The provider Secret is still needed for a model-backed run;
+provided the direct repository secret form to the user. Onboarding prompt is available at
+docs/prompts/opencode-github-onboarding.md. Further verification must not be inferred from
+secret-free CI. Record any later provider-backed result separately.

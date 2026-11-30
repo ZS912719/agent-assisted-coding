@@ -92,3 +92,22 @@ claiming the two-device workflow is accepted.
 Use [the OpenCode onboarding prompt](prompts/opencode-github-onboarding.md) to connect another
 device without changing provider defaults or starting work. A ready label and an MCP connection
 do not establish an execution lease or replace explicit assignment.
+
+## Repository deployment record — 2026-11-30
+
+[Activation PR #5](https://github.com/ZS912719/agent-knowledge-management/pull/5) was explicitly
+approved and merged as `3d6561d`. It adds only the review workflow to `main`; the larger runtime
+development line remains on `codex/github-first`. Actions lists the review workflow as active.
+
+The operator-controlled runtime pin is `abd1f9215687311a653a7dc27ee7a2f9d6fb8809`.
+[Hosted checks](https://github.com/ZS912719/agent-knowledge-management/actions/runs/46501297611)
+passed on Ubuntu and Windows, including the Python boundaries, npm launcher and offline package.
+Configured variables select `deepseek/deepseek-flash` and `DEEPSEEK_API_KEY`. Labels `ready`
+and `overlap-review` exist; default workflow permissions are read, with PR approval disabled.
+
+The repository still needs the provider key in Actions secret `OPENCODE_REVIEW_API_KEY` before
+a model-backed run can succeed. Open [the new secret form](https://github.com/ZS912719/agent-knowledge-management/settings/secrets/actions/new)
+while logged into the repository owner account, enter that exact Name and the DeepSeek API key
+in Secret, then click Add secret. This is a repository Actions secret, not a personal account
+setting or a repository variable. Never send its value in chat. Secret-free CI success does not
+prove provider authentication, model quality, or independent-device operation.

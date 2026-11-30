@@ -397,3 +397,23 @@ Only the selected API key and a clean runtime environment reach the model proces
 OpenCode configuration is an operator-controlled prerequisite, not an OS sandbox guarantee.
 Model reports remain advisory. No distributed claim, automatic failover, code execution from
 untrusted PRs, knowledge grant/publication, or automatic merge was introduced.
+
+## Hosted Actions configuration and onboarding — 2026-11-30
+
+Source runtime: abd1f9215687311a653a7dc27ee7a2f9d6fb8809. Local focused regression:
+76 passed in 14.89 seconds; offline package test passed and includes the onboarding prompt.
+Hosted run https://github.com/ZS912719/agent-knowledge-management/actions/runs/46501297611
+completed successfully on ubuntu-24.04 and windows-latest. Each job installed test dependencies,
+ran GitHub/CI/overlap/adapter boundaries, and passed npm launcher and offline package checks.
+No provider credential or model call was used by this workflow.
+
+Repository API readback confirmed Actions enabled, model deepseek/deepseek-flash, provider key
+variable DEEPSEEK_API_KEY, runtime pin abd1f92, trigger labels, read-only default permissions,
+and disabled PR approvals. The requested DeepSeek V4.1 Flash display name was normalized to
+the actual installed OpenCode catalog ID and the API ID documented by DeepSeek.
+
+User-approved activation PR #5 added only the review workflow to main at 3d6561d. The broader
+runtime development line was not merged. The review workflow is registered and active.
+The provider Actions secret was still absent at configuration readback; provider authentication,
+model-backed review, and independent-device acceptance remain pending. No desktop secret was
+read, copied or uploaded. Secret names were inspected; their values were never requested.
