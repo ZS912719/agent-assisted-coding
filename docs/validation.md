@@ -417,3 +417,29 @@ runtime development line was not merged. The review workflow is registered and a
 The provider Actions secret was still absent at configuration readback; provider authentication,
 model-backed review, and independent-device acceptance remain pending. No desktop secret was
 read, copied or uploaded. Secret names were inspected; their values were never requested.
+
+## Final model-backed acceptance — 2026-11-30
+
+Two initial task-check runs (46502613566 and 46504118429) returned incomplete results and
+successfully published those failures. The second artifact proved valid NDJSON, four assistant
+messages, 29 tool calls and 12 consumed steps, but no final JSON report. First-response raw text
+was not retained, so its precise cause was not inferred. Parser hardening alone was insufficient.
+
+Runtime a34e0974301ef03764ec3244f10f86280c009035 adds the report-only MCP submission channel,
+keeps exact request/evidence validation, forbids arbitrary output paths and conflicting accepted
+reports, redacts known credentials, and retains clean-exit/timeout checks. Local focused suite:
+87 passed in 23.10 seconds. Real subprocess stdio tests prove final prose cannot invalidate an
+already verified tool report. Offline package test passed and includes the sink. Hosted Ubuntu
+and Windows checks both passed: https://github.com/ZS912719/agent-knowledge-management/actions/runs/46505732380
+
+Final acceptance run https://github.com/ZS912719/agent-knowledge-management/actions/runs/46506098964
+completed analysis and publication successfully using DeepSeek V4.1 Flash. Downloaded artifact
+15421056790 identifies source validated_mcp_tool, status possible_overlap, two findings, 14 checked
+paths, process exit 0 with no timeout, and duration 54.1267 seconds. Report bindings reference
+base/head 3d6561d800bd777a0810633972eb9d68c72c1940. The independent publisher updated the existing
+bot summary at https://github.com/ZS912719/agent-knowledge-management/issues/4#issuecomment-7290477675
+
+The provider Secret is present and was supplied privately by the user. No value was read back,
+printed, copied from desktop credentials, or committed. OPENCODE_TOOLS_REF now pins a34e097.
+This was manual task dispatch, not an automatic-label, PR-mode, or independent-device acceptance.
+Model findings remain advisory and do not establish feature equivalence or authorize merging.

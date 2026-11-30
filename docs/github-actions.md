@@ -99,9 +99,9 @@ do not establish an execution lease or replace explicit assignment.
 approved and merged as `3d6561d`. It adds only the review workflow to `main`; the larger runtime
 development line remains on `codex/github-first`. Actions lists the review workflow as active.
 
-The initial operator-controlled runtime pin was `abd1f92`; the parser-fix runtime is
-`3f85d3257588e01d1ea66bdbbde3409ee925ad0e`.
-[Hosted checks](https://github.com/ZS912719/agent-knowledge-management/actions/runs/46503699447)
+The operator-controlled runtime pin is `a34e0974301ef03764ec3244f10f86280c009035`, which uses
+a validated report-only MCP sink. Earlier rollout pins were `abd1f92` and `3f85d32`.
+[Hosted checks](https://github.com/ZS912719/agent-knowledge-management/actions/runs/46505732380)
 passed on Ubuntu and Windows, including the Python boundaries, npm launcher and offline package.
 Configured variables select `deepseek/deepseek-flash` and `DEEPSEEK_API_KEY`. Labels `ready`
 and `overlap-review` exist; default workflow permissions are read, with PR approval disabled.
@@ -112,3 +112,13 @@ while logged into the owner account, enter that exact Name and the DeepSeek API 
 then click Add secret. This is a repository Actions secret, not a personal account setting or
 a repository variable. Never send its value in chat. Secret-free CI alone does not prove
 provider authentication, model quality, or independent-device operation.
+
+[End-to-end acceptance](https://github.com/ZS912719/agent-knowledge-management/actions/runs/46506098964)
+passed analysis and publication for Issue #4 using DeepSeek. The artifact identifies the report
+source as `validated_mcp_tool`; the report contains two advisory possible-overlap findings and
+was [published to the Issue](https://github.com/ZS912719/agent-knowledge-management/issues/4#issuecomment-7290477675).
+Two earlier text-output attempts correctly published incomplete results. Their diagnostics led
+to the report-only submission channel, so valid report delivery no longer depends on final prose.
+Independent-device operation and the automatic label trigger paths were not separately exercised;
+this acceptance used manual task dispatch. No development, approval, publication grant or merge
+was performed by the review agent.

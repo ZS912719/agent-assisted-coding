@@ -382,3 +382,13 @@ limit. Add real stdio/no-provider regression plus trust-boundary and timeout che
 onboarding server remains read-only by default and does not expose this internal sink.
 
 Dedicated-report verification: 87 focused tests passed in 23.10 seconds, including a real subprocess stdio report submission whose final assistant text is intentionally non-JSON. Offline package test passed and includes the new sink. Wait for the new hosted Linux/Windows checks before changing the runtime pin and performing one final end-to-end acceptance of the corrected interface.
+
+Final delivery: runtime a34e097 passed hosted Linux/Windows checks (46505732380) and was pinned
+through OPENCODE_TOOLS_REF. One deliberate acceptance of the corrected interface (46506098964)
+passed analysis and independent publication. Its artifact confirms validated_mcp_tool, a complete
+possible_overlap report with two findings, and clean provider exit. The existing bot comment on
+Issue #4 was updated. Do not equate advisory findings with verified equivalence or extrapolate
+manual task dispatch to untested PR/label/two-device paths. Provider credentials remain private.
+All code and the onboarding prompt are on codex/github-first; main contains only the explicitly
+approved activation workflow. Finish by committing documentation, pushing, updating the local
+knowledge topic/index and the existing task summary, without pushing the local vault branch.

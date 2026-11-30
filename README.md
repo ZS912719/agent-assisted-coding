@@ -28,7 +28,8 @@ flowchart LR
     M --> C[Versioned Markdown context]
     A[GitHub Actions] --> L[Shared CLI]
     L --> O[OpenCode overlap review]
-    O --> R[Evidence report]
+    O --> V[Report-only MCP validator]
+    V --> R[Evidence report]
     R --> G
 ```
 
