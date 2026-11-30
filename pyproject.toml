@@ -21,5 +21,8 @@ ak-schedule = "agent_knowledge.scheduler:main"
 [tool.setuptools.packages.find]
 include = ["agent_knowledge*"]
 
+[tool.setuptools.package-data]
+agent_knowledge = ["remote_probe.cjs"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]

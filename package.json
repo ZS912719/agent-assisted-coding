@@ -9,6 +9,7 @@
   "files": [
     "bin/*.cjs",
     "agent_knowledge/*.py",
+    "agent_knowledge/remote_probe.cjs",
     "examples/*.json",
     "docs/workflow.md",
     "docs/design.md",
@@ -16,6 +17,7 @@
     "docs/revision-loop.md",
     "docs/mailboxes.md",
     "docs/opencode.md",
+    "docs/two-device-test.md",
     "docs/team-onboarding.md",
     "docs/unattended-settings.md",
     "docs/validation.md",

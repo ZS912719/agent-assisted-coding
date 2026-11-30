@@ -1,5 +1,41 @@
 # Implementation prompts
 
+## Prepare host-managed two-device MCP discovery — 2026-11-30
+
+> Use this workstation as the authoritative state and knowledge Git host for a two-device test.
+> The initial acceptance criterion is that Harness on the second device can configure its MCP
+> client plugin, connect to this host and discover its tools. Fetch remote branch updates first,
+> compare the active checkout with the newer development branch and fast-forward compatible
+> changes before implementation. Inspect shared dispatch, identity, ACLs, store, stdio protocol,
+> packaging, tests and the relevant local knowledge vault with git show. Add the smallest complete
+> read-only Streamable HTTP endpoint using the standard library: TLS off loopback, a random bearer
+> token mapped to a fixed non-operator principal and one allowed space, strict Host/Origin and
+> bounded JSON-RPC validation, protocol negotiation and JSON POST responses. Expose server_info
+> plus existing accepted-knowledge search/impact with existing ACLs; never expose writes, review,
+> grants, publication, automatic remote workers or host filesystem operations. Provide preparation
+> of fresh isolated state, private secret storage, a short-lived IP-bound certificate, host/firewall
+> launch scripts and a portable Harness configuration/certificate/no-model probe bundle. Do not
+> overwrite existing sessions, client profiles, model settings or project databases. Exercise real
+> HTTP/TLS, malformed/unauthenticated requests, identity/space/document ACLs, pending isolation,
+> concurrency, operator denial, original stdio compatibility and packed installation. Start the
+> prepared listener on the actual LAN IP and check it with Node and the installed Harness SDK
+> without model calls; report host-only evidence separately from second-device acceptance.
+> Document administrator/network limitations, update README overview/architecture/technical
+> choices and repository description, English prompts/results, ignored Chinese LOCAL_PROGRESS.md
+> and local vault/context index. Commit locally with focused English Conventional Commits.
+
+Result: fetched origin and fast-forwarded the clean local main from f516715 to the existing
+0ac8991 development head, then created codex/two-device-mcp. Implemented three read-only tools
+over authenticated HTTPS and a fresh isolated host/client preparation flow. The host-side Node
+probe and actual installed Harness MCP SDK negotiated 2025-06-18 and discovered all three tools
+with verified TLS and no model calls. Focused regression: 26 passed, two PostgreSQL skips;
+npm launcher: five passed; offline package installation: one passed. Windows denied creation
+of the scoped firewall rule because the current process lacks administrator rights. A ready
+administrator script and a private client handoff are provided. Second-device Harness discovery
+is pending. No existing database/profile, provider settings, scheduler, startup service, knowledge
+publication or remote source branch was changed by the new endpoint. GitHub About was updated
+to describe the host-managed/read-only remote scope and verified in the repository UI.
+
 ## Clarify the project overview and GitHub description — 2026-11-30
 
 > Add an opening overview paragraph to the README explaining the problem the project addresses
