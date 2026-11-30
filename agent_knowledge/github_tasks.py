@@ -66,7 +66,7 @@ def context_snapshot(checkout, ref="HEAD"):
 
 class GitHubAPI:
     def __init__(self, token=None):
-        self.token = token if token is not None else os.environ.get("GH_TOKEN", os.environ.get("GITHUB_TOKEN", ""))
+        self.token = token if token is not None else (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN", ""))
 
     def request(self, method, path, data=None):
         if not path.startswith("/") or path.startswith("//"):

@@ -18,6 +18,7 @@ def source(tmp_path):
     command("init")
     (checkout / "source.py").write_text("def existing():\n    return 1\n")
     (checkout / "opencode.json").write_text('{"plugins": ["untrusted"]}')
+    (checkout / ".gitattributes").write_text("source.py export-ignore\n")
     command("add", ".")
     command("-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-m", "test: base")
     base = command("rev-parse", "HEAD")
@@ -90,6 +91,8 @@ def test_foreground_review_and_failure_receipts(source, tmp_path, monkeypatch, f
         assert Path(cwd).resolve().parent != checkout.resolve()
         config = json.loads((Path(cwd) / "opencode.json").read_text())
         assert config["permissions"][0]["effect"] == "deny"
+        assert config["agents"]["overlap-review"]["permissions"] == config["permissions"]
+        assert config["agents"]["overlap-review"]["steps"] == 12
         request = json.loads((Path(cwd) / "request.json").read_text())
         report = response(request)
         stdout = json.dumps({"type": "text", "part": {"text": json.dumps(report)}})

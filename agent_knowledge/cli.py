@@ -26,6 +26,7 @@ def main(argv=None):
     parser.add_argument("--state", default=".local/state.sqlite", help="SQLite file or PostgreSQL DSN (prefer AK_DATABASE_URL environment variable for secrets)")
     parser.add_argument("--agent-id", help="Stable local agent routing ID; defaults to AK_AGENT_ID (not authentication)")
     commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("github", help="Run lightweight GitHub task CLI/MCP without a database", add_help=False)
     call = commands.add_parser("call", help="Call an application method using a JSON input file")
     call.add_argument("method", choices=sorted(OPERATOR_METHODS))
     call.add_argument("--input", required=True, help="UTF-8 JSON file, or - for stdin")

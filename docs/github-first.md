@@ -80,3 +80,7 @@ instead of a `.cmd` shim. Python must have this package installed. Inherit authe
 the parent process; never commit token values. Add `--allow-writes` before `mcp` only when
 progress publishing has been authorized. Read-only discovery exposes four tools; writable mode
 adds `report_progress`. This mode does not change existing local MCP settings or work approvals.
+
+Use [the overlap checker](overlap-review.md) for local review and
+[Actions integration](github-actions.md) for task-ready and PR automation. CI review is separate
+from development execution and never claims ownership of the task.

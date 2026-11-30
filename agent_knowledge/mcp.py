@@ -3,11 +3,9 @@
 import json
 import sys
 
-from .client import Client
-from .team import INSTRUCTIONS
-
-
 def serve(service, incoming=None, outgoing=None):
+    from .client import Client
+    from .team import INSTRUCTIONS
     return serve_client(Client(service, agent=True), INSTRUCTIONS, incoming, outgoing)
 
 

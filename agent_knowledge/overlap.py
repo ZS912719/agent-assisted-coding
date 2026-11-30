@@ -8,13 +8,12 @@ import re
 import subprocess
 import sys
 import tempfile
-import zipfile
 from pathlib import Path, PurePosixPath
 
 from .adapters import invocation
 from .coordinator import redact, run_process
 from .errors import KnowledgeError
-from .github_tasks import GitHubAPI, TaskTools, git, repository_name, revision, text_field
+from .github_tasks import git, repository_name, revision, text_field
 
 
 INSTRUCTIONS = """You review feature overlap, not code style. Read request.json and manifest.json.
@@ -45,37 +44,50 @@ def write_json(path, value):
 
 
 def snapshot(checkout, commit, destination):
-    process = subprocess.run(["git", "-C", str(checkout), "archive", "--format=zip", commit],
+    process = subprocess.run(["git", "-C", str(checkout), "ls-tree", "-rlz", "--full-tree", commit],
                              capture_output=True, timeout=60)
-    if process.returncode or len(process.stdout) > 25_000_000:
-        raise ValueError("Cannot export source snapshot within 25 MB limit")
+    if process.returncode:
+        raise ValueError("Cannot inspect source tree")
     files, omitted = {}, []
-    total = 0
-    with zipfile.ZipFile(io.BytesIO(process.stdout)) as archive:
-        for item in archive.infolist():
-            if item.is_dir():
-                continue
-            path = PurePosixPath(item.filename)
-            if path.is_absolute() or ".." in path.parts or "\\" in item.filename or ":" in item.filename:
-                raise ValueError("Unsafe snapshot path")
-            if item.file_size > 500_000 or (item.external_attr >> 16) & 0o170000 == 0o120000:
-                omitted.append(item.filename)
-                continue
-            data = archive.read(item)
-            total += len(data)
-            if total > 15_000_000:
-                raise ValueError("Text snapshot exceeds 15 MB limit")
-            try:
-                text = data.decode("utf-8")
-                if "\x00" in text:
-                    raise UnicodeError()
-            except UnicodeError:
-                omitted.append(item.filename)
-                continue
-            target = destination / (item.filename + ".txt")
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_text(text, encoding="utf-8")
-            files[item.filename] = len(text.splitlines())
+    selected = []
+    for entry in process.stdout.split(b"\0"):
+        if not entry:
+            continue
+        metadata, raw_path = entry.split(b"\t", 1)
+        mode, kind, object_id, raw_size = metadata.split()
+        name = raw_path.decode("utf-8")
+        path = PurePosixPath(name)
+        if path.is_absolute() or ".." in path.parts or "\\" in name or ":" in name:
+            raise ValueError("Unsafe snapshot path")
+        if kind != b"blob" or mode == b"120000" or int(raw_size) > 500_000:
+            omitted.append(name)
+            continue
+        selected.append((name, object_id, int(raw_size)))
+    if sum(size for _, _, size in selected) > 15_000_000:
+        raise ValueError("Snapshot exceeds 15 MB limit")
+    process = subprocess.run(["git", "-C", str(checkout), "cat-file", "--batch"],
+        input=b"".join(object_id + b"\n" for _, object_id, _ in selected), capture_output=True, timeout=60)
+    if process.returncode:
+        raise ValueError("Cannot export Git blobs")
+    stream = io.BytesIO(process.stdout)
+    for name, object_id, size in selected:
+        expected = object_id + b" blob " + str(size).encode() + b"\n"
+        if stream.readline() != expected:
+            raise ValueError("Git blob metadata mismatch")
+        data = stream.read(size)
+        if stream.read(1) != b"\n":
+            raise ValueError("Git blob boundary mismatch")
+        try:
+            text = data.decode("utf-8")
+            if "\x00" in text:
+                raise UnicodeError()
+        except UnicodeError:
+            omitted.append(name)
+            continue
+        target = destination / (name + ".txt")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text, encoding="utf-8", newline="")
+        files[name] = len(text.splitlines())
     return {"files": files, "omitted": omitted}
 
 
@@ -136,6 +148,8 @@ def validate_report(report, request, manifest):
             raise ValueError("Finding requires file evidence")
         if not any(e.get("side") == "base" for e in evidence if isinstance(e, dict)):
             raise ValueError("Overlap finding must identify an existing base implementation")
+        if request["mode"] == "pr" and not any(e.get("side") == "head" for e in evidence if isinstance(e, dict)):
+            raise ValueError("PR overlap finding must identify the proposed head implementation")
         for item in evidence:
             side, path, line = item.get("side"), item.get("path"), item.get("line")
             if side not in manifest or not isinstance(path, str) or type(line) is not int or not 1 <= line <= manifest[side]["files"].get(path, 0):
@@ -207,9 +221,13 @@ def run_review(checkout, repository, mode, base, head, subject, config, destinat
             permissions = [{"action": "*", "resource": "*", "effect": "deny"}]
             permissions += [{"action": name, "resource": "*", "effect": "allow"} for name in ("read", "glob", "grep")]
             permissions += [{"action": "external_directory", "resource": "*", "effect": "deny"}]
-            write_json(workspace / "opencode.json", {"$schema": "https://opencode.ai/config.json", "permissions": permissions})
+            write_json(workspace / "opencode.json", {"$schema": "https://opencode.ai/config.json", "permissions": permissions,
+                "default_agent": "overlap-review", "agents": {"overlap-review": {
+                    "description": "Read-only feature overlap reviewer", "mode": "primary", "steps": 12,
+                    "system": INSTRUCTIONS, "permissions": permissions}}})
             environment = review_environment(workspace, config.get("key_env", ""))
-            argv, stdin = invocation({"kind": "opencode", "command": command, "args": ["--model", model]}, INSTRUCTIONS)
+            argv, stdin = invocation({"kind": "opencode", "command": command,
+                                      "args": ["--model", model, "--agent", "overlap-review"]}, INSTRUCTIONS)
             output = runner(argv, str(workspace), stdin, timeout, env=environment)
             write_json(destination / "execution.json", {k: output.get(k) for k in ("exit_code", "reason", "duration_seconds")})
             if output.get("exit_code") != 0 or output.get("reason"):

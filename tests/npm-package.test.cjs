@@ -45,7 +45,10 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("agent_knowledge/settings.py"));
     assert.ok(files.includes("examples/mailbox-managed.json"));
     assert.ok(files.includes("docs/unattended-settings.md"));
-    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|agent_knowledge\/remote_probe\.cjs|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|validation)\.md)$/.test(file)));
+    assert.ok(files.includes("agent_knowledge/github_tasks.py"));
+    assert.ok(files.includes("agent_knowledge/overlap.py"));
+    assert.ok(files.includes("docs/github-first.md"));
+    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|agent_knowledge\/remote_probe\.cjs|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/decisions\/[^/]+\.md|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|validation|github-first|github-actions|overlap-review|capabilities)\.md)$/.test(file)));
     fs.mkdirSync(consumer);
     fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
     run(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(workspace, metadata.filename)], consumer);
@@ -57,6 +60,9 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.equal(server.type, "local");
     assert.ok(!fs.existsSync(path.join(consumer, "opencode.sqlite")));
     const installed = path.join(consumer, "node_modules", "agent-knowledge", "bin", "ak.cjs");
+    const github = run(["exec", "--offline", "--", "ak", "github", "--repo", "owner/repo", "methods"], consumer);
+    assert.equal(JSON.parse(github.stdout).length, 4);
+    assert.ok(!fs.existsSync(path.join(consumer, ".local")));
     const messages = [
       { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
       { jsonrpc: "2.0", method: "notifications/initialized" },

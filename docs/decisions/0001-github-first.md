@@ -1,6 +1,6 @@
 # GitHub-first collaboration
 
-Status: accepted design; delivery is tracked in issues #1–#4.
+Status: implemented locally; delivery and live acceptance are tracked in issues #1–#4.
 
 ## Context
 

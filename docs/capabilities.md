@@ -12,6 +12,7 @@ revision being reviewed; an entry is not proof of completeness or live deploymen
 | Read-only remote knowledge | `agent_knowledge/remote.py`; [two-device test](two-device-test.md) | `tests/test_remote.py` | No remote task mutations or distributed scheduling |
 | GitHub-first tasks and progress | `agent_knowledge/github_tasks.py`; [usage](github-first.md) | `tests/test_github_tasks.py` | Explicit executor; no atomic claims; remote writes opt in |
 | Feature overlap review | `agent_knowledge/overlap.py`; [usage](overlap-review.md) | `tests/test_overlap.py` | OpenCode V2; advisory; exact commits; incomplete checks fail explicitly |
+| Actions overlap automation | `agent_knowledge/github_ci.py`, `.github/workflows/feature-overlap.yml`; [setup](github-actions.md) | `tests/test_github_ci.py` | Trusted opt-in, separate publisher; hosted/provider acceptance is separate |
 
 When adding a capability, add its implementation, meaningful checks, and limits in the same PR.
 Do not copy runtime status or secrets into this document.

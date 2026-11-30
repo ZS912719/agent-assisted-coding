@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from agent_knowledge.github_tasks import GitHubAPI, TaskTools, repository_name
+from agent_knowledge.github_tasks import GitHubAPI, GitHubError, TaskTools, repository_name
 from agent_knowledge.mcp import serve_client
 
 
@@ -88,4 +88,30 @@ def test_lightweight_mcp_lifecycle_without_database(tmp_path):
     assert len(responses[1]["result"]["tools"]) == 4
     assert not responses[2]["result"]["isError"]
     assert responses[3]["result"]["isError"]
+    assert not list(tmp_path.iterdir())
+
+
+def test_unknown_write_outcome_is_not_replayed_or_recorded_as_success(tmp_path, monkeypatch):
+    from urllib.error import URLError
+    requests = []
+    def fail(request, **kwargs):
+        requests.append(request)
+        raise URLError("private-token-must-not-be-printed")
+    monkeypatch.setattr("agent_knowledge.github_tasks.urlopen", fail)
+    api = GitHubAPI("private-token-must-not-be-printed")
+    with pytest.raises(GitHubError, match="write outcome uncertain") as error:
+        api.request("POST", "/repos/owner/repo/issues/1/comments", {"body": "progress"})
+    assert len(requests) == 1
+    assert "private-token-must-not-be-printed" not in str(error.value)
+
+
+def test_progress_failure_never_creates_success_receipt(tmp_path):
+    class FailedWrite(FakeAPI):
+        def request(self, method, path, data=None):
+            if method == "POST":
+                raise GitHubError("write outcome uncertain")
+            return super().request(method, path, data)
+    client = TaskTools("owner/repo", tmp_path, api=FailedWrite(), allow_writes=True)
+    with pytest.raises(GitHubError):
+        client.report_progress(1, "done", "worker", "device", "Completed")
     assert not list(tmp_path.iterdir())

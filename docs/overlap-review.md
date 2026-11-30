@@ -52,6 +52,7 @@ Use a dedicated runner/account without machine-wide OpenCode plugins or overridi
 Tool permissions are not an OS sandbox; the CLI and provider remain trusted components. Model
 requests consume provider quota. Source text is sent to the configured provider. Oversized
 snapshots/diffs fail explicitly; binary, symlink and oversized individual files are omitted and
-listed in the manifest. Uncommitted working-tree changes are excluded. Export limits are 25 MB
-archive, 15 MB text, 500 KB per file and 300 KB diff. Inspect tests independently for equivalence.
+listed in the manifest. Uncommitted working-tree changes are excluded. Git blobs are exported
+directly so `export-ignore` attributes cannot hide source from inspection. Export limits are
+15 MB of selected blobs, 500 KB per file and 300 KB diff. Inspect tests independently for equivalence.
 Actual two-device operation, provider credentials and model output quality need live validation.

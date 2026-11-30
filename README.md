@@ -1,6 +1,6 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. The GitHub-first design uses Issues for tasks, PRs for delivery, and versioned Markdown for team context, with a lightweight CLI/MCP adapter and OpenCode overlap checks tracked in issues #1–#4. The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
+Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. Its GitHub-first mode uses Issues for tasks, PRs for delivery, versioned Markdown for team context, a lightweight CLI/MCP adapter, and OpenCode feature-overlap reports with optional Actions automation. The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
 
 ## Dependencies and deployment
 
@@ -11,6 +11,8 @@ Run `ak github --repo OWNER/REPO --checkout . methods` or start the lightweight 
 add `--allow-writes` before `mcp` only for authorized progress updates. No SQLite setup is needed.
 Use [the OpenCode overlap checker](docs/overlap-review.md) for task preflight and pinned PR
 analysis. It returns evidence-backed advisory reports and reports incomplete checks explicitly.
+Configure [GitHub Actions](docs/github-actions.md) to run checks on task readiness and PR updates.
+Hosted execution and a real two-device acceptance test require separate configured credentials.
 Start with [the workflow and agent instructions](docs/github-first.md),
 [capability index](docs/capabilities.md), and [architecture decision](docs/decisions/0001-github-first.md).
 GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team
@@ -35,7 +37,7 @@ python -m pytest -q
 python -m agent_knowledge --help
 ```
 
-Run the host in a trusted OS account with private filesystem permissions. State, Git operations and scheduling remain host-local. The optional remote endpoint is limited to read-only discovery/retrieval; it does not provide remote collaborative writes or distributed scheduling.
+In host-managed mode, run the host in a trusted OS account with private filesystem permissions. State, Git operations and scheduling remain host-local. The optional remote endpoint is limited to read-only discovery/retrieval; it does not provide remote collaborative writes or distributed scheduling.
 
 ### Two-device discovery test
 
@@ -111,6 +113,11 @@ Transfer the archive to each member before running the installation command ther
 After installing the archive, configure a stdio MCP host to execute `ak` with arguments `--state`, an explicit state database path, and `mcp`. The caller's working directory determines relative data paths. Keep state outside the installed package so upgrades do not remove it. All existing OS identity, review and host-local mutation boundaries still apply. Installation does not start a network listener or synchronize team state; remote discovery requires the separate explicit setup above.
 
 ## Structure
+
+- `agent_knowledge/github_tasks.py`: shared lightweight GitHub task CLI and MCP tools.
+- `agent_knowledge/overlap.py`: pinned snapshots, OpenCode review and evidence validation.
+- `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
+- `docs/capabilities.md`, `docs/decisions/`: portable shared context and architecture decisions.
 
 - `agent_knowledge/service.py`: shared application workflows and access checks.
 - `agent_knowledge/feedback.py`: structured advisory issue validation and schema.

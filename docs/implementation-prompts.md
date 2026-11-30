@@ -314,3 +314,12 @@ human workflow, agent instructions, and README architecture. Further implementat
 Issue #2 result: Added repository-bound GitHub task reads, paginated related work, committed context snapshots, opt-in progress updates and ignored receipts. Shared TaskTools serves CLI and four/five-tool MCP without database provisioning. Existing MCP delegates to the same protocol loop. Authentication is per device; comment updates do not claim a distributed lease. Validation: focused adapter and existing MCP regression tests, with results recorded in the validation log.
 
 Issue #3 result: Added task/PR overlap checking through the existing foreground OpenCode argv contract. Exported exact commits as text-only snapshots, isolated config and environment, denied tools except read/glob/grep, and bound validated findings to source lines and subject digest. Invalid/missing provider responses produce incomplete receipts and exit 2; no automatic replay or model approval. Added deterministic snapshot, evidence, environment and failure regression tests.
+
+Issue #4 result: Added trusted CI preparation, bare source fetch, OpenCode execution and a separate
+GitHub Actions bot publisher. The workflow supports manual task/PR checks, ready-labeled Issues,
+and overlap-review-labeled PR updates. It pins official Actions by verified SHA and OpenCode
+2.3.2, does not execute untrusted PR code, and rechecks commits and content before publishing.
+Own bot summaries and noisy timestamps do not invalidate requirement bindings. Regression tests
+cover source-fetch credentials, stale/retargeted/tampered reports, snapshots and workflow structure.
+Packaging includes new tools and guides; the installed npm executable exposes GitHub tool discovery
+without initializing a database. Validation outcomes and live gaps are in docs/validation.md.
