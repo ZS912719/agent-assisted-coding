@@ -11,6 +11,7 @@ revision being reviewed; an entry is not proof of completeness or live deploymen
 | OpenCode connection | `agent_knowledge/opencode.py`; [setup](opencode.md) | `tests/test_opencode.py` | Model authentication configured separately |
 | Read-only remote knowledge | `agent_knowledge/remote.py`; [two-device test](two-device-test.md) | `tests/test_remote.py` | No remote task mutations or distributed scheduling |
 | GitHub-first tasks and progress | `agent_knowledge/github_tasks.py`; [usage](github-first.md) | `tests/test_github_tasks.py` | Explicit executor; no atomic claims; remote writes opt in |
+| Feature overlap review | `agent_knowledge/overlap.py`; [usage](overlap-review.md) | `tests/test_overlap.py` | OpenCode V2; advisory; exact commits; incomplete checks fail explicitly |
 
 When adding a capability, add its implementation, meaningful checks, and limits in the same PR.
 Do not copy runtime status or secrets into this document.

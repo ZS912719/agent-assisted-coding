@@ -18,6 +18,7 @@ ak = "agent_knowledge.cli:main"
 ak-coordinate = "agent_knowledge.coordinator:main"
 ak-schedule = "agent_knowledge.scheduler:main"
 ak-github = "agent_knowledge.github_tasks:main"
+ak-overlap = "agent_knowledge.overlap:main"
 
 [tool.setuptools.packages.find]
 include = ["agent_knowledge*"]

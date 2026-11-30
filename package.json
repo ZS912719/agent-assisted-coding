@@ -18,6 +18,7 @@
     "docs/mailboxes.md",
     "docs/opencode.md",
     "docs/github-first.md",
+    "docs/overlap-review.md",
     "docs/capabilities.md",
     "docs/decisions/*.md",
     "docs/two-device-test.md",

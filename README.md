@@ -9,6 +9,8 @@ Agent Knowledge helps humans and AI agents share project context, avoid repeated
 Run `ak github --repo OWNER/REPO --checkout . methods` or start the lightweight server with
 `ak github --repo OWNER/REPO --checkout . mcp`. Configure a private `GH_TOKEN` for API access;
 add `--allow-writes` before `mcp` only for authorized progress updates. No SQLite setup is needed.
+Use [the OpenCode overlap checker](docs/overlap-review.md) for task preflight and pinned PR
+analysis. It returns evidence-backed advisory reports and reports incomplete checks explicitly.
 Start with [the workflow and agent instructions](docs/github-first.md),
 [capability index](docs/capabilities.md), and [architecture decision](docs/decisions/0001-github-first.md).
 GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team

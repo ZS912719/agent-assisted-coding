@@ -312,3 +312,5 @@ Issue #1 result: Added the Team task YAML form, PR template, capability index, d
 human workflow, agent instructions, and README architecture. Further implementation follows.
 
 Issue #2 result: Added repository-bound GitHub task reads, paginated related work, committed context snapshots, opt-in progress updates and ignored receipts. Shared TaskTools serves CLI and four/five-tool MCP without database provisioning. Existing MCP delegates to the same protocol loop. Authentication is per device; comment updates do not claim a distributed lease. Validation: focused adapter and existing MCP regression tests, with results recorded in the validation log.
+
+Issue #3 result: Added task/PR overlap checking through the existing foreground OpenCode argv contract. Exported exact commits as text-only snapshots, isolated config and environment, denied tools except read/glob/grep, and bound validated findings to source lines and subject digest. Invalid/missing provider responses produce incomplete receipts and exit 2; no automatic replay or model approval. Added deterministic snapshot, evidence, environment and failure regression tests.
