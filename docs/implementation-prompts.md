@@ -357,3 +357,15 @@ Actions reports the workflow active. The provider Secret is still needed for a m
 provided the direct repository secret form to the user. Onboarding prompt is available at
 docs/prompts/opencode-github-onboarding.md. Further verification must not be inferred from
 secret-free CI. Record any later provider-backed result separately.
+
+First model-backed workflow 46502613566 passed setup, authenticated source preparation/fetch,
+and OpenCode launch, but the response failed JSON parsing. Its incomplete report was correctly
+published to Issue #4. No automatic replay occurred. The original raw response was not retained,
+so the precise first-response cause cannot be established from its artifact alone. Inspection
+found two reproducible parser defects: blank NDJSON lines were decoded as JSON and intermediate
+assistant narration was concatenated with the final answer. Fix: ignore blank lines, group by
+assistant message/step, parse only the latest answer, preserve all schema/evidence checks, and
+add content-free format diagnostics. Focused regressions cover multi-part fenced JSON, step
+boundaries, refusal to fall back to an older answer, and diagnostic privacy.
+
+Parser-fix verification: 80 GitHub/CI/overlap/adapter tests passed in 15.60 seconds. Push the new runtime, wait for hosted checks, then perform one deliberate post-fix acceptance run; do not blindly rerun the previous revision or claim its discarded response was diagnosed.

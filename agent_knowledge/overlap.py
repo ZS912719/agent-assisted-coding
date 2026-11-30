@@ -164,19 +164,63 @@ def validate_report(report, request, manifest):
 
 
 def parse_response(stdout):
-    chunks = []
-    for line in stdout.splitlines():
-        event = json.loads(line)
+    messages = {}
+    last_message = None
+    step = 0
+    for number, line in enumerate(stdout.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            raise ValueError(f"Invalid OpenCode JSON event at line {number}") from None
+        if not isinstance(event, dict):
+            raise ValueError(f"Invalid OpenCode event object at line {number}")
         if event.get("type") == "error":
             raise ValueError("OpenCode returned an error event")
+        if event.get("type") in {"step_start", "step_finish"}:
+            step += 1
         if event.get("type") == "text":
-            chunks.append(event.get("part", {}).get("text", ""))
-    if not chunks:
+            part = event.get("part", {})
+            message = part.get("messageID") or f"step-{step}"
+            value = part.get("text", "")
+            if not isinstance(message, str) or not isinstance(value, str):
+                raise ValueError("Invalid OpenCode text part")
+            messages.setdefault(message, []).append(value)
+            last_message = message
+    if last_message is None:
         raise ValueError("OpenCode returned no assistant text")
-    text = "".join(chunks).strip()
+    text = "".join(messages[last_message]).replace("\r\n", "\n").strip()
     if text.startswith("```json\n") and text.endswith("```"):
         text = text[8:-3].strip()
-    return json.loads(text)
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise ValueError("Final OpenCode assistant message is not a JSON report") from None
+
+
+def response_format(stdout):
+    """Record format diagnostics without retaining model text, source snippets or credentials."""
+    counts = {}
+    invalid = []
+    messages = set()
+    allowed = {"text", "step_start", "step_finish", "tool_use", "tool_result", "error"}
+    for number, line in enumerate(stdout.splitlines(), 1):
+        if not line.strip():
+            continue
+        try:
+            event = json.loads(line)
+        except ValueError:
+            invalid.append(number)
+            continue
+        kind = event.get("type") if isinstance(event, dict) else None
+        kind = kind if isinstance(kind, str) and kind in allowed else "other"
+        counts[kind] = counts.get(kind, 0) + 1
+        part = event.get("part") if isinstance(event, dict) else None
+        if kind == "text" and isinstance(part, dict) and isinstance(part.get("messageID"), str):
+            messages.add(part["messageID"])
+    return {"event_counts": counts, "invalid_json_lines": invalid[:20],
+            "assistant_message_count": len(messages), "stdout_bytes": len(stdout.encode("utf-8"))}
 
 
 def review_environment(workspace, key_env):
@@ -230,6 +274,7 @@ def run_review(checkout, repository, mode, base, head, subject, config, destinat
                                       "args": ["--model", model, "--agent", "overlap-review"]}, INSTRUCTIONS)
             output = runner(argv, str(workspace), stdin, timeout, env=environment)
             write_json(destination / "execution.json", {k: output.get(k) for k in ("exit_code", "reason", "duration_seconds")})
+            write_json(destination / "response-format.json", response_format(output.get("stdout", "")))
             if output.get("exit_code") != 0 or output.get("reason"):
                 raise ValueError("OpenCode failed or timed out; no automatic replay")
             report = validate_report(parse_response(output["stdout"]), request, manifest)

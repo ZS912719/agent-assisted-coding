@@ -33,6 +33,9 @@ by a SHA-256 digest so a task edit cannot reuse an earlier conclusion silently.
 
 Every destination must be new. `report.json`, `summary.md`, `manifest.json`, and `execution.json`
 are private run receipts. The execution file exists only if a provider was invoked. Do not retry
+`response-format.json` records event counts, invalid line numbers and message counts without
+model text or source snippets. Parsing ignores blank lines and uses only the last assistant
+message/step; earlier narration and tool results cannot become the final report. Do not retry
 an uncertain or timed-out model run automatically. Exit 0 means a complete advisory report,
 including possible overlap; exit 2 means incomplete or invalid input. Neither means tests passed.
 

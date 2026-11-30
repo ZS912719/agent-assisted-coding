@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from agent_knowledge.overlap import prepare, run_review, validate_report
+from agent_knowledge.overlap import parse_response, prepare, response_format, run_review, validate_report
 
 
 @pytest.fixture
@@ -120,3 +120,38 @@ def test_task_mode_pins_only_base_and_missing_credentials_is_incomplete(source, 
     assert report["status"] == "incomplete"
     with pytest.raises(FileExistsError):
         run_review(checkout, "owner/repo", "task", base, head, {}, {}, tmp_path / "run")
+
+
+def test_parser_uses_final_assistant_message_not_intermediate_narration():
+    events = [
+        {"type": "text", "part": {"messageID": "planning", "text": "I will inspect the existing implementation."}},
+        {"type": "tool_result", "part": {"text": '{"untrusted": true}'}},
+        {"type": "text", "part": {"messageID": "answer", "text": '```json\r\n{"status":'}},
+        {"type": "text", "part": {"messageID": "answer", "text": '"incomplete"}\r\n```'}},
+    ]
+    assert parse_response("\n" + "\n\n".join(map(json.dumps, events))) == {"status": "incomplete"}
+
+
+def test_parser_handles_step_boundaries_without_message_ids():
+    events = [{"type": "text", "part": {"text": "Inspecting source"}},
+              {"type": "step_finish"}, {"type": "step_start"},
+              {"type": "text", "part": {"text": '{"status":"incomplete"}'}}]
+    assert parse_response("\n".join(map(json.dumps, events))) == {"status": "incomplete"}
+
+
+def test_parser_never_falls_back_to_an_earlier_valid_json_message():
+    events = [{"type": "text", "part": {"messageID": "old", "text": '{"status":"no_overlap_found"}'}},
+              {"type": "text", "part": {"messageID": "new", "text": "Unable to finish"}}]
+    with pytest.raises(ValueError, match="Final OpenCode assistant"):
+        parse_response("\n".join(map(json.dumps, events)))
+
+
+def test_response_diagnostics_never_retain_model_text_or_unknown_event_values():
+    secret = "private-model-output"
+    stdout = "\n".join([secret, json.dumps({"type": "text", "part": {"messageID": secret, "text": secret}}),
+                        json.dumps({"type": secret})])
+    result = response_format(stdout)
+    assert result["invalid_json_lines"] == [1]
+    assert result["assistant_message_count"] == 1
+    assert result["event_counts"] == {"text": 1, "other": 1}
+    assert secret not in json.dumps(result)
