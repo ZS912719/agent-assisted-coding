@@ -325,3 +325,10 @@ Packaging includes new tools and guides; the installed npm executable exposes Gi
 without initializing a database. Validation outcomes and live gaps are in docs/validation.md.
 
 Live read-only validation found that standalone entry points inherited Windows legacy stdout encoding. Follow-up fix: force UTF-8 for task/review CLI and the common stdio protocol loop, with a non-UTF-8 environment regression. Actual GitHub MCP read-only discovery retrieved all four assigned Issues and committed context and denied writes; model calls: zero.
+
+Final verification: full Python run 213 passed/two PostgreSQL skips; final changed-path run
+39 passed/two PostgreSQL skips; npm launcher five passed and offline package one passed.
+Runs overlap and the full run started before final edits. See docs/validation.md for commands,
+live read-only evidence and the unexecuted provider/hosted-CI/two-device acceptance boundary.
+Repository About description was synchronized. Deliver only the feature branch; do not merge
+the default branch, push the local knowledge-vault branch, or change user model/auth settings.

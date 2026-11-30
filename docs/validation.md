@@ -349,3 +349,47 @@ The adapter follows Ollama's [chat API](https://docs.ollama.com/api/chat). The s
 ## Delivery status
 
 Implementation and documentation are organized into separate Conventional Commits for the core service, backup/recovery, clients, tests, examples/evaluation and documentation. The application origin is [agent-knowledge-management](https://github.com/ZS912719/agent-knowledge-management.git); source-code pushes are explicitly authorized by the operator and verified against the remote ref. Synthetic knowledge was reviewed under an explicitly automated demonstration policy and published only into its isolated local knowledge repositories; it is not real team knowledge approved by a human. Actual shared knowledge review, external knowledge publication and deployment remain pending separate authorization.
+# GitHub-first implementation — 2026-11-30
+
+Source branch: `codex/github-first`; implementation commits `1e90ed7`, `9341c25`, `16f6b8e`,
+`d6fe56e`, and Windows standalone UTF-8 fix `0d80d76`. Issues #1–#4 are assigned to ZS912719.
+
+## Checks performed
+
+- Full Python regression: `python -m pytest -q` — **213 passed, 2 skipped**, 658.61 seconds.
+  The two skips require PostgreSQL. This run began before the last hardening/UTF-8 edits;
+  final changed paths were verified separately below. A second full run was not performed.
+- Final focused regression: `python -m pytest -q tests/test_github_tasks.py tests/test_github_ci.py
+  tests/test_overlap.py tests/test_transports.py tests/test_team_transports.py` — **39 passed,
+  2 PostgreSQL skips**, 39.21 seconds. Counts overlap the full suite and are not additive.
+- `npm test` — **5 passed**; `npm run test:package` — **1 passed**, including offline installation,
+  the legacy MCP and lightweight GitHub tool discovery without database initialization.
+- Team task Issue Form parsed using PyYAML; required keys and unique field IDs passed.
+  Workflow structure, immutable Action SHAs, trusted tool execution and separate publication
+  permissions are checked in `tests/test_github_ci.py`. Hosted execution is not inferred.
+- Installed OpenCode **v2.3.2** returned help/version and supports `run`, `--standalone`,
+  `--model`, `--agent`, and JSON output. No provider or model invocation occurred.
+- Actual authenticated read-only stdio MCP against this private GitHub repository: **4 tools**,
+  **4 assigned Issues**, Issue retrieval and committed context retrieval passed; write tool calls
+  were denied. Shared-context revision was `d6fe56e`. The test exposed Windows legacy stream
+  encoding; enforcing UTF-8 fixed it and a non-UTF-8 subprocess regression now covers that case.
+- Repository About description updated and read back; `git diff --check` passed.
+
+Tests cover pagination, repository/input validation, explicit write opt-in, own-author summary
+updates, duplicate-summary ambiguity, uncertain writes, source snapshot immutability, direct blob
+export despite `export-ignore`, environment filtering, bounded model execution, malformed/missing
+reports, base/head and subject bindings, evidence lines, stale/retargeted/tampered publications,
+bare source fetch credentials, YAML structure, and standalone Unicode output.
+
+## Material limits
+
+Real model calls: **zero**. Deterministic fake provider responses do not establish model quality,
+provider authentication, actual tool-policy enforcement by the installed CLI, or feature equivalence.
+Hosted Actions and an independent two-device/account acceptance test were not run. To enable CI,
+merge the trusted tools/workflow into the default branch and configure `OPENCODE_REVIEW_MODEL`,
+`OPENCODE_REVIEW_KEY_ENV`, and secret `OPENCODE_REVIEW_API_KEY` as documented in
+[Actions setup](github-actions.md). Local caller credentials are not copied into CI or another device.
+Only the selected API key and a clean runtime environment reach the model process; machine-wide
+OpenCode configuration is an operator-controlled prerequisite, not an OS sandbox guarantee.
+Model reports remain advisory. No distributed claim, automatic failover, code execution from
+untrusted PRs, knowledge grant/publication, or automatic merge was introduced.
