@@ -25,6 +25,13 @@ as a read-only JSON-fragment builder and package the OpenCode guide/managed exam
 `team_inbox` is the logical-worker mailbox; legacy run mailboxes route by the new `opencode` kind.
 Validation results are recorded in [validation](validation.md).
 
+Result: installed OpenCode v2.3.2 connected to the generated MCP entry in a temporary private
+server; the isolated fixture's run/inbox were provisioned and left stopped with unattended consent
+revoked. Full sandbox regression: 161 passed, two local-Git tests failed on MSYS sandbox access
+and both passed isolated unrestricted retries, three environment-dependent skips. OpenCode
+configuration/inbox: 11 passed; npm launcher: five passed; offline archive: one passed. No models,
+existing client configuration changes, real-database edits, publication or remote push.
+
 ## Expose optional unattended scheduling in a local configuration GUI — 2026-11-29
 
 > Correct the earlier blanket exclusion of unattended scheduling: make it a default-off option

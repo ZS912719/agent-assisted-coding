@@ -36,7 +36,7 @@ formal approval or publication. Run outcomes separately include `awaiting_operat
 `blocked`, `round_limit`, `no_progress`, `timeout`, `budget_exhausted`, and `baseline_changed`.
 An acceptance recommendation leaves review/publication pending and creates no grant.
 
-`deepseek`, `antigravity`, `codex`, and `claude` are routing labels under the same OS account. They confer no independent
+`deepseek`, `antigravity`, `codex`, `claude`, and `opencode` are routing labels under the same OS account. They confer no independent
 authentication, task ownership or security isolation. Space ACLs, private task ownership, proposal
 access, candidate/digest currency and feedback association apply before dispatch and retrieval.
 Operator review/grant/publish remain excluded from MCP.
@@ -148,7 +148,7 @@ guarantee or adversarial same-account sandbox is claimed.
 
 ## Codex and Claude Code clients
 
-Either workflow phase accepts any of `deepseek`, `antigravity`, `codex`, or `claude`. Routing follows
+Either workflow phase accepts any of `deepseek`, `antigravity`, `codex`, `claude`, or `opencode`. Routing follows
 `config.author.kind` and `config.reviewer.kind`; old runs retain their routing and schema. A run
 still has two serial phases, not four concurrent workers. Replace placeholders in the
 [Codex/Claude example](../examples/mailbox-codex-claude.json) and provision its space first.
@@ -162,6 +162,10 @@ automatically when this checkout changes.
 | antigravity | `agy --output-format json -p PROMPT` | argv |
 | codex | `codex exec --config 'approval_policy="never"' --sandbox read-only --json -` | stdin |
 | claude | `claude --print --output-format json --permission-mode dontAsk PROMPT` | argv |
+| opencode | `opencode run --standalone --format json -- PROMPT` (V2) | argv |
+
+See [OpenCode setup](opencode.md) for the configuration generator, team inbox and managed run example.
+OpenCode options are limited to model, agent and title; the private foreground server is mandatory.
 
 Use executable/Node command prefixes and put provider options in `args`. A Windows `.cmd` shim
 is not suitable for shell-free launch. For a bundled Electron launcher use the documented

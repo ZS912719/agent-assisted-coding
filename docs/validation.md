@@ -1,5 +1,43 @@
 # Validation status — 2026-11-07
 
+## OpenCode configuration, client adapter and inbox — 2026-11-30
+
+Initial adapter/configuration/schema regression: **52 passed in 3.45 seconds**. Final OpenCode
+configuration/inbox checks: **11 passed in 10.29 seconds**. These overlapping counts are not
+additive. The generator was exercised through real MCP subprocesses from unrelated working
+directories, including Unicode/spaces, explicit database/agent routing despite conflicting
+inherited variables, and both V1/V2 configuration shapes. A confirmed OpenCode worker received
+its instruction while another worker's inbox stayed empty; attempted unapproved execution failed.
+Both author/reviewer routing cases extend the existing bounded scheduler regression.
+
+`npm test`: **5 passed**. `npm run test:package`: **1 passed**, including offline installation,
+packaged configuration generation without creating state, and starting that generated command
+from outside the installed package. The package contains the adapter, guide and managed example,
+and excludes local databases, configuration, backups and knowledge contents.
+
+Installed OpenCode **v2.3.2** passed help/version-only adapter preflight. An isolated real OpenCode
+private server connected to the generated `team-knowledge` stdio entry. The initial sandboxed
+attempt could not connect to the private server's loopback endpoint; the unrestricted isolated
+check succeeded. A cold `mcp list` can show an empty list before workspace boot; loading the
+workspace and listing again against the same private server produced `team-knowledge connected`.
+This is connection evidence, not a model-driven tool or proposal/feedback cycle.
+
+The ignored local fixture retains one pending `opencode` run instruction and an independent
+team inbox instruction awaiting approval. The run is stopped, unattended consent was revoked,
+and the temporary server was closed. Existing host configuration, credentials, databases and
+historical sessions were preserved. Real model calls, publication and remote pushes: **zero**.
+V1 configuration shape is tested through direct stdio; an actual V1 host was not installed/tested.
+
+Full sandboxed Python regression: **161 passed, 2 failed, 3 skipped in 1299.21 seconds**.
+Both failures were existing local-Git remote publication/recovery cases: Git's MSYS shell was
+denied its `NtCreateDirectoryObject` operation by the sandbox. Each failed test was rerun in a
+fresh temporary local repository outside the sandbox and passed (**1/1 in 14.17 seconds** and
+**1/1 in 17.88 seconds**), without code changes or any push to a real remote. Thus every
+non-skipped case passed either in the complete run or its isolated retry; a second complete
+unrestricted suite was not run. The three skips are two PostgreSQL checks without an isolated
+DSN and the native Tk widget check without a local GUI display. The existing GUI behavior was
+not visually reverified in this task. `git diff --check` passed.
+
 ## Optional unattended scheduling and settings GUI — 2026-11-29
 
 Full Python regression: **131 passed, 2 skipped in 599.42 seconds**. The two skips remain the

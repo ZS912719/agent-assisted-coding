@@ -147,7 +147,14 @@ python -m agent_knowledge.scheduler run --run-dir .local/mailbox-run
 python -m agent_knowledge.scheduler status --run-dir .local/mailbox-run
 ```
 
-DeepSeek Harness, Antigravity CLI, Codex CLI and Claude Code can serve as author or reviewer.
+DeepSeek Harness, Antigravity CLI, Codex CLI, Claude Code and OpenCode 2 can serve as author or reviewer.
 See [client setup](docs/mailboxes.md#codex-and-claude-code-clients) and the
 [Codex/Claude example](examples/mailbox-codex-claude.json). MCP clients discover their runs using
 `list_mailbox_runs` before using the mailbox tools.
+
+For OpenCode connection configuration and team inbox setup, see [OpenCode usage](docs/opencode.md).
+Generate a configuration fragment without editing existing client settings:
+
+```powershell
+ak --state .local/team/state.sqlite --agent-id opencode-author opencode-config
+```

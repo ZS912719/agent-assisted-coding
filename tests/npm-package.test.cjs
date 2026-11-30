@@ -31,6 +31,9 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("agent_knowledge/mailbox.py"));
     assert.ok(files.includes("agent_knowledge/scheduler.py"));
     assert.ok(files.includes("agent_knowledge/adapters.py"));
+    assert.ok(files.includes("agent_knowledge/opencode.py"));
+    assert.ok(files.includes("examples/mailbox-opencode.json"));
+    assert.ok(files.includes("docs/opencode.md"));
     assert.ok(files.includes("examples/mailbox-codex-claude.json"));
     assert.ok(files.includes("docs/mailboxes.md"));
     assert.ok(files.includes("bin/ak.cjs"));
@@ -39,13 +42,17 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("agent_knowledge/settings.py"));
     assert.ok(files.includes("examples/mailbox-managed.json"));
     assert.ok(files.includes("docs/unattended-settings.md"));
-    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|team-onboarding|unattended-settings|validation)\.md)$/.test(file)));
+    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|team-onboarding|unattended-settings|validation)\.md)$/.test(file)));
     fs.mkdirSync(consumer);
     fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
     run(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(workspace, metadata.filename)], consumer);
     const help = run(["exec", "--offline", "--", "ak", "--help"], consumer);
     assert.match(help.stdout, /usage: ak/);
     assert.match(help.stdout, /configure/);
+    const generated = run(["exec", "--offline", "--", "ak", "--state", "opencode.sqlite", "--agent-id", "opencode-a", "opencode-config"], consumer);
+    const server = JSON.parse(generated.stdout).mcp.servers["team-knowledge"];
+    assert.equal(server.type, "local");
+    assert.ok(!fs.existsSync(path.join(consumer, "opencode.sqlite")));
     const installed = path.join(consumer, "node_modules", "agent-knowledge", "bin", "ak.cjs");
     const messages = [
       { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
@@ -64,6 +71,12 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(!replies[1].result.tools.some((tool) => tool.name === "grant"));
     assert.ok(fs.existsSync(path.join(consumer, "team-test.sqlite")));
     assert.ok(!fs.existsSync(path.join(consumer, "node_modules", "agent-knowledge", ".local")));
+    const connected = spawnSync(server.command[0], server.command.slice(1), {
+      cwd: workspace, encoding: "utf8", timeout: 30000, env: { ...process.env, ...server.environment },
+      input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
+    });
+    assert.equal(connected.status, 0, connected.stderr);
+    assert.ok(fs.existsSync(path.join(consumer, "opencode.sqlite")));
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }
