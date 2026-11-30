@@ -1,0 +1,15 @@
+# Capability index
+
+This index guides retrieval. Verify behavior in the cited implementation and tests at the
+revision being reviewed; an entry is not proof of completeness or live deployment.
+
+| Capability | Entry / implementation | Verification | Limits |
+| --- | --- | --- | --- |
+| Versioned, reviewed knowledge | `agent_knowledge/service.py`, `knowledge.py`; [workflow](workflow.md) | `tests/test_workflow.py` | Operator-controlled acceptance and publication |
+| Local team tasks and approval | `agent_knowledge/team.py`; [onboarding](team-onboarding.md) | `tests/test_team.py`, `test_team_transports.py` | Local SQLite, OS ownership and work leases |
+| Local provider scheduling | `agent_knowledge/scheduler.py`, `adapters.py`; [mailboxes](mailboxes.md) | `tests/test_scheduler.py`, `test_adapters.py` | Foreground clients; uncertain work needs reconciliation |
+| OpenCode connection | `agent_knowledge/opencode.py`; [setup](opencode.md) | `tests/test_opencode.py` | Model authentication configured separately |
+| Read-only remote knowledge | `agent_knowledge/remote.py`; [two-device test](two-device-test.md) | `tests/test_remote.py` | No remote task mutations or distributed scheduling |
+
+When adding a capability, add its implementation, meaningful checks, and limits in the same PR.
+Do not copy runtime status or secrets into this document.

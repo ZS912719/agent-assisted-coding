@@ -1,8 +1,26 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents retain project context across sessions, avoid reusing outdated or unverified conclusions, and coordinate work through a host-managed knowledge store. It stores shared knowledge as Git-versioned Markdown, links proposals to supporting evidence, and makes reviewed, accepted knowledge searchable through a CLI and stdio MCP server. Team roles, work approvals, durable inboxes, role mailboxes, structured feedback, and a resumable local scheduler support local collaboration across compatible agent clients. An optional authenticated, read-only HTTPS MCP endpoint supports tool discovery and accepted knowledge retrieval from another device; formal knowledge review and publication remain under operator control.
+Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. The GitHub-first design uses Issues for tasks, PRs for delivery, and versioned Markdown for team context, with a lightweight CLI/MCP adapter and OpenCode overlap checks tracked in issues #1–#4. The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
 
 ## Dependencies and deployment
+
+### GitHub-first collaboration
+
+Start with [the workflow and agent instructions](docs/github-first.md),
+[capability index](docs/capabilities.md), and [architecture decision](docs/decisions/0001-github-first.md).
+GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team
+context portable and reviewable. Local adapters avoid requiring a permanently available host.
+
+```mermaid
+flowchart LR
+    H[People and development agents] --> M[Local MCP / CLI]
+    M --> G[GitHub Issues and PRs]
+    M --> C[Versioned Markdown context]
+    A[GitHub Actions] --> L[Shared CLI]
+    L --> O[OpenCode overlap review]
+    O --> R[Evidence report]
+    R --> G
+```
 
 Python 3.12+ and Git are required. The local SQLite/FTS5 implementation has no third-party runtime dependencies. PostgreSQL requires the optional psycopg extra and a separately administered database. Ollama is optional and required only for the instrumented local model host.
 

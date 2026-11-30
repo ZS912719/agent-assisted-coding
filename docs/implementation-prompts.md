@@ -294,3 +294,19 @@ Implementation split: first correct evidence schemas with an independent regress
 ## Apply Ponytail to this repository
 
 > Apply the workspace instructions from DietrichGebert/ponytail to this repository. Use the upstream compact rules as a basis for a root `AGENTS.md` that applies automatically to agents that read it. Keep the integration at repository scope and preserve project conventions for code, commits, the README, progress tracking, and the knowledge vault. Record this prompt with the change, verify that the progress file is ignored, and commit the repository instructions using Conventional Commits.
+# GitHub-first delivery — 2026-11-30
+
+Request: Implement the agreed GitHub-first collaboration design in this chat. Assign issues
+#1–#4 to ZS912719 and implement them sequentially. Keep the MCP lightweight; build shared CLI
+logic and executable agent instructions; use OpenCode for evidence-based feature overlap checks.
+
+Approach: Preserve existing host modes. Separate task authority (Issues), delivery (PRs),
+durable context (Markdown), and private receipts. Use explicit executor assignment rather than
+distributed claims. Add context/templates, adapter, reviewer, then Actions in focused commits.
+
+Preflight: Remote refs checked and fetched. origin/main is an ancestor of the current branch;
+no upstream commits need merging. No existing Issues or open PRs were found. Created #1–#4
+with scope/acceptance/validation fields and assigned them as requested.
+
+Issue #1 result: Added the Team task YAML form, PR template, capability index, decision record,
+human workflow, agent instructions, and README architecture. Further implementation follows.
