@@ -1,6 +1,6 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents retain project context across sessions, avoid reusing outdated or unverified conclusions, and coordinate work on a single workstation. It stores shared knowledge as Git-versioned Markdown, links proposals to supporting evidence, and makes reviewed, accepted knowledge searchable through a CLI and stdio MCP server. Team roles, work approvals, durable inboxes, role mailboxes, structured feedback, and a resumable local scheduler support collaboration across compatible agent clients, while formal knowledge review and publication remain under operator control.
+Agent Knowledge helps humans and AI agents retain project context across sessions, avoid reusing outdated or unverified conclusions, and coordinate work through a host-managed knowledge store. It stores shared knowledge as Git-versioned Markdown, links proposals to supporting evidence, and makes reviewed, accepted knowledge searchable through a CLI and stdio MCP server. Team roles, work approvals, durable inboxes, role mailboxes, structured feedback, and a resumable local scheduler support local collaboration across compatible agent clients. An optional authenticated, read-only HTTPS MCP endpoint supports tool discovery and accepted knowledge retrieval from another device; formal knowledge review and publication remain under operator control.
 
 ## Dependencies and deployment
 
@@ -12,7 +12,37 @@ python -m pytest -q
 python -m agent_knowledge --help
 ```
 
-Run in a trusted OS account with private filesystem permissions. This version is a local application; it has no authenticated multi-user network service.
+Run the host in a trusted OS account with private filesystem permissions. State, Git operations and scheduling remain host-local. The optional remote endpoint is limited to read-only discovery/retrieval; it does not provide remote collaborative writes or distributed scheduling.
+
+### Two-device discovery test
+
+Use [the two-device setup guide](docs/two-device-test.md) to prepare an isolated host space, a
+14-day TLS test certificate and a Harness client handoff. OpenSSL is required for preparation;
+the listener uses Python's standard library. The second device only needs Harness and its MCP
+client plugin; Node.js 22+ additionally runs the supplied no-model probe.
+
+```powershell
+python -m agent_knowledge.remote prepare --destination .local/two-device-test --host HOST_IPV4
+python -m agent_knowledge.remote serve --config .local/two-device-test/host.json
+```
+
+Transfer only the generated `client/` directory privately, trust its certificate in the Harness
+process and merge its MCP profile entry. The first milestone is actual remote Harness discovery
+of `server_info`, `search` and `impact`; it is separate from automatic worker collaboration.
+
+```mermaid
+flowchart LR
+    H[Second device: Harness MCP client] -->|TLS + bearer token| R[Host: read-only HTTP MCP]
+    R --> A[Server-bound identity + space ACL]
+    A --> S[Shared application service]
+    L[Host CLI / stdio MCP / scheduler] --> S
+    S --> D[(Host-local SQLite)]
+    S --> G[Separate knowledge Git repository]
+```
+
+SQLite keeps the initial host deployment dependency-free; Git preserves immutable knowledge
+history; stdio serves local clients and authenticated HTTPS reaches remote clients. Centralizing
+execution preserves the existing workstation locks. PostgreSQL alone does not distribute them.
 
 ### Local revision CLI
 
@@ -55,7 +85,7 @@ ak --help
 
 Transfer the archive to each member before running the installation command there. The package is private and is not published to the npm registry. The archive contains source, not a bundled Python runtime or team state. `npm install` has no lifecycle setup scripts; runtime checks happen through `setup` or when `ak` starts.
 
-After installing the archive, configure a stdio MCP host to execute `ak` with arguments `--state`, an explicit state database path, and `mcp`. The caller's working directory determines relative data paths. Keep state outside the installed package so upgrades do not remove it. All existing OS identity, review and single-workstation boundaries still apply. npm does not add network transport or team synchronization.
+After installing the archive, configure a stdio MCP host to execute `ak` with arguments `--state`, an explicit state database path, and `mcp`. The caller's working directory determines relative data paths. Keep state outside the installed package so upgrades do not remove it. All existing OS identity, review and host-local mutation boundaries still apply. Installation does not start a network listener or synchronize team state; remote discovery requires the separate explicit setup above.
 
 ## Structure
 
@@ -65,6 +95,7 @@ After installing the archive, configure a stdio MCP host to execute `ak` with ar
 - `agent_knowledge/store.py`: versioned SQLite/PostgreSQL storage and event history.
 - `agent_knowledge/knowledge.py`: Markdown schema, immutable snapshots and Git publication.
 - `agent_knowledge/client.py`, `cli.py`, `mcp.py`: shared client, operator CLI and stdio MCP.
+- `agent_knowledge/remote.py`, `remote_probe.cjs`: read-only HTTPS MCP, isolated setup and client probe.
 - `agent_knowledge/host.py`: instrumented local Ollama request host.
 - `agent_knowledge/backup.py`, `locking.py`: backup/restore and workstation serialization.
 - `scripts/`: isolated demonstration and retrieval evaluation.

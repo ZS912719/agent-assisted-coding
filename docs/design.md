@@ -31,9 +31,17 @@ The state database stores tasks, evidence, proposals, review decisions, publicat
 
 ## Local identity and permissions
 
+An optional [two-device discovery endpoint](two-device-test.md) adds authenticated read-only
+HTTPS access on one explicitly configured IPv4 address. Its bearer token maps to a fixed
+non-operator, non-adapter principal with one allowed space, whose existing space/document ACLs
+still apply. Only `server_info`, `search` and `impact` are exposed. TLS is required off loopback;
+Origin-bearing and unexpected Host requests are rejected. The transport uses stateless JSON
+responses for MCP 2025-06-18 and has no SSE stream, remote writes or worker scheduling. All Git
+and state operations remain on this workstation.
+
 This release is a **single-workstation, trusted OS account application**. CLI identity comes from the process OS account, never a reviewer/owner/project argument. Space ACLs are checked before reading Git or building an index. Document access is explicit, denies by default, and is intersected with the space ACL. Cross-space evidence is refused; V1 has no cross-project sharing approval workflow. Private source data must stay in separate spaces and repositories with OS file permissions.
 
-The CLI operator transport can review and grant publication. The MCP transport cannot expose those operations or acknowledge actual model input. The built-in host adapter alone records request receipts through its service identity. These distinctions protect cooperative clients, **not malicious code running under the same OS account**: that code can invoke the CLI or read the database and Git files. There is no cryptographically authenticated human review, no multi-user network server, and no remote service mode. Do not expose this as a shared server. A future service needs authenticated principals, server-side policy and independently provisioned reviewer/adapter capabilities.
+The CLI operator transport can review and grant publication. The MCP transport cannot expose those operations or acknowledge actual model input. The built-in host adapter alone records request receipts through its service identity. These distinctions protect cooperative clients, **not malicious code running under the same OS account**: that code can invoke the CLI or read the database and Git files. There is no cryptographically authenticated human review or remote mutation service. Do not expose the local operator CLI as a shared server. A future write service needs independently provisioned reviewer/adapter capabilities and stronger multi-user policy.
 
 ## Concurrency and publication
 

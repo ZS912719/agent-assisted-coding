@@ -1,5 +1,50 @@
 # Validation status — 2026-11-07
 
+## Host-managed two-device discovery preparation — 2026-11-30
+
+Fetched origin before implementation and compared the clean checkout with the newer development
+branch. Local main fast-forwarded from f516715 to 0ac8991; new work is on codex/two-device-mcp.
+The optional read-only HTTPS transport exposes exactly server_info/search/impact and leaves the
+existing stdio, managed mutations and local scheduler policies unchanged. See
+[setup and second-device acceptance](two-device-test.md).
+
+Final focused regression: **26 passed, two PostgreSQL skips in 28.03 seconds** across remote,
+transport and client-schema tests. Coverage includes actual concurrent HTTP reads, TLS and IP
+certificate validation, generated handoff consumed by real Node, protocol fallback, initialization,
+notification 202, GET/DELETE 405, fixed token identity, denied operators/mutations/wrong spaces,
+revoked space access, private-document and pending-candidate isolation, malformed JSON-RPC,
+Origin/Host/auth/protocol/content-type/Accept/framing/size validation and original stdio behavior.
+New roots are made private before credentials and TLS keys are created. Preparation refuses to
+overwrite a destination and keeps client files free of host keys/state. npm launcher: **5 passed**;
+offline archive installation: **1 passed**, including the new module, probe asset and guide.
+The full scheduler/model suite was not rerun because shared mutation and scheduler code was not
+changed. PostgreSQL remains unverified without a dedicated test DSN.
+
+The restricted environment denied loopback socket connections (WinError 10013); final real-network
+tests ran outside that sandbox. An initial OpenSSL preparation failure was corrected by writing
+an explicit minimal OpenSSL configuration, avoiding installation-specific default config paths.
+The final integration uses automatically allocated test listener ports rather than a fixed port.
+
+A fresh ignored two-device-test-20261130 session owns an empty test space and separate knowledge
+repository. The actual listener was started on the workstation's WLAN IPv4 address, with TLS,
+an IP-bound 14-day certificate and a random bearer token. Host-only Node probe verified transport,
+the instance marker, three tools, accepted-head search, unauthenticated denial and write denial.
+The MCP SDK bundled with installed Harness also connected with NODE_EXTRA_CA_CERTS, automatically
+negotiated 2025-06-18, listed the same tools and called server_info successfully. These are actual
+host-side HTTPS/SDK checks, **not second-device Harness acceptance or model execution**. Calls to
+provider models: **zero**. Existing client profiles, provider credentials, historical state,
+schedulers and accepted knowledge were not modified. No startup service or remote source push
+was performed. GitHub About was updated and verified to reflect the new read-only remote scope.
+
+Current blocker: Windows reports the WLAN profile as Public and denied creating the requested
+address/port/LocalSubnet-scoped firewall rule with "Access denied". The current shell lacks the
+required administrator rights; this was an OS permission failure, not an approval-review rejection.
+An exact host-side Enable-Firewall.ps1 is ready for an administrator, with an optional exact peer
+IP instead of LocalSubnet. The client configuration/certificate/probe bundle is ready for private
+transfer. Campus/guest-network peer isolation remains untested. Acceptance is pending until the
+second device reaches the port, loads the certificate/profile, discovers tools in Harness and
+matches server_info.instance_id. Host preparation alone does not establish that result.
+
 ## OpenCode configuration, client adapter and inbox — 2026-11-30
 
 Initial adapter/configuration/schema regression: **52 passed in 3.45 seconds**. Final OpenCode
