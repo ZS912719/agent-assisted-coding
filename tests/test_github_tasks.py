@@ -115,3 +115,14 @@ def test_progress_failure_never_creates_success_receipt(tmp_path):
     with pytest.raises(GitHubError):
         client.report_progress(1, "done", "worker", "device", "Completed")
     assert not list(tmp_path.iterdir())
+
+
+def test_standalone_cli_uses_utf8_in_non_utf8_environment():
+    import os
+    import subprocess
+    import sys
+    script = "from agent_knowledge import github_tasks as m; m.TaskTools.list_tasks=lambda self: {'title': '\\u4efb\\u52a1'}; raise SystemExit(m.main(['--repo','owner/repo','call','list_tasks']))"
+    process = subprocess.run([sys.executable, "-c", script], input=b"{}", capture_output=True,
+                             env=dict(os.environ, PYTHONIOENCODING="ascii"), timeout=15)
+    assert process.returncode == 0, process.stderr.decode("utf-8")
+    assert json.loads(process.stdout.decode("utf-8"))["title"] == "\u4efb\u52a1"

@@ -323,3 +323,5 @@ Own bot summaries and noisy timestamps do not invalidate requirement bindings. R
 cover source-fetch credentials, stale/retargeted/tampered reports, snapshots and workflow structure.
 Packaging includes new tools and guides; the installed npm executable exposes GitHub tool discovery
 without initializing a database. Validation outcomes and live gaps are in docs/validation.md.
+
+Live read-only validation found that standalone entry points inherited Windows legacy stdout encoding. Follow-up fix: force UTF-8 for task/review CLI and the common stdio protocol loop, with a non-UTF-8 environment regression. Actual GitHub MCP read-only discovery retrieved all four assigned Issues and committed context and denied writes; model calls: zero.

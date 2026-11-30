@@ -12,6 +12,9 @@ def serve(service, incoming=None, outgoing=None):
 def serve_client(client, instructions, incoming=None, outgoing=None):
     """Serve a tool client without requiring a particular storage backend."""
     incoming, outgoing = incoming or sys.stdin, outgoing or sys.stdout
+    for stream in (incoming, outgoing):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
     initialized = False
     ready = False
     for line in incoming:

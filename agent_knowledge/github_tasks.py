@@ -18,6 +18,12 @@ class GitHubError(ValueError):
     """A task operation failed, or its remote write outcome is uncertain."""
 
 
+def utf8_stdio():
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+
+
 def repository_name(value):
     if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+", value):
         raise ValueError("Repository must be owner/name")
@@ -210,6 +216,7 @@ class TaskTools:
 
 
 def main(argv=None):
+    utf8_stdio()
     parser = argparse.ArgumentParser(prog="ak github")
     parser.add_argument("--repo", required=True, help="GitHub owner/name")
     parser.add_argument("--checkout", default=".")

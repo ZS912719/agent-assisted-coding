@@ -13,7 +13,7 @@ from pathlib import Path, PurePosixPath
 from .adapters import invocation
 from .coordinator import redact, run_process
 from .errors import KnowledgeError
-from .github_tasks import git, repository_name, revision, text_field
+from .github_tasks import git, repository_name, revision, text_field, utf8_stdio
 
 
 INSTRUCTIONS = """You review feature overlap, not code style. Read request.json and manifest.json.
@@ -259,6 +259,7 @@ def render_summary(report):
 
 
 def main(argv=None):
+    utf8_stdio()
     parser = argparse.ArgumentParser(prog="ak-overlap")
     parser.add_argument("--repo", required=True)
     parser.add_argument("--checkout", default=".")
