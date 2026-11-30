@@ -12,6 +12,9 @@ add `--allow-writes` before `mcp` only for authorized progress updates. No SQLit
 Use [the OpenCode overlap checker](docs/overlap-review.md) for task preflight and pinned PR
 analysis. It returns evidence-backed advisory reports and reports incomplete checks explicitly.
 Configure [GitHub Actions](docs/github-actions.md) to run checks on task readiness and PR updates.
+The separate Linux/Windows `GitHub-first checks` workflow validates boundaries and packaging
+without model credentials. Use [the OpenCode onboarding prompt](docs/prompts/opencode-github-onboarding.md)
+to connect another device. The selected review model is DeepSeek V4.1 Flash (`deepseek/deepseek-flash`).
 Hosted execution and a real two-device acceptance test require separate configured credentials.
 Start with [the workflow and agent instructions](docs/github-first.md),
 [capability index](docs/capabilities.md), and [architecture decision](docs/decisions/0001-github-first.md).

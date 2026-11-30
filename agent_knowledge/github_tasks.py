@@ -90,7 +90,7 @@ class GitHubAPI:
                 raw = response.read(8_000_001)
             if len(raw) > 8_000_000:
                 raise GitHubError("GitHub response exceeds limit")
-            return json.loads(raw)
+            return json.loads(raw) if raw else None
         except HTTPError as error:
             raise GitHubError(f"GitHub HTTP {error.code}; inspect access, rate limits and remote state") from None
         except (URLError, TimeoutError, OSError, json.JSONDecodeError):

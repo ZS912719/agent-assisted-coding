@@ -13,6 +13,8 @@ replace a `.cmd` shim with the actual executable or Node entry-point argv. Only 
 provider key is passed to the review process; desktop authentication/configuration is not reused.
 See [OpenCode CI](https://opencode.ai/docs/cli/commands/) and
 [V2 permissions](https://opencode.ai/docs/permissions/). No model is selected automatically.
+For the selected DeepSeek V4.1 Flash model, use [the DeepSeek example](../examples/overlap-deepseek.json)
+and `DEEPSEEK_API_KEY`. The catalog ID is `deepseek/deepseek-flash`.
 
 Install this package or run `python -m agent_knowledge.overlap` from a source checkout.
 

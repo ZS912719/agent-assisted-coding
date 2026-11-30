@@ -38,12 +38,13 @@ jobs:
       mode: ${{ steps.target.outputs.mode }}
       number: ${{ steps.target.outputs.number }}
       tools_sha: ${{ steps.tools.outputs.commit }}
+      report_artifact_id: ${{ steps.report.outputs.artifact-id }}
     steps:
       - name: Check out trusted tools only
         id: tools
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ github.event.repository.default_branch }}
+          ref: ${{ vars.OPENCODE_TOOLS_REF || github.event.repository.default_branch }}
           path: tools
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
@@ -68,6 +69,32 @@ jobs:
           assert mode in ('task', 'pr') and number.isascii() and number.isdecimal() and int(number) > 0
           with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
               output.write(f'mode={mode}\nnumber={int(number)}\n')
+          PY
+      - name: Validate review configuration
+        env:
+          REVIEW_MODEL: ${{ vars.OPENCODE_REVIEW_MODEL }}
+          REVIEW_KEY_ENV: ${{ vars.OPENCODE_REVIEW_KEY_ENV }}
+          REVIEW_API_KEY: ${{ secrets.OPENCODE_REVIEW_API_KEY }}
+        run: |
+          python - <<'PY'
+          import os
+          import re
+          missing = []
+          model = os.environ.get('REVIEW_MODEL', '')
+          key_env = os.environ.get('REVIEW_KEY_ENV', '')
+          if not model or '/' not in model or model.startswith('-'):
+              missing.append('Variable OPENCODE_REVIEW_MODEL must contain provider/model.')
+          if not re.fullmatch(r'[A-Z][A-Z0-9_]*_API_KEY', key_env):
+              missing.append('Variable OPENCODE_REVIEW_KEY_ENV must name the provider API key environment variable.')
+          if not os.environ.get('REVIEW_API_KEY'):
+              missing.append('Secret OPENCODE_REVIEW_API_KEY is missing or unavailable to this run.')
+          if missing:
+              message = '## OpenCode configuration required\n\n' + '\n'.join('- ' + item for item in missing)
+              message += '\n\nConfigure repository Actions variables and secrets. Never paste key values into logs or Issues.\n'
+              with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as output:
+                  output.write(message)
+              raise SystemExit('OpenCode configuration incomplete; see the job summary.')
+          print('Review model and key configuration are present; authentication has not been tested.')
           PY
       - name: Prepare pinned input with read-only GitHub access
         id: prepare
@@ -105,6 +132,7 @@ jobs:
           python -m agent_knowledge.github_ci review --repo "$REVIEW_REPO"
           --mode "$REVIEW_MODE" --number "$REVIEW_NUMBER" --checkout ../source.git --directory ../input
       - name: Preserve reports including incomplete checks
+        id: report
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -115,7 +143,7 @@ jobs:
 
   publish:
     needs: analyze
-    if: always() && needs.analyze.outputs.number != '' && !cancelled()
+    if: always() && needs.analyze.outputs.report_artifact_id != '' && !cancelled()
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

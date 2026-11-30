@@ -84,6 +84,8 @@ def test_workflow_uses_trusted_tools_and_separate_publish_permissions():
     source_step = next(s for s in analyze["steps"] if s.get("name", "").startswith("Fetch exact source"))
     assert source_step["working-directory"] == "tools"
     assert "github_ci fetch" in source_step["run"]
+    tools = next(s for s in analyze["steps"] if s.get("id") == "tools")
+    assert tools["with"]["ref"] == "${{ vars.OPENCODE_TOOLS_REF || github.event.repository.default_branch }}"
     review_step = next(s for s in analyze["steps"] if s.get("name", "").startswith("Analyze snapshots"))
     assert review_step["working-directory"] == "tools"
     assert "GH_TOKEN" not in review_step["env"]
@@ -107,3 +109,36 @@ def test_source_fetch_uses_bare_objects_and_ephemeral_credentials(tmp_path, monk
     assert commands[0][1:3] == ["init", "--bare"]
     assert "fetch" in commands[1] and "checkout" not in commands[1]
     assert not list((tmp_path / "source.git").iterdir())
+
+
+def test_secret_free_checks_never_request_privileged_pr_execution():
+    from pathlib import Path
+    workflow = yaml.safe_load(Path(".github/workflows/github-first-checks.yml").read_text())
+    events = workflow.get("on", workflow.get(True))
+    assert "push" in events and "pull_request" in events
+    assert "pull_request_target" not in events
+    assert workflow["permissions"] == {"contents": "read"}
+    assert set(workflow["jobs"]["regression"]["strategy"]["matrix"]["os"]) == {"ubuntu-24.04", "windows-latest"}
+    assert "secrets." not in json.dumps(workflow)
+
+
+@pytest.mark.parametrize("has_key", [False, True])
+def test_review_setup_gate_reports_missing_key_without_disclosing_values(tmp_path, has_key):
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+    workflow = yaml.safe_load(Path(".github/workflows/feature-overlap.yml").read_text())
+    job = workflow["jobs"]["analyze"]
+    step = next(s for s in job["steps"] if s.get("name") == "Validate review configuration")
+    script = step["run"].split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
+    summary = tmp_path / "summary.md"
+    environment = dict(os.environ, REVIEW_MODEL="deepseek/deepseek-flash", REVIEW_KEY_ENV="DEEPSEEK_API_KEY",
+                       REVIEW_API_KEY="private-test-key" if has_key else "", GITHUB_STEP_SUMMARY=str(summary))
+    result = subprocess.run([sys.executable, "-c", script], env=environment, capture_output=True, text=True, timeout=15)
+    assert result.returncode == (0 if has_key else 1)
+    combined = result.stdout + result.stderr + (summary.read_text() if summary.exists() else "")
+    assert "private-test-key" not in combined
+    if not has_key:
+        assert "OPENCODE_REVIEW_API_KEY" in summary.read_text()
+    assert "report_artifact_id" in workflow["jobs"]["publish"]["if"]

@@ -126,3 +126,15 @@ def test_standalone_cli_uses_utf8_in_non_utf8_environment():
                              env=dict(os.environ, PYTHONIOENCODING="ascii"), timeout=15)
     assert process.returncode == 0, process.stderr.decode("utf-8")
     assert json.loads(process.stdout.decode("utf-8"))["title"] == "\u4efb\u52a1"
+
+
+def test_empty_success_response_is_not_an_uncertain_write(monkeypatch):
+    class EmptyResponse:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, maximum):
+            return b""
+    monkeypatch.setattr("agent_knowledge.github_tasks.urlopen", lambda *args, **kwargs: EmptyResponse())
+    assert GitHubAPI("token").request("PATCH", "/repos/owner/repo/actions/variables/MODEL", {"value": "provider/model"}) is None

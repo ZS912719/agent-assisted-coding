@@ -22,6 +22,7 @@
     "docs/overlap-review.md",
     "docs/capabilities.md",
     "docs/decisions/*.md",
+    "docs/prompts/*.md",
     "docs/two-device-test.md",
     "docs/team-onboarding.md",
     "docs/unattended-settings.md",

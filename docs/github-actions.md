@@ -1,8 +1,15 @@
 # GitHub Actions overlap checks
 
 The [workflow](../.github/workflows/feature-overlap.yml) calls the shared Python CLI; it does
-not start an MCP server or depend on an online developer workstation. Merge the tools and
-workflow into the default branch before using it: trusted tools always come from that branch.
+not start an MCP server or depend on an online developer workstation. The workflow file must
+be in the default branch for manual/Issue triggers. Trusted tools come from the default branch
+unless `OPENCODE_TOOLS_REF` pins an explicitly reviewed runtime commit in this repository.
+This permits a workflow-only activation PR while the development line remains unmerged.
+Set the pin to a full commit SHA after its secret-free checks pass; do not point it at PR input.
+
+The separate `GitHub-first checks` workflow runs on pushes to `main` and `codex/github-first`,
+and on PRs. It checks Python boundaries and npm packaging on Linux and Windows without a
+provider key or model call. It can run before the overlap workflow is merged into `main`.
 
 ## Configure once
 
@@ -11,6 +18,12 @@ workflow into the default branch before using it: trusted tools always come from
 2. Set `OPENCODE_REVIEW_KEY_ENV` to that provider's expected environment name, for example
    `ANTHROPIC_API_KEY`. Store the value in Actions secret `OPENCODE_REVIEW_API_KEY`.
    API keys belong in secrets, not variables, Issue bodies, files, or chat messages.
+   This repository selects DeepSeek V4.1 Flash: set `OPENCODE_REVIEW_MODEL` to
+   `deepseek/deepseek-flash` and `OPENCODE_REVIEW_KEY_ENV` to `DEEPSEEK_API_KEY`.
+   The display name `deepseek/deepseek-V4.1-Flash` is not the installed OpenCode catalog ID;
+   [DeepSeek documents the API ID](https://api-docs.deepseek.com/news/news260910/) as `deepseek-flash`.
+   For workflow-only activation, additionally set `OPENCODE_TOOLS_REF` to the verified runtime
+   commit. Updating this pin is a deliberate release operation, independent of the PR being reviewed.
 3. Use **Actions → Feature overlap review → Run workflow** and choose `task` or `pr` and its
    number. GitHub assignees are accountable people; execution assignment remains explicit.
 4. For automatic task preflight, create/apply a `ready` label. For automatic PR checks, apply
@@ -30,8 +43,11 @@ and linked local Issue references from the PR body (`#123`). Cross-repository re
 explicitly supplied context. It fetches exact base/head Git objects into a bare repository using
 ephemeral credentials, then exports text blobs. It never checks out or executes PR code, loads
 PR OpenCode plugins, installs PR dependencies, runs PR tests, or synchronizes live SQLite.
-All executed Python comes from the trusted tools checkout. Provider setup is separate from task
+All executed Python comes from the trusted default-branch or pinned tools checkout. Provider setup is separate from task
 authentication; the model process receives only the explicitly chosen provider key.
+
+Missing model variables or the provider secret stop analysis with an actionable job summary
+before source fetch or model installation. Publication runs only if a report artifact exists.
 
 A separate job receives Issues/PR comment write access and downloads the report artifact from
 the same run. It validates target identity, subject digest, report references and current GitHub
@@ -72,3 +88,7 @@ execution or independent-device operation. A real acceptance test requires creat
 device A, reading its exact context on device B, inspecting the overlap report, delivering a
 linked PR, and verifying a new push supersedes the earlier report. Record actual results before
 claiming the two-device workflow is accepted.
+
+Use [the OpenCode onboarding prompt](prompts/opencode-github-onboarding.md) to connect another
+device without changing provider defaults or starting work. A ready label and an MCP connection
+do not establish an execution lease or replace explicit assignment.

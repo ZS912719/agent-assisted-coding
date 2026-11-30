@@ -338,3 +338,13 @@ topic and context index without pushing that branch. Actual writable progress up
 one in-review summary on each Issue #1–#4, and all four identical repeats were no-ops. Execution
 allocation in Issue bodies now identifies the current chat; Issues remain open for review and
 provider/hosted-CI/two-device acceptance is pending. No default-branch merge was performed.
+
+## Configure hosted Actions and OpenCode onboarding — 2026-11-30
+
+Request: Commit/push the changes, configure GitHub Actions now, and provide a paste-ready OpenCode connection prompt. The user selected DeepSeek V4.1 Flash. Reuse assigned Issues #2–#4. Remote refs were fetched and unchanged; existing Issues/PRs were checked. Repository Actions was enabled, with zero workflows, variables or secrets. The installed OpenCode catalog and DeepSeek documentation identify the requested model as deepseek/deepseek-flash.
+
+Approach: Add Linux/Windows secret-free checks that run from the feature branch, validate overlap model/key configuration before executing it, gate publication on an existing artifact, configure only non-secret repository settings, and document a read-only OpenCode MCP onboarding prompt. Do not copy desktop credentials or merge the 9,000-line development delta into main without an explicit decision. Model-backed execution still requires the repository secret.
+
+Activation refinement: main is approximately 9,000 lines behind the development branch. Support an operator-controlled OPENCODE_TOOLS_REF immutable runtime pin so a workflow-only activation PR can enable Actions without silently merging unrelated development. The publisher still uses the exact checkout commit. Repository variables select deepseek/deepseek-flash and DEEPSEEK_API_KEY, labels ready/overlap-review exist, and default workflow permissions are read with PR approval disabled. No provider secret was copied or created.
+
+Local verification before hosted CI: 76 GitHub/CI/overlap/adapter tests passed (14.89 seconds); offline package test passed and includes the onboarding prompt. Tests exercise missing/available key configuration without disclosing values and accept empty successful GitHub API responses for repository setting writes. Hosted results will be recorded after the branch push.
