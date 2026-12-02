@@ -11,13 +11,20 @@ dependencies = []
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.2,<4"]
-test = ["pytest>=8,<10"]
+test = ["pytest>=8,<10", "PyYAML>=6,<7"]
 
 [project.scripts]
 ak = "agent_knowledge.cli:main"
+ak-coordinate = "agent_knowledge.coordinator:main"
+ak-schedule = "agent_knowledge.scheduler:main"
+ak-github = "agent_knowledge.github_tasks:main"
+ak-overlap = "agent_knowledge.overlap:main"
 
 [tool.setuptools.packages.find]
 include = ["agent_knowledge*"]
+
+[tool.setuptools.package-data]
+agent_knowledge = ["remote_probe.cjs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

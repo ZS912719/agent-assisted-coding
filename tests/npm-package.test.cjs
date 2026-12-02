@@ -1,0 +1,94 @@
+"use strict";
+
+const assert = require("node:assert/strict");
+const { spawnSync } = require("node:child_process");
+const fs = require("node:fs");
+const path = require("node:path");
+const { test } = require("node:test");
+const { findPython } = require("../bin/runtime.cjs");
+
+test("packed archive installs offline and exposes a working npm executable", () => {
+  findPython();
+  const root = path.resolve(__dirname, "..");
+  const npm = process.env.npm_execpath;
+  assert.ok(npm, "Run this check with npm run test:package");
+  fs.mkdirSync(path.join(root, ".local"), { recursive: true });
+  const workspace = fs.mkdtempSync(path.join(root, ".local", "npm-package-"));
+  const cache = path.join(root, ".local", "npm-cache");
+  const consumer = path.join(workspace, "consumer");
+  function run(args, cwd = root, input) {
+    const result = spawnSync(process.execPath, [npm, "--cache", cache, "--prefix", cwd, ...args], {
+      cwd, encoding: "utf8", timeout: 60000, input,
+    });
+    assert.equal(result.status, 0, result.stderr || result.error?.message);
+    return result;
+  }
+  try {
+    const packed = JSON.parse(run(["pack", "--json", "--pack-destination", workspace, "--ignore-scripts"]).stdout);
+    const metadata = Array.isArray(packed) ? packed[0] : Object.values(packed)[0];
+    const files = metadata.files.map((file) => file.path);
+    assert.ok(files.includes("agent_knowledge/service.py"));
+    assert.ok(files.includes("agent_knowledge/mailbox.py"));
+    assert.ok(files.includes("agent_knowledge/scheduler.py"));
+    assert.ok(files.includes("agent_knowledge/adapters.py"));
+    assert.ok(files.includes("agent_knowledge/opencode.py"));
+    assert.ok(files.includes("agent_knowledge/remote.py"));
+    assert.ok(files.includes("agent_knowledge/remote_probe.cjs"));
+    assert.ok(files.includes("docs/two-device-test.md"));
+    assert.ok(files.includes("examples/mailbox-opencode.json"));
+    assert.ok(files.includes("docs/opencode.md"));
+    assert.ok(files.includes("examples/mailbox-codex-claude.json"));
+    assert.ok(files.includes("docs/mailboxes.md"));
+    assert.ok(files.includes("bin/ak.cjs"));
+    assert.ok(files.includes("docs/team-onboarding.md"));
+    assert.ok(files.includes("agent_knowledge/automation.py"));
+    assert.ok(files.includes("agent_knowledge/settings.py"));
+    assert.ok(files.includes("examples/mailbox-managed.json"));
+    assert.ok(files.includes("docs/unattended-settings.md"));
+    assert.ok(files.includes("agent_knowledge/github_tasks.py"));
+    assert.ok(files.includes("agent_knowledge/overlap.py"));
+    assert.ok(files.includes("agent_knowledge/overlap_report.py"));
+    assert.ok(files.includes("docs/github-first.md"));
+    assert.ok(files.includes("docs/prompts/opencode-github-onboarding.md"));
+    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|agent_knowledge\/remote_probe\.cjs|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(decisions|prompts)\/[^/]+\.md|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|validation|github-first|github-actions|overlap-review|capabilities)\.md)$/.test(file)));
+    fs.mkdirSync(consumer);
+    fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
+    run(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(workspace, metadata.filename)], consumer);
+    const help = run(["exec", "--offline", "--", "ak", "--help"], consumer);
+    assert.match(help.stdout, /usage: ak/);
+    assert.match(help.stdout, /configure/);
+    const generated = run(["exec", "--offline", "--", "ak", "--state", "opencode.sqlite", "--agent-id", "opencode-a", "opencode-config"], consumer);
+    const server = JSON.parse(generated.stdout).mcp.servers["team-knowledge"];
+    assert.equal(server.type, "local");
+    assert.ok(!fs.existsSync(path.join(consumer, "opencode.sqlite")));
+    const installed = path.join(consumer, "node_modules", "agent-knowledge", "bin", "ak.cjs");
+    const github = run(["exec", "--offline", "--", "ak", "github", "--repo", "owner/repo", "methods"], consumer);
+    assert.equal(JSON.parse(github.stdout).length, 4);
+    assert.ok(!fs.existsSync(path.join(consumer, ".local")));
+    const messages = [
+      { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      { jsonrpc: "2.0", id: 2, method: "tools/list" },
+    ];
+    const mcp = spawnSync(process.execPath, [installed, "--state", "team-test.sqlite", "mcp"], {
+      cwd: consumer, encoding: "utf8", timeout: 30000,
+      input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
+    });
+    assert.equal(mcp.status, 0, mcp.stderr);
+    assert.equal(mcp.stderr, "");
+    const replies = mcp.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(replies.length, 2);
+    assert.ok(replies[1].result.tools.some((tool) => tool.name === "propose"));
+    assert.ok(!replies[1].result.tools.some((tool) => tool.name === "grant"));
+    assert.ok(fs.existsSync(path.join(consumer, "team-test.sqlite")));
+    assert.ok(!fs.existsSync(path.join(consumer, "node_modules", "agent-knowledge", ".local")));
+    const connected = spawnSync(server.command[0], server.command.slice(1), {
+      cwd: workspace, encoding: "utf8", timeout: 30000, env: { ...process.env, ...server.environment },
+      input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
+    });
+    assert.equal(connected.status, 0, connected.stderr);
+    assert.ok(fs.existsSync(path.join(consumer, "opencode.sqlite")));
+  } finally {
+    fs.rmSync(workspace, { recursive: true, force: true });
+  }
+});

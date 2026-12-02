@@ -1,6 +1,37 @@
 # Agent Knowledge
 
+Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. Its GitHub-first mode uses Issues for tasks, PRs for delivery, versioned Markdown for team context, a lightweight CLI/MCP adapter, and OpenCode feature-overlap reports with optional Actions automation. The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
+
 ## Dependencies and deployment
+
+### GitHub-first collaboration
+
+Run `ak github --repo OWNER/REPO --checkout . methods` or start the lightweight server with
+`ak github --repo OWNER/REPO --checkout . mcp`. Configure a private `GH_TOKEN` for API access;
+add `--allow-writes` before `mcp` only for authorized progress updates. No SQLite setup is needed.
+Use [the OpenCode overlap checker](docs/overlap-review.md) for task preflight and pinned PR
+analysis. It returns evidence-backed advisory reports and reports incomplete checks explicitly.
+Configure [GitHub Actions](docs/github-actions.md) to run checks on task readiness and PR updates.
+The separate Linux/Windows `GitHub-first checks` workflow validates boundaries and packaging
+without model credentials. Use [the OpenCode onboarding prompt](docs/prompts/opencode-github-onboarding.md)
+to connect another device. The selected review model is DeepSeek V4.1 Flash (`deepseek/deepseek-flash`).
+Hosted execution and a real two-device acceptance test require separate configured credentials.
+Start with [the workflow and agent instructions](docs/github-first.md),
+[capability index](docs/capabilities.md), and [architecture decision](docs/decisions/0001-github-first.md).
+GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team
+context portable and reviewable. Local adapters avoid requiring a permanently available host.
+
+```mermaid
+flowchart LR
+    H[People and development agents] --> M[Local MCP / CLI]
+    M --> G[GitHub Issues and PRs]
+    M --> C[Versioned Markdown context]
+    A[GitHub Actions] --> L[Shared CLI]
+    L --> O[OpenCode overlap review]
+    O --> V[Report-only MCP validator]
+    V --> R[Evidence report]
+    R --> G
+```
 
 Python 3.12+ and Git are required. The local SQLite/FTS5 implementation has no third-party runtime dependencies. PostgreSQL requires the optional psycopg extra and a separately administered database. Ollama is optional and required only for the instrumented local model host.
 
@@ -10,21 +41,105 @@ python -m pytest -q
 python -m agent_knowledge --help
 ```
 
-Run in a trusted OS account with private filesystem permissions. This version is a local application; it has no authenticated multi-user network service.
+In host-managed mode, run the host in a trusted OS account with private filesystem permissions. State, Git operations and scheduling remain host-local. The optional remote endpoint is limited to read-only discovery/retrieval; it does not provide remote collaborative writes or distributed scheduling.
+
+### Two-device discovery test
+
+Use [the two-device setup guide](docs/two-device-test.md) to prepare an isolated host space, a
+14-day TLS test certificate and a Harness client handoff. OpenSSL is required for preparation;
+the listener uses Python's standard library. The second device only needs Harness and its MCP
+client plugin; Node.js 22+ additionally runs the supplied no-model probe.
+
+```powershell
+python -m agent_knowledge.remote prepare --destination .local/two-device-test --host HOST_IPV4
+python -m agent_knowledge.remote serve --config .local/two-device-test/host.json
+```
+
+Transfer only the generated `client/` directory privately, trust its certificate in the Harness
+process and merge its MCP profile entry. The first milestone is actual remote Harness discovery
+of `server_info`, `search` and `impact`; it is separate from automatic worker collaboration.
+
+```mermaid
+flowchart LR
+    H[Second device: Harness MCP client] -->|TLS + bearer token| R[Host: read-only HTTP MCP]
+    R --> A[Server-bound identity + space ACL]
+    A --> S[Shared application service]
+    L[Host CLI / stdio MCP / scheduler] --> S
+    S --> D[(Host-local SQLite)]
+    S --> G[Separate knowledge Git repository]
+```
+
+SQLite keeps the initial host deployment dependency-free; Git preserves immutable knowledge
+history; stdio serves local clients and authenticated HTTPS reaches remote clients. Centralizing
+execution preserves the existing workstation locks. PostgreSQL alone does not distribute them.
+
+### Local revision CLI
+
+The optional revision coordinator requires the standalone DeepSeek Harness and Antigravity CLIs,
+each configured with the same local stdio MCP state. See [configuration and usage](docs/revision-loop.md).
+
+```powershell
+python -m agent_knowledge.coordinator preflight --config .local/loop.json
+python -m agent_knowledge.coordinator start --config .local/loop.json --run-dir .local/loop-run
+python -m agent_knowledge.coordinator resume --run-dir .local/loop-run
+python -m agent_knowledge.coordinator status --run-dir .local/loop-run
+python -m agent_knowledge.coordinator stop --run-dir .local/loop-run
+```
+
+### npm installation
+
+Node.js 22+, Python 3.12+ and Git are required for the npm entry point. The npm package bundles the Python application and starts it directly; SQLite mode needs no pip installation. Python remains the runtime, and optional Python dependencies such as psycopg must still be installed into the selected interpreter.
+
+From a source checkout:
+
+```powershell
+npm install
+npm run setup
+npm run ak -- --help
+npm run ak -- --state .local/state.sqlite call create_space --input examples/create-space.json
+npm test
+npm run test:package
+```
+
+`setup` checks Python and Git without downloading or installing either. Python discovery tries `py -3`, `python3`, then `python` on Windows; other platforms try `python3`, then `python`. Set `AK_PYTHON` to an executable path to select an interpreter explicitly. Its value must not contain command-line arguments or surrounding quotes.
+
+Build a portable source archive for team installation:
+
+```powershell
+npm pack
+npm install --global ./agent-knowledge-0.1.0.tgz
+ak --check-runtime
+ak --help
+```
+
+Transfer the archive to each member before running the installation command there. The package is private and is not published to the npm registry. The archive contains source, not a bundled Python runtime or team state. `npm install` has no lifecycle setup scripts; runtime checks happen through `setup` or when `ak` starts.
+
+After installing the archive, configure a stdio MCP host to execute `ak` with arguments `--state`, an explicit state database path, and `mcp`. The caller's working directory determines relative data paths. Keep state outside the installed package so upgrades do not remove it. All existing OS identity, review and host-local mutation boundaries still apply. Installation does not start a network listener or synchronize team state; remote discovery requires the separate explicit setup above.
 
 ## Structure
 
+- `agent_knowledge/github_tasks.py`: shared lightweight GitHub task CLI and MCP tools.
+- `agent_knowledge/overlap.py`: pinned snapshots, OpenCode review and evidence validation.
+- `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
+- `docs/capabilities.md`, `docs/decisions/`: portable shared context and architecture decisions.
+
 - `agent_knowledge/service.py`: shared application workflows and access checks.
+- `agent_knowledge/feedback.py`: structured advisory issue validation and schema.
+- `agent_knowledge/coordinator.py`: bounded CLI author/reviewer runs and recovery.
 - `agent_knowledge/store.py`: versioned SQLite/PostgreSQL storage and event history.
 - `agent_knowledge/knowledge.py`: Markdown schema, immutable snapshots and Git publication.
 - `agent_knowledge/client.py`, `cli.py`, `mcp.py`: shared client, operator CLI and stdio MCP.
+- `agent_knowledge/remote.py`, `remote_probe.cjs`: read-only HTTPS MCP, isolated setup and client probe.
 - `agent_knowledge/host.py`: instrumented local Ollama request host.
 - `agent_knowledge/backup.py`, `locking.py`: backup/restore and workstation serialization.
 - `scripts/`: isolated demonstration and retrieval evaluation.
+- `bin/`, `package.json`: npm packaging, runtime checks and CLI/MCP launcher.
 - `tests/`: synthetic repository, workflow, transport and backend contract tests.
 - `docs/`: design, workflow and validation status.
 
 Application data defaults to ignored `.local/`. Each knowledge space uses its own Git repository, separate from this application repository.
+
+For a pinned source snapshot, shared local MCP configuration, and two independent audit tasks, see [local team test setup](docs/local-team-test.md).
 
 ## Invocation
 
@@ -57,7 +172,25 @@ Run the guidance-mode MCP server by configuring a host to launch the following c
 python -m agent_knowledge --state .local/state.sqlite mcp
 ```
 
-The server supports the pinned MCP `2025-06-18` stdio protocol. It exposes task, retrieval, draft, proposal and offer tools; review, publication grants and model-load acknowledgements are excluded. Installing MCP does not automatically instrument the host.
+The server supports the pinned MCP `2025-06-18` stdio protocol. It exposes task, retrieval, proposal, structured feedback and offer tools; review, publication grants and model-load acknowledgements are excluded. Installing MCP does not automatically instrument the host.
+
+For agent mutations, first [enable team collaboration and confirm each agent's role](docs/team-onboarding.md).
+Configure a unique `--agent-id` or `AK_AGENT_ID` for each MCP client. Before developing, use
+`preflight_work`, obtain an exact operator decision, and call `begin_work`. Complete work with
+`finish_work` to persist progress and broadcast reported results. The generated
+`team-records/<space-digest>/TEAM_KNOWLEDGE.md` lives beside the SQLite database. Check
+`record.current` and call `team_status` to retry a failed Markdown update.
+Existing legacy MCP reads remain available; unmanaged MCP writes now require this setup.
+
+Open the local plugin settings window with Python/Tk to enable optional unattended scheduling:
+
+```powershell
+python -m agent_knowledge --state .local/state.sqlite configure --space-id demo
+```
+
+The option defaults to off. See [unattended configuration and usage](docs/unattended-settings.md)
+for exact run approval, participant roles, budgets and revocation. The host's MCP connection
+settings remain separate.
 
 Back up and restore into a new destination:
 
@@ -68,8 +201,27 @@ python -m agent_knowledge restore .local/restored --source .local/backups/demo
 
 For PostgreSQL, install `.[postgres,test]`, set `AK_DATABASE_URL` for application use, and `AK_TEST_POSTGRES` to an isolated test database for backend contract tests. Do not commit DSNs. PostgreSQL does not enable multi-host operation; its backup requires a separate `pg_dump` workflow.
 
-## Project progress
+See [workflow](docs/workflow.md) for operator calls, [revision CLI usage](docs/revision-loop.md)
+for client configuration and recovery, and [design](docs/design.md) for the application structure.
 
-Version 0.1 implements local reviewed knowledge publication, fixed-snapshot FTS/relationship retrieval, collaboration state, context offers, an Ollama host adapter, stdio MCP and SQLite backup/restore. The application source repository is [agent-knowledge-management](https://github.com/ZS912719/agent-knowledge-management). Knowledge publication code requires an explicit target-specific grant; automated tests use only disposable local bare remotes. Source-code delivery does not authorize knowledge publication, deployment or a public release.
+For SQLite role mailboxes and the resident local scheduler, configure compatible standalone
+clients using [mailbox deployment and usage](docs/mailboxes.md):
 
-See [design and boundaries](docs/design.md) and [validation status](docs/validation.md) for tested behavior and remaining work. Semantic retrieval, notifications, Obsidian plugins, authenticated multi-user service mode and distributed PostgreSQL operation are later stages.
+```powershell
+python -m agent_knowledge.scheduler create --config .local/mailbox-config.json --run-dir .local/mailbox-run
+python -m agent_knowledge.scheduler step --run-dir .local/mailbox-run --dry-run
+python -m agent_knowledge.scheduler run --run-dir .local/mailbox-run
+python -m agent_knowledge.scheduler status --run-dir .local/mailbox-run
+```
+
+DeepSeek Harness, Antigravity CLI, Codex CLI, Claude Code and OpenCode 2 can serve as author or reviewer.
+See [client setup](docs/mailboxes.md#codex-and-claude-code-clients) and the
+[Codex/Claude example](examples/mailbox-codex-claude.json). MCP clients discover their runs using
+`list_mailbox_runs` before using the mailbox tools.
+
+For OpenCode connection configuration and team inbox setup, see [OpenCode usage](docs/opencode.md).
+Generate a configuration fragment without editing existing client settings:
+
+```powershell
+ak --state .local/team/state.sqlite --agent-id opencode-author opencode-config
+```

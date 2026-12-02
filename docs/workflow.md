@@ -1,5 +1,9 @@
 # Local workflow
 
+For automatic author/reviewer handoff, use [role mailboxes and the local scheduler](mailboxes.md).
+Message receipts, task delivery, advisory feedback, formal review and publication are separate
+states; only explicit operator review and grant can authorize publication.
+
 All operations use the same `Service`; the CLI accepts keyword arguments in a JSON file through `call METHOD --input FILE`. `methods` prints the agent methods and schemas. `python -m agent_knowledge --help` lists operator commands. Calls fail with nonzero exit status on domain errors; records include their current `version` for the next `expected` compare-and-swap.
 
 ## Start and inspect
@@ -19,6 +23,12 @@ Knowledge types are `observation`, `interpretation`, `decision`, `proposal`; val
 Proposals retain an exact candidate, diff, rationale, input digest and evidence digest. Change any input by making a new proposal; there is no silent draft overwrite. A non-fast-forward base conflict needs a new proposal and new review.
 
 ## Review and publish
+
+Agent authors and reviewers can exchange version-bound advisory feedback through
+`submit_feedback` and `get_feedback` before operator review. Corrections append new records;
+revisions create new proposals. See [the local revision loop](revision-loop.md) for the complete
+contract, CLI configuration, bounded execution and recovery. An `accept` recommendation is
+not formal approval and cannot grant publication or invalidate evidence.
 
 ```powershell
 python -m agent_knowledge --state .local/state.sqlite review-show PROPOSAL_ID

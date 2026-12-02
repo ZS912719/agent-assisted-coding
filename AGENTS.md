@@ -12,6 +12,9 @@ These project-wide rules adapt [Ponytail's compact instructions](https://github.
 
 ## Project conventions
 
+- Start code-writing tasks only after an explicit user implementation request. Before implementation, inspect and compare remote branch changes, then check GitHub Issues and open PRs for existing work. When no matching task exists, create single-responsibility Issues with goal, scope, acceptance and validation fields, and ask the user to allocate them.
+- For GitHub-first collaboration, follow [the task/context workflow](docs/github-first.md). GitHub assignees are accountable people; explicit worker/device assignment does not provide a distributed lease. Keep model reviews advisory and record incomplete checks honestly.
+
 - Write code identifiers and comments in English. Use English [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) messages and split large changes into focused commits.
 - Limit the README to dependencies, code structure, deployment, and usage unless requested otherwise. Use relative paths.
 - Record each implementation request and the chosen approach as a reproducible English prompt in [Implementation Prompts](docs/implementation-prompts.md). Commit it with the change.

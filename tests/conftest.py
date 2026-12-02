@@ -31,3 +31,20 @@ def publish(system):
     proposal = accept(service, propose(system))
     service.publish(proposal["id"], "attempt-1")
     return proposal
+
+
+def managed_agent(operator, agent_id="writer", scope=None):
+    """Provision a human-confirmed local agent for transport regression fixtures."""
+    if operator._team("demo") is None:
+        operator.configure_team("demo", "Validate managed collaboration")
+    agent = Service(operator.store, Identity(operator.identity.name, agent_id=agent_id))
+    member = agent.request_membership("demo", "Developer", "Work on the approved source paths", scope or ["*"],
+                                      ["develop", "review", "test"])
+    operator.confirm_membership("demo", agent_id, member["input_digest"])
+    return agent
+
+
+def approved_work(operator, agent, key="fixture", scope=None, **kwargs):
+    check = agent.preflight_work("demo", key, "Validate the fixture", scope or ["*"], "Checks pass", **kwargs)
+    operator.decide_work(check["id"], check["input_digest"], "approve", "Inspected exact fixture request")
+    return agent.begin_work(check["id"])

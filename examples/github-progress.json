@@ -1,0 +1,8 @@
+{
+  "issue": 1,
+  "status": "in_progress",
+  "worker": "developer-a",
+  "device": "laptop-a",
+  "summary": "Inspecting existing implementation and acceptance criteria.",
+  "artifacts": []
+}

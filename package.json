@@ -1,0 +1,46 @@
+{
+  "name": "agent-knowledge",
+  "version": "0.1.0",
+  "private": true,
+  "description": "npm launcher for the Python Agent Knowledge CLI and stdio MCP server",
+  "bin": {
+    "ak": "bin/ak.cjs"
+  },
+  "files": [
+    "bin/*.cjs",
+    "agent_knowledge/*.py",
+    "agent_knowledge/remote_probe.cjs",
+    "examples/*.json",
+    "docs/workflow.md",
+    "docs/design.md",
+    "docs/local-team-test.md",
+    "docs/revision-loop.md",
+    "docs/mailboxes.md",
+    "docs/opencode.md",
+    "docs/github-first.md",
+    "docs/github-actions.md",
+    "docs/overlap-review.md",
+    "docs/capabilities.md",
+    "docs/decisions/*.md",
+    "docs/prompts/*.md",
+    "docs/two-device-test.md",
+    "docs/team-onboarding.md",
+    "docs/unattended-settings.md",
+    "docs/validation.md",
+    "pyproject.toml"
+  ],
+  "scripts": {
+    "setup": "node bin/ak.cjs --check-runtime",
+    "ak": "node bin/ak.cjs",
+    "test": "node --test tests/npm-launcher.test.cjs",
+    "test:package": "node --test tests/npm-package.test.cjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/ZS912719/agent-knowledge-management.git"
+  },
+  "license": "UNLICENSED"
+}

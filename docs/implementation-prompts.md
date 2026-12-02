@@ -1,5 +1,394 @@
 # Implementation prompts
 
+## Prepare host-managed two-device MCP discovery — 2026-11-30
+
+> Use this workstation as the authoritative state and knowledge Git host for a two-device test.
+> The initial acceptance criterion is that Harness on the second device can configure its MCP
+> client plugin, connect to this host and discover its tools. Fetch remote branch updates first,
+> compare the active checkout with the newer development branch and fast-forward compatible
+> changes before implementation. Inspect shared dispatch, identity, ACLs, store, stdio protocol,
+> packaging, tests and the relevant local knowledge vault with git show. Add the smallest complete
+> read-only Streamable HTTP endpoint using the standard library: TLS off loopback, a random bearer
+> token mapped to a fixed non-operator principal and one allowed space, strict Host/Origin and
+> bounded JSON-RPC validation, protocol negotiation and JSON POST responses. Expose server_info
+> plus existing accepted-knowledge search/impact with existing ACLs; never expose writes, review,
+> grants, publication, automatic remote workers or host filesystem operations. Provide preparation
+> of fresh isolated state, private secret storage, a short-lived IP-bound certificate, host/firewall
+> launch scripts and a portable Harness configuration/certificate/no-model probe bundle. Do not
+> overwrite existing sessions, client profiles, model settings or project databases. Exercise real
+> HTTP/TLS, malformed/unauthenticated requests, identity/space/document ACLs, pending isolation,
+> concurrency, operator denial, original stdio compatibility and packed installation. Start the
+> prepared listener on the actual LAN IP and check it with Node and the installed Harness SDK
+> without model calls; report host-only evidence separately from second-device acceptance.
+> Document administrator/network limitations, update README overview/architecture/technical
+> choices and repository description, English prompts/results, ignored Chinese LOCAL_PROGRESS.md
+> and local vault/context index. Commit locally with focused English Conventional Commits.
+
+Result: fetched origin and fast-forwarded the clean local main from f516715 to the existing
+0ac8991 development head, then created codex/two-device-mcp. Implemented three read-only tools
+over authenticated HTTPS and a fresh isolated host/client preparation flow. The host-side Node
+probe and actual installed Harness MCP SDK negotiated 2025-06-18 and discovered all three tools
+with verified TLS and no model calls. Focused regression: 26 passed, two PostgreSQL skips;
+npm launcher: five passed; offline package installation: one passed. Windows denied creation
+of the scoped firewall rule because the current process lacks administrator rights. A ready
+administrator script and a private client handoff are provided. Second-device Harness discovery
+is pending. No existing database/profile, provider settings, scheduler, startup service, knowledge
+publication or remote source branch was changed by the new endpoint. GitHub About was updated
+to describe the host-managed/read-only remote scope and verified in the repository UI.
+
+## Clarify the project overview and GitHub description — 2026-11-30
+
+> Add an opening overview paragraph to the README explaining the problem the project addresses
+> and its implemented features. Inspect current documentation and implementation, then describe
+> project context retention, versioned Markdown, evidence-linked proposals, accepted knowledge
+> retrieval, CLI/MCP access and local agent collaboration. Preserve the single-workstation and
+> operator-controlled review/publication boundaries. Update the existing GitHub repository
+> description with a concise matching summary. Keep README paths relative, record the outcome,
+> update ignored Chinese progress and relevant local knowledge, and use an English Conventional
+> Commit for the documentation changes.
+
+Result: Added the README overview and saved the matching GitHub About description, verified
+on the repository page. This is a documentation and repository metadata update; runtime behavior
+is unchanged. Validation covers the diff, README path policy and ignored progress tracking.
+
+## Add OpenCode MCP configuration and mailboxes — 2026-11-30
+
+> Adapt the team-knowledge MCP plugin for OpenCode and provide its mailbox interface without
+> affecting existing functionality. Trace the adapter registry, CLI/preflight, process lifecycle,
+> structured output, routing/schema generation, team inbox/approval and npm packaging; read the
+> relevant local vault using git show. Check official OpenCode documentation and installed help.
+> Reuse the shared stdio server, queues and managed-team workflow. Add an explicit side-effect-free
+> OpenCode configuration generator usable from Python and the packed npm launcher, binding local
+> state and a stable logical worker ID, and distinguish V1/V2 MCP formats. Support OpenCode 2 as
+> either scheduler participant with a fresh standalone foreground server, literal argv/JSONL,
+> no automatic approval and no resume/server/workspace/command overrides. Retain session IDs and
+> observed usage. Keep all four existing adapters and their defaults, schema-v1 history, ACLs,
+> idempotency, fencing, duplicate checks, work approval, uncertain recovery and publication limits.
+> Add focused literal-argv/configuration/real-stdio/inbox and both-phase scheduler regressions,
+> validate the independently installed npm archive, and run the existing suite. Test actual
+> OpenCode connection in an isolated no-model workspace if possible. Preserve host settings,
+> credentials, real databases and existing sessions; do not call providers, publish or push.
+> Update English usage/prompt/results, ignored Chinese LOCAL_PROGRESS.md and the local vault/index;
+> commit focused changes with English Conventional Commits.
+
+Approach: extend the existing client registry and shared output parser; expose `ak opencode-config`
+as a read-only JSON-fragment builder and package the OpenCode guide/managed example. The existing
+`team_inbox` is the logical-worker mailbox; legacy run mailboxes route by the new `opencode` kind.
+Validation results are recorded in [validation](validation.md).
+
+Result: installed OpenCode v2.3.2 connected to the generated MCP entry in a temporary private
+server; the isolated fixture's run/inbox were provisioned and left stopped with unattended consent
+revoked. Full sandbox regression: 161 passed, two local-Git tests failed on MSYS sandbox access
+and both passed isolated unrestricted retries, three environment-dependent skips. OpenCode
+configuration/inbox: 11 passed; npm launcher: five passed; offline archive: one passed. No models,
+existing client configuration changes, real-database edits, publication or remote push.
+
+## Expose optional unattended scheduling in a local configuration GUI — 2026-11-29
+
+> Correct the earlier blanket exclusion of unattended scheduling: make it a default-off option
+> for managed local collaboration, exposed in a plugin configuration GUI. Inspect the current
+> task/role approval, scheduler/legacy coordinator, worker environment, process cancellation,
+> package and tests; read local vault notes with git show. Verify what existing host MCP settings
+> UIs actually provide using official product documentation, and distinguish connection settings
+> from this plugin's business configuration. Use a dependency-free Python/Tk local operator
+> window with project selection, persistent toggle, reason, Save and Reload; provide a CLI
+> fallback when Tk/display is unavailable. Do not assume an arbitrary checkbox can be injected
+> into every host. Store consent with a revision; reject stale policy edits without treating
+> ordinary progress/heartbeat updates as conflicting policy changes. Let a human's concrete
+> scheduler create command approve only its exact bounded config, source baseline, participants,
+> feature/scope and budgets. Require distinct confirmed local author/reviewer IDs and capabilities,
+> reuse duplicate registration and preserve unresolved work. Gate workers by phase, config digest,
+> role, deadline and consent revision; inherit the exact worker agent ID. Revocation must stop new
+> dispatch and deny further MCP writes while normal process polling requests child-tree shutdown.
+> Off then On must not revive old approvals. Preserve uncertain-call/no-automatic-replay, human
+> external-instruction approval, advisory/publication boundaries, operator-only setting changes,
+> readable progress records and idempotent completion broadcasts. Retain legacy reads and status/
+> stop/cancel, keep old file-state coordinators excluded, and do not start models on GUI Save.
+> Add functional Tk widget/controller, actual stdio worker-permission, bounded cycle, role/scope,
+> duplicate, phase, cancellation/revocation and offline-package checks. Update English deployment
+> docs and prompt/results, ignored Chinese LOCAL_PROGRESS.md and the local-only knowledge vault;
+> make focused Conventional Commits. Preserve installed clients, real databases, credentials and
+> source projects; do not call models, install startup services or deploy networking/cloud services.
+
+Result: the GUI is opened through `ak configure`; the same policy is readable through MCP
+`team_status` and writable only through the local operator transport. See
+[unattended settings](unattended-settings.md) for launch, concrete task approval and revocation.
+Final checks are recorded in [validation](validation.md).
+
+Implementation commit: `54b4b77`. Full Python regression passed 131 with two PostgreSQL skips
+(599.42 seconds); subsequent final unattended tests passed 8/8 (69.29 seconds), including actual
+Tk widgets and real stdio worker revocation. The offline npm archive check passed 1/1. The earlier
+combined managed-team follow-up passed 28/28; overlapping test counts are not added together.
+Provider-model calls and changes to installed clients: zero.
+
+## Implement human-approved onboarding and duplicate-aware team development — 2026-11-29
+
+> Implement the first stage of out-of-box collaboration, following the discussed design: require
+> a user-confirmed functional role and task boundary, display external mailbox instructions and
+> require exact human permission before execution, retain a human-readable Markdown team record
+> with target-project progress, and reduce duplicate development through preflight knowledge/inbox
+> inspection, atomic work registration, and completion broadcasts. Trace existing service, ACL,
+> MCP/client schemas, task/proposal/feedback, scheduler/coordinator, storage, host and package callers.
+> Inspect relevant local vault notes with git show. Reuse schema-v1 records/events and the local
+> mutation lock. Introduce stable logical agent IDs without claiming new authentication. Keep setup,
+> role confirmation, exact-digest decisions and recovery operator-only; never expose self-approval
+> through MCP. Return complete preflight context and reject stale team/knowledge/evidence snapshots,
+> enforce structured capability/path boundaries, prevent duplicate concurrent starts, preserve
+> expired work until human reconciliation, and record intentional overlap justifications. Save
+> reported completion and recipient informational messages in one aggregate transaction, with
+> idempotent retries and offline inbox recovery. Keep reported results distinct from accepted
+> knowledge and publication authority. Generate Markdown atomically beside local SQLite, exclude
+> restricted knowledge, preserve the previous valid file on failure, expose synchronization status
+> and retry through team_status. Fail closed for legacy MCP mutations without onboarding; retain
+> legacy reads and unmanaged Python/operator workflows. Prevent old unattended schedulers and the
+> built-in host from bypassing managed authorization. Do not alter historical test sessions,
+> original target projects, model settings, credentials or installed client configuration. Do not
+> add network services, cloud deployment, notification claims or provider-model calls. Add focused
+> authorization, concurrency, recovery, privacy and actual stdio/CLI regression tests; run relevant
+> full checks and offline packaging tests. Document migration and deployment, update ignored Chinese
+> LOCAL_PROGRESS.md, update the local-only knowledge vault/context index, and split delivery into
+> focused English Conventional Commits. Do not push the knowledge vault or modify long-term memory.
+
+Result: implementation and verification are recorded with the delivery commits and in
+[team onboarding](team-onboarding.md). Exact test outcomes are maintained in
+[validation](validation.md).
+
+Delivery stage 1: `924660c` adds the team/service core, operator confirmation, preflight checks,
+work leases, completion broadcasts and recoverable Markdown records. Stage 2 exposes 28 MCP
+tools, accessible-project discovery, persistent-role restoration and exact CLI review, gates
+legacy mutations and prevents scheduler/host bypasses. Stage 3 documents installation/migration
+and includes the new guide in the offline npm package. No live client or historical state is changed.
+
+Validation: full Python regression 121 passed/two PostgreSQL skips (518.61 seconds); final
+post-refinement contracts 7 passed (22.46 seconds); npm launcher 5 passed and offline package 1
+passed. Stage 2 commit: `59fe016`. No provider-model calls or remote deployments were performed.
+
+## Make mailbox run discovery host-compatible — 2026-11-29
+
+> Recheck the clean worktree and the current mailbox/MCP schemas. Change only the agent-facing
+> `list_mailbox_runs` input schema so `recipient_role` is an optional non-null string enum of
+> deepseek, antigravity, codex and claude; callers omit it to list all roles. Keep the service
+> signature, space ACL, private-run filtering, reserved instructions and message behavior
+> unchanged. Add a focused regression asserting the agent transport still lists 19 tools, the
+> role enum contains no null, and `recipient_role` remains optional only on `list_mailbox_runs`.
+> Run the focused schema test, the mailbox/scheduler suite and a real stdio schema check. Document
+> the omission semantics, record the change in `LOCAL_PROGRESS.md` and the local vault, and commit
+> locally; do not start models, mutate live mailbox state, push, or publish.
+
+Result: `list_mailbox_runs.recipient_role` now exposes a non-null four-role enum and remains
+optional; no service, ACL, workflow or message behavior changed. The focused schema test passed
+2/2 and the scheduler/mailbox suite passed 26/26 in 449.12 seconds. A new stdio process listed 19
+tools, returned the non-null schema, and accepted both the omitted role and `deepseek` role
+against a read-only state copy. The already-running DSH MCP connection keeps its previous schema
+until the client reloads or restarts the server.
+
+## Configure Codex global knowledge MCP — 2026-11-28
+
+> Configure only Codex's user-level knowledge MCP, excluding Antigravity, DeepSeek and Claude.
+> Inspect the supported CLI and existing settings without exposing credentials. Provision a new
+> independent local database and empty private space instead of reusing historical test sessions.
+> Back up the user configuration, add team-knowledge with explicit Node/Python/launcher paths and
+> consistent --state/AK_DATABASE_URL binding, and preserve every existing model, auth and MCP
+> setting. Verify CLI registration, actual stdio discovery and read-only mailbox/search calls;
+> do not start models, change approval policy, import/publish knowledge or push the vault.
+
+Result: global `team-knowledge` is registered in the user's Codex config. Its local data lives
+under ignored `.local/global-knowledge/`, with empty space `local-team` and a separate knowledge
+Git repository. CLI readback, 19-tool stdio discovery, `list_mailbox_runs` and `search` succeeded.
+The Codex CLI unexpectedly dropped existing `node_repl.args` while saving; the original settings
+were restored byte-for-byte as a prefix, followed by only the new entry, and semantic equality
+was rechecked. Existing model/auth/other MCP settings and other clients are unchanged. Protected
+local backups, installation report and transcript remain ignored. Model calls/publications: zero.
+Reload MCP or restart Codex to expose the new server in subsequent sessions. No application code
+changed; verification used the actual registered command rather than a simulated client.
+
+## Recheck DeepSeek after local credential setup — 2026-11-27
+
+> Exclude Claude Code. Retry the existing DeepSeek headless profile and provider route once in a
+> new isolated directory, using structured output, a fixed no-tool response marker and a 60-second
+> timeout. Do not print credentials, alter client settings or replay an uncertain call. Record
+> actual model connectivity separately from MCP/mailbox verification and update local validation.
+
+## Check real CLIs and add Codex/Claude mailboxes — 2026-11-27
+
+> Recheck current worktree, repository rules, local vault with git show, installed agy/dsh/codex
+> entry points and current official headless references. Use fresh ignored sessions to check real
+> help/version and at most one bounded no-tool marker request per compatible client. Distinguish
+> CLI compatibility, model response, MCP access and full mailbox execution. Do not change user
+> credentials, models, Desktop/IDE settings or existing sessions. Preserve a missing Claude CLI
+> and DeepSeek credential errors as explicit blockers instead of installing or switching providers.
+> Centralize the four provider invocation contracts, allow Codex and Claude as either author or
+> reviewer, derive mailbox routing from the configured kind, and reuse existing schema-v1 records,
+> leases, feedback, candidate checks, idempotency and publication boundaries. Add MCP discovery
+> of only the caller's accessible private runs so clients can find their run IDs. Reject implicit
+> session attachment, background/remote modes, shell launchers and permission-bypass switches.
+> Keep Codex read-only and deny unapproved Claude tools. Preserve thread/session identifiers and
+> normalize observed input/output token usage when no total is reported. Add simulated client
+> cycles, real stdio calls, permission/privacy/legacy regression tests, sample configuration and
+> a reusable bounded CLI probe. Explain that plugin installation alone does not implement remote
+> worker registration, shared authenticated transport or cross-machine authorization; document
+> those next-stage requirements without adding a network stack or weakening local ACLs. Update
+> ignored Chinese progress and the local vault/context index, make focused local Conventional
+> Commits, and never push the knowledge vault or change Codex long-term memory.
+
+## Deliver the implementation on a new branch — 2026-11-27
+
+> Check the clean worktree and existing local implementation commits, fetch the current remote
+> refs, switch to codex/role-mailboxes-scheduler, and commit this delivery instruction. Push the
+> new source branch to the repository's existing origin without force-pushing or changing remote
+> main. Keep team-knowledge-vault local pending explicit authorization for that additional push.
+> Verify the new remote source ref matches its local commit. Preserve
+> ignored session/progress files and do not change Codex long-term memory.
+
+## SQLite role mailboxes and one local scheduler — 2026-11-27
+
+> Inspect clean/dirty Git state and preserve existing work. Read team-knowledge-vault architecture,
+> feedback/revision and context-index notes with git show, then trace service/store/locking,
+> client/MCP/CLI, coordinator, tests and local-team docs. Extend the existing structured feedback
+> and Coordinator rules rather than creating another feedback protocol. Persist two logical role
+> queues (deepseek author and antigravity reviewer) in an explicit schema-1 SQLite run aggregate
+> using existing records/events CAS. Preserve private OS task ownership, space/proposal ACLs,
+> exact candidate/digest/feedback associations and historical immutable instructions. Include
+> business idempotency, correlation/causation IDs, bounded attempts, independent message leases,
+> availability, increasing fences and structured receipts/errors. Commit state/event changes and
+> receipt/next-message handoff together; reconcile service artifacts after interruption using
+> deterministic reserved IDs. Extend Coordinator via a SQLite-backed Scheduler, retain legacy
+> run-file recovery and route new coordinator CLI starts to the scheduler. Provide create,
+> preflight, resident run, single step, dry-run, status, stop, resume and cancel. Use a separate
+> fail-fast scheduler lock, short service mutation locks, argv child launches, pipe consumption,
+> heartbeat renewals, deadlines and process-tree termination. Record PID plus OS creation time;
+> live/unknown processes block progress, ambiguous launch windows require explicit exited-tree
+> confirmation, and missing artifacts never trigger automatic paid replay. Reuse exact feedback,
+> request-changes/accept/blocked, unchanged-tree detection and round/budget limits. Keep review,
+> grant and publish operator-only. Inspect actual installed CLI help and official documentation;
+> never change Desktop/IDE settings, use UI injection, overwrite historical sessions or modify the
+> original opt-population repository. Test simulated providers and actual stdio/process plumbing
+> separately, then perform no-model preflight in a fresh local session. Only if compatible CLI,
+> login, model and MCP permissions exist, run at most two real read-only audit rounds with pending
+> proposals. Otherwise record blockers and zero real calls. Update usage/design/workflow/testing
+> docs, ignored Chinese LOCAL_PROGRESS.md and the vault/context index; make focused English
+> Conventional Commits, retain a development branch, and never push, publish packages, install
+> startup services, add networking/authentication or update Codex long-term memory.
+
+Implementation stages: first add the mailbox service/transport contract; then add the scheduler,
+shared subprocess extension and regression coverage; finally record deployment and verification
+evidence and update the knowledge branch without overwriting its existing history.
+Legacy and new executions share the database-level scheduler lock; validate that legacy recovery
+cannot overlap the new resident deployment. Check real historical schema compatibility only on
+a read-only backup copied into a fresh ignored session.
+
+## Structured feedback and bounded local revision runs — 2026-11-27
+
+> Inspect current Git state, callers, service/storage/client/MCP/CLI/locking code, tests, local-team scripts and design/workflow documentation. Read relevant team-knowledge-vault notes with git show and inspect the four historical opt-population-team reports without editing them or the original source project. Implement immutable, idempotent structured advisory feedback bound to proposal ID, exact candidate commit and approval digest, with server identity/time, stable actionable issues, evidence references, limitations and explicit correction links. Preserve existing proposal/space access and operator boundaries. Reuse schema-v1 records/events without a destructive migration. Expose accurate MCP schemas and proposal-scoped discovery including effective and superseded records. Implement a durable local CLI coordinator for DeepSeek Harness headless and Antigravity CLI, using explicit argv/profile/model/workspace configuration and actual help/version preflight. Default to three author-review rounds; enforce step/total timeouts, stable attempt/artifact IDs, stop/status/resume, source/knowledge baseline checks, no-progress detection, artifact verification, usage capture and conservative uncertain-call reconciliation without automatic paid replay. Never approve, grant, invalidate or publish. Test simulated client outcomes separately from real stdio transports and provider-model calls. After simulation and no-model preflight, allow at most two real read-only audit rounds in a new isolated session only if supported CLIs, authentication and permissions exist. Preserve all original client model settings and historical artifacts. Update English docs, this reproducible prompt, ignored Chinese LOCAL_PROGRESS.md and the knowledge vault/context index; make focused local Conventional Commits, restore a development branch, and do not push, publish packages, deploy services or update Codex long-term memory.
+
+## Connect opt-population-reconstruct for local team testing
+
+> Scan opt-population-reconstruct without changing its source, identify its actual Git revision and evidence, configure a shared local MCP knowledge workspace, add source-backed team knowledge, and provide complete prompts for two other agents explaining their tasks and required outputs. The user specified same-computer clients: Antigravity IDE and DeepSeek Harness. Reuse stdio with one SQLite state file and a separate knowledge Git repository; preserve the same-OS-identity limitation instead of introducing remote service mode or forged client identities. Capture a pinned source snapshot, distinguish historical results from current short checks, seed four locally reviewed knowledge documents under the user's authorization to add team knowledge, prepare distinct tasks and offers, and save machine-specific configuration and prompts only in ignored local state. Merge only the new MCP entry into each client's existing configuration with backups and preserve their models and other tools. Fix MCP evidence schema types so real clients can submit structured references and limitations. Verify source pinning, draft/accepted boundaries, real three-process shared reads and writes, source tests and independent final-CSV validation; report skips and untested client/model behavior accurately. Agents must audit separate concerns, use MCP for evidence and pending proposals, preserve original inputs/results, and return real task/commit/hash/log/proposal identifiers. Record progress in Chinese, update the project vault and commit focused changes; do not invoke models, push remotely, or publish a network service.
+
+Implementation split: first correct evidence schemas with an independent regression check; then add the pinned fixture, provisioning and client installation scripts, read-only role prompts, real-process connectivity check and documentation. Include linked setup/validation documents in npm archives while excluding all machine-specific session state and configuration backups.
+
+## Add an npm installation entry point
+
+> Add npm packaging and installation/startup scripts for the existing Python CLI and stdio MCP server, and explain the advantages and limits of npm compared with Python installation. Preserve Python 3.12+ as the backend runtime and the original Python entry point. Bundle the dependency-free SQLite application source in a private npm archive, provide an ak executable, detect a compatible Python runtime with an explicit AK_PYTHON override, and offer an explicit Python/Git check without automatic downloads or pip installs. Preserve caller-relative data paths, literal arguments, stdio protocol output, process exit status, OS identity, and operator/agent boundaries. Include focused launcher and real subprocess tests, verify the packed archive can be installed and run outside the checkout, exclude local state and secrets from the package, document reproducible team installation and MCP launch commands, update the project vault and ignored Chinese progress record, and commit the change using Conventional Commits. Do not publish to the npm registry or deploy a remote service.
+
 ## Apply Ponytail to this repository
 
 > Apply the workspace instructions from DietrichGebert/ponytail to this repository. Use the upstream compact rules as a basis for a root `AGENTS.md` that applies automatically to agents that read it. Keep the integration at repository scope and preserve project conventions for code, commits, the README, progress tracking, and the knowledge vault. Record this prompt with the change, verify that the progress file is ignored, and commit the repository instructions using Conventional Commits.
+# GitHub-first delivery — 2026-11-30
+
+Request: Implement the agreed GitHub-first collaboration design in this chat. Assign issues
+#1–#4 to ZS912719 and implement them sequentially. Keep the MCP lightweight; build shared CLI
+logic and executable agent instructions; use OpenCode for evidence-based feature overlap checks.
+
+Approach: Preserve existing host modes. Separate task authority (Issues), delivery (PRs),
+durable context (Markdown), and private receipts. Use explicit executor assignment rather than
+distributed claims. Add context/templates, adapter, reviewer, then Actions in focused commits.
+
+Preflight: Remote refs checked and fetched. origin/main is an ancestor of the current branch;
+no upstream commits need merging. No existing Issues or open PRs were found. Created #1–#4
+with scope/acceptance/validation fields and assigned them as requested.
+
+Issue #1 result: Added the Team task YAML form, PR template, capability index, decision record,
+human workflow, agent instructions, and README architecture. Further implementation follows.
+
+Issue #2 result: Added repository-bound GitHub task reads, paginated related work, committed context snapshots, opt-in progress updates and ignored receipts. Shared TaskTools serves CLI and four/five-tool MCP without database provisioning. Existing MCP delegates to the same protocol loop. Authentication is per device; comment updates do not claim a distributed lease. Validation: focused adapter and existing MCP regression tests, with results recorded in the validation log.
+
+Issue #3 result: Added task/PR overlap checking through the existing foreground OpenCode argv contract. Exported exact commits as text-only snapshots, isolated config and environment, denied tools except read/glob/grep, and bound validated findings to source lines and subject digest. Invalid/missing provider responses produce incomplete receipts and exit 2; no automatic replay or model approval. Added deterministic snapshot, evidence, environment and failure regression tests.
+
+Issue #4 result: Added trusted CI preparation, bare source fetch, OpenCode execution and a separate
+GitHub Actions bot publisher. The workflow supports manual task/PR checks, ready-labeled Issues,
+and overlap-review-labeled PR updates. It pins official Actions by verified SHA and OpenCode
+2.3.2, does not execute untrusted PR code, and rechecks commits and content before publishing.
+Own bot summaries and noisy timestamps do not invalidate requirement bindings. Regression tests
+cover source-fetch credentials, stale/retargeted/tampered reports, snapshots and workflow structure.
+Packaging includes new tools and guides; the installed npm executable exposes GitHub tool discovery
+without initializing a database. Validation outcomes and live gaps are in docs/validation.md.
+
+Live read-only validation found that standalone entry points inherited Windows legacy stdout encoding. Follow-up fix: force UTF-8 for task/review CLI and the common stdio protocol loop, with a non-UTF-8 environment regression. Actual GitHub MCP read-only discovery retrieved all four assigned Issues and committed context and denied writes; model calls: zero.
+
+Final verification: full Python run 213 passed/two PostgreSQL skips; final changed-path run
+39 passed/two PostgreSQL skips; npm launcher five passed and offline package one passed.
+Runs overlap and the full run started before final edits. See docs/validation.md for commands,
+live read-only evidence and the unexecuted provider/hosted-CI/two-device acceptance boundary.
+Repository About description was synchronized. Deliver only the feature branch; do not merge
+the default branch, push the local knowledge-vault branch, or change user model/auth settings.
+
+Delivery: pushed and verified codex/github-first; updated the existing local knowledge-vault
+topic and context index without pushing that branch. Actual writable progress updates created
+one in-review summary on each Issue #1–#4, and all four identical repeats were no-ops. Execution
+allocation in Issue bodies now identifies the current chat; Issues remain open for review and
+provider/hosted-CI/two-device acceptance is pending. No default-branch merge was performed.
+
+## Configure hosted Actions and OpenCode onboarding — 2026-11-30
+
+Request: Commit/push the changes, configure GitHub Actions now, and provide a paste-ready OpenCode connection prompt. The user selected DeepSeek V4.1 Flash. Reuse assigned Issues #2–#4. Remote refs were fetched and unchanged; existing Issues/PRs were checked. Repository Actions was enabled, with zero workflows, variables or secrets. The installed OpenCode catalog and DeepSeek documentation identify the requested model as deepseek/deepseek-flash.
+
+Approach: Add Linux/Windows secret-free checks that run from the feature branch, validate overlap model/key configuration before executing it, gate publication on an existing artifact, configure only non-secret repository settings, and document a read-only OpenCode MCP onboarding prompt. Do not copy desktop credentials or merge the 9,000-line development delta into main without an explicit decision. Model-backed execution still requires the repository secret.
+
+Activation refinement: main is approximately 9,000 lines behind the development branch. Support an operator-controlled OPENCODE_TOOLS_REF immutable runtime pin so a workflow-only activation PR can enable Actions without silently merging unrelated development. The publisher still uses the exact checkout commit. Repository variables select deepseek/deepseek-flash and DEEPSEEK_API_KEY, labels ready/overlap-review exist, and default workflow permissions are read with PR approval disabled. No provider secret was copied or created.
+
+Local verification before hosted CI: 76 GitHub/CI/overlap/adapter tests passed (14.89 seconds); offline package test passed and includes the onboarding prompt. Tests exercise missing/available key configuration without disclosing values and accept empty successful GitHub API responses for repository setting writes. Hosted results will be recorded after the branch push.
+
+Hosted delivery result: source commit abd1f92 passed the actual Linux and Windows Actions run
+46501297611. Pinned that runtime through OPENCODE_TOOLS_REF. Created a one-file activation
+PR #5, then merged it only after the user explicitly approved activation. Main now contains the
+review workflow at 3d6561d without the other approximately 9,000 lines of development changes.
+Actions reports the workflow active. The provider Secret is still needed for a model-backed run;
+provided the direct repository secret form to the user. Onboarding prompt is available at
+docs/prompts/opencode-github-onboarding.md. Further verification must not be inferred from
+secret-free CI. Record any later provider-backed result separately.
+
+First model-backed workflow 46502613566 passed setup, authenticated source preparation/fetch,
+and OpenCode launch, but the response failed JSON parsing. Its incomplete report was correctly
+published to Issue #4. No automatic replay occurred. The original raw response was not retained,
+so the precise first-response cause cannot be established from its artifact alone. Inspection
+found two reproducible parser defects: blank NDJSON lines were decoded as JSON and intermediate
+assistant narration was concatenated with the final answer. Fix: ignore blank lines, group by
+assistant message/step, parse only the latest answer, preserve all schema/evidence checks, and
+add content-free format diagnostics. Focused regressions cover multi-part fenced JSON, step
+boundaries, refusal to fall back to an older answer, and diagnostic privacy.
+
+Parser-fix verification: 80 GitHub/CI/overlap/adapter tests passed in 15.60 seconds. Push the new runtime, wait for hosted checks, then perform one deliberate post-fix acceptance run; do not blindly rerun the previous revision or claim its discarded response was diagnosed.
+
+Second acceptance run 46504118429 also produced an incomplete report. Its safe diagnostics show
+valid NDJSON, four assistant messages, 29 tool calls and all 12 allowed steps consumed, but the
+last message was not JSON. No third unchanged replay was made. Root design correction: provide
+an ephemeral one-tool MCP report sink. The model submits typed report arguments; the sink uses
+the shared binding/evidence validator and a fixed output path, rejects conflicting resubmission,
+and redacts known credential values. Parent acceptance requires a clean provider exit and a
+validated report; final prose is no longer the sole machine interface. Keep final-JSON fallback
+for compatibility, reserve finalization steps, and allow 20 steps within the same 300-second
+limit. Add real stdio/no-provider regression plus trust-boundary and timeout checks. The user
+onboarding server remains read-only by default and does not expose this internal sink.
+
+Dedicated-report verification: 87 focused tests passed in 23.10 seconds, including a real subprocess stdio report submission whose final assistant text is intentionally non-JSON. Offline package test passed and includes the new sink. Wait for the new hosted Linux/Windows checks before changing the runtime pin and performing one final end-to-end acceptance of the corrected interface.
+
+Final delivery: runtime a34e097 passed hosted Linux/Windows checks (46505732380) and was pinned
+through OPENCODE_TOOLS_REF. One deliberate acceptance of the corrected interface (46506098964)
+passed analysis and independent publication. Its artifact confirms validated_mcp_tool, a complete
+possible_overlap report with two findings, and clean provider exit. The existing bot comment on
+Issue #4 was updated. Do not equate advisory findings with verified equivalence or extrapolate
+manual task dispatch to untested PR/label/two-device paths. Provider credentials remain private.
+All code and the onboarding prompt are on codex/github-first; main contains only the explicitly
+approved activation workflow. Finish by committing documentation, pushing, updating the local
+knowledge topic/index and the existing task summary, without pushing the local vault branch.

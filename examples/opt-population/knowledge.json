@@ -1,0 +1,26 @@
+[
+  {
+    "id": "opt-project-baseline",
+    "path": "project/baseline.md",
+    "source_paths": ["README.md", "synthpop/__main__.py", "requirements.txt", "requirements-exact.txt"],
+    "body": "# Project baseline\n\nThe project constructs a compatible synthetic population, not the original population. The default instance has 12 attributes A0 through A11, three values each, N=500, 45 marginal tables and 729 cell constraints. Success requires exact integer agreement, not approximate fitting. NumPy is required; SciPy is optional for exact completion. The project supports Python 3.10+; the knowledge service separately requires Python 3.12+. Modules: data loads constraints; candidates enumerates and maintains reversible state; solver performs greedy/random construction and recovery; exact performs optional MILP completion; validate independently recounts saved population rows; __main__ implements solve, experiment and validate. Claims apply to the pinned source snapshot only."
+  },
+  {
+    "id": "opt-solver-invariants",
+    "path": "algorithm/invariants.md",
+    "source_paths": ["synthpop/data.py", "synthpop/candidates.py", "synthpop/solver.py", "synthpop/exact.py", "tests/test_project.py"],
+    "body": "# Solver invariants and audit boundaries\n\nInput projection checks are necessary, not a global feasibility proof. Candidates matching zero-target cells are excluded. A candidate is legal only while every matched cell has positive residual demand. State.add decrements one cell per table, increments its persona count and records the choice; undo must restore them. Persona repetition is permitted: residual demand greater than the number of distinct supporters is not itself infeasibility. Greedy lookahead checks support and optionally a capacity bound; passing these checks does not establish global residual feasibility. The random baseline does not use greedy lookahead. Exact completion uses integer variables and a linear repetition surrogate; its optimality does not establish an entropy or distinct-persona optimum. Solver status 1 is a limit/unknown, not proof of infeasibility. A returned incumbent must pass integer and equality checks. Solver.solve uses the infeasible status for batch rollback; inspect both exact.complete and its caller when auditing this distinction. Full success remains pending independent saved-CSV validation."
+  },
+  {
+    "id": "opt-validation-contract",
+    "path": "validation/contract.md",
+    "source_paths": ["synthpop/validate.py", "synthpop/__main__.py", "tests/test_project.py", "results/final/metrics.json", "results/final/population.csv", "EXPERIMENTS.md"],
+    "body": "# Validation and recorded results\n\nvalidate.verify recounts raw attribute rows without candidate indexes or solver residual counters. Success requires exactly data.n rows and zero error in every constraint. Report distinct_personas D separately from shannon_entropy_nats H, whose logarithm is natural. Recorded final metrics at this source revision report population_size=500, constraints=729, violated_constraints=0, distinct_personas=191, duplicate_people=309, max_persona_multiplicity=24 and H approximately 4.717455424726461. These are historical artifacts until independently rerun. A different recorded run has D=193; no global diversity optimum is proved. solve and validate return zero only on verified success, while experiment returning zero means execution finished and its success rates still need inspection. Never run scripts/report.py during this audit: it regenerates recorded reports and final selection. Do not overwrite data or results. The seven source tests include optional SciPy cases; report skips separately from passes."
+  },
+  {
+    "id": "opt-team-test-protocol",
+    "path": "team/test-protocol.md",
+    "source_paths": ["CONTRIBUTING.md", "README.md"],
+    "body": "# Local collaboration test protocol\n\nThe user authorized a local, read-only audit of this test project and local seed knowledge publication. Three clients use one state database and one knowledge repository under the same OS identity. Client labels and distinct task IDs are bookkeeping, not independently authenticated people. Agent A in Antigravity audits algorithm invariants and exact-completion status handling; Agent B in DeepSeek Harness independently audits CSV validation, recorded metrics and CLI outcome semantics; the coordinator compares findings and performs review/publication. Each agent must obtain its task epoch, announce the pinned code snapshot, load the returned offer, and return knowledge commit plus manifest digest and document hashes. Use MCP for shared knowledge and proposals; do not edit the database or authoritative knowledge Git refs. Static claims cite committed source bytes and digests; execution claims cite a saved local run log and its actual digest. Submit findings as pending proposals only, never review, grant or publish them from an agent transport. No source edits, long solver experiments, remote publication, new model calls by setup, or automatic full-trace capture are authorized by this protocol. Missing MCP tools must be reported as blocked rather than replaced by invented tool results."
+  }
+]

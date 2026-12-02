@@ -1,5 +1,26 @@
 # Design and trust boundaries
 
+Managed team spaces additionally use [human-confirmed onboarding and exact work approval](team-onboarding.md).
+One versioned team aggregate holds role requests, registered work and durable informational
+broadcasts. Preflight snapshots include visible accepted knowledge and evidence, inbox and work
+history; atomic registration rejects stale snapshots. Only the local operator confirms roles or
+approves work. This is a cooperative same-OS boundary, not proof of human presence or remote
+authentication. MCP mutations require managed work; legacy unattended coordinators refuse managed
+spaces. Generated Markdown is a recoverable view, with reported results kept distinct from accepted
+knowledge. An operator may opt into bounded managed scheduler runs through the default-off
+[local settings GUI](unattended-settings.md); exact configurations and role-bound work groups
+are recorded, and policy revision changes revoke old authority. Legacy file coordinators remain
+excluded. No existing records are migrated or automatically enrolled.
+
+The [SQLite role mailboxes](mailboxes.md) extend the revision coordinator with a single local
+scheduler, independent message leases and atomic receipt/next-message transitions. Schema-v1
+run aggregates use existing records/events; task ACLs and publication authority remain unchanged.
+
+One adapter registry supplies DeepSeek, Antigravity, Codex and Claude argv contracts. Workflow
+phases remain author/reviewer, and MCP run discovery preserves private task ownership. The
+[cross-machine prerequisites](mailboxes.md#path-toward-cross-machine-collaboration) are future
+authenticated transport and worker requirements, not a deployed network capability.
+
 ## Authority
 
 The application repository contains code only. Each space points at a separate bare Git repository whose `knowledge` branch contains regular Markdown files only. An optional editor clone can be opened as an Obsidian vault. Editor changes must be submitted as proposals; saving or committing in that clone does not accept knowledge. V1 connects empty bare repositories; existing content must be imported through proposals. The database's `accepted_head` names the accepted, locally published Git history. Unreviewed candidate commits cannot be searched through the application.
@@ -10,11 +31,27 @@ The state database stores tasks, evidence, proposals, review decisions, publicat
 
 ## Local identity and permissions
 
+An optional [two-device discovery endpoint](two-device-test.md) adds authenticated read-only
+HTTPS access on one explicitly configured IPv4 address. Its bearer token maps to a fixed
+non-operator, non-adapter principal with one allowed space, whose existing space/document ACLs
+still apply. Only `server_info`, `search` and `impact` are exposed. TLS is required off loopback;
+Origin-bearing and unexpected Host requests are rejected. The transport uses stateless JSON
+responses for MCP 2025-06-18 and has no SSE stream, remote writes or worker scheduling. All Git
+and state operations remain on this workstation.
+
 This release is a **single-workstation, trusted OS account application**. CLI identity comes from the process OS account, never a reviewer/owner/project argument. Space ACLs are checked before reading Git or building an index. Document access is explicit, denies by default, and is intersected with the space ACL. Cross-space evidence is refused; V1 has no cross-project sharing approval workflow. Private source data must stay in separate spaces and repositories with OS file permissions.
 
-The CLI operator transport can review and grant publication. The MCP transport cannot expose those operations or acknowledge actual model input. The built-in host adapter alone records request receipts through its service identity. These distinctions protect cooperative clients, **not malicious code running under the same OS account**: that code can invoke the CLI or read the database and Git files. There is no cryptographically authenticated human review, no multi-user network server, and no remote service mode. Do not expose this as a shared server. A future service needs authenticated principals, server-side policy and independently provisioned reviewer/adapter capabilities.
+The CLI operator transport can review and grant publication. The MCP transport cannot expose those operations or acknowledge actual model input. The built-in host adapter alone records request receipts through its service identity. These distinctions protect cooperative clients, **not malicious code running under the same OS account**: that code can invoke the CLI or read the database and Git files. There is no cryptographically authenticated human review or remote mutation service. Do not expose the local operator CLI as a shared server. A future write service needs independently provisioned reviewer/adapter capabilities and stronger multi-user policy.
 
 ## Concurrency and publication
+
+Structured advisory feedback is an immutable schema-v1 record kind using the same serialized
+mutations and atomic record/event writes. Exact candidate/approval digest, current evidence,
+baseline and policy checks prevent stale recommendations from becoming effective. Proposal
+access remains author-or-operator; same-account role assignments add no identity assurance.
+Correction links preserve every earlier record. No schema migration or capability grant is needed.
+The [local CLI coordinator](revision-loop.md) keeps its own versioned run file and reconciles
+reserved artifact IDs after interrupted calls; it never invokes formal operator actions.
 
 Database transactions contain only SQL. A workstation process lock serializes state mutations and Git publication, while aggregate versions catch stale clients. Network and Git work happen outside database transactions. Task leases have expiry and monotonically increasing fencing tokens, independent of publication. This conservative single-workstation lock is not a distributed lock. PostgreSQL does not enable multi-host operation.
 

@@ -1,0 +1,47 @@
+name: Team task
+description: Assign one outcome with explicit acceptance criteria and shared context.
+title: "[Task]: "
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: Describe one user-visible outcome and why it is needed.
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: List observable behavior and evidence required for completion.
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: Include affected paths, constraints, and explicit exclusions.
+    validations:
+      required: true
+  - type: textarea
+    id: related
+    attributes:
+      label: Related work and context
+      description: Link existing implementations, tasks, PRs, and relevant context documents.
+    validations:
+      required: true
+  - type: input
+    id: executor
+    attributes:
+      label: Execution assignment
+      description: One logical worker and device, or Pending allocation. GitHub assignees identify accountable people.
+      value: Pending allocation
+    validations:
+      required: true
+  - type: checkboxes
+    id: duplicate-search
+    attributes:
+      label: Duplicate check
+      options:
+        - label: I searched existing capabilities, open issues, and open pull requests.
+          required: true
