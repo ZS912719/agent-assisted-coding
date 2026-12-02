@@ -1,6 +1,6 @@
 {
-  "command": ["opencode"],
-  "model": "PROVIDER/MODEL",
-  "key_env": "PROVIDER_API_KEY",
+  "model": "deepseek-flash",
+  "api_base": "https://api.deepseek.com",
+  "key_env": "DEEPSEEK_API_KEY",
   "timeout": 300
 }
