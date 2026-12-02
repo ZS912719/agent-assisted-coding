@@ -49,7 +49,7 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("agent_knowledge/overlap.py"));
     assert.ok(files.includes("agent_knowledge/overlap_report.py"));
     assert.ok(files.includes("docs/github-first.md"));
-    assert.ok(files.includes("docs/prompts/opencode-github-onboarding.md"));
+    assert.ok(files.includes("docs/prompts/github-onboarding.md"));
     assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|agent_knowledge\/remote_probe\.cjs|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(decisions|prompts)\/[^/]+\.md|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|validation|github-first|github-actions|overlap-review|capabilities)\.md)$/.test(file)));
     fs.mkdirSync(consumer);
     fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
