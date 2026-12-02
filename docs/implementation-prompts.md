@@ -392,3 +392,22 @@ manual task dispatch to untested PR/label/two-device paths. Provider credentials
 All code and the onboarding prompt are on codex/github-first; main contains only the explicitly
 approved activation workflow. Finish by committing documentation, pushing, updating the local
 knowledge topic/index and the existing task summary, without pushing the local vault branch.
+
+## Direct DeepSeek API overlap review without OpenCode — 2026-12-02
+
+Request (Issue #7): Remove the `@opencode/cli` and Node.js requirement from feature-overlap review
+and GitHub-first documentation by calling the official DeepSeek Chat Completions API directly from
+Python (`https://api.deepseek.com/chat/completions`, `deepseek-flash`, `DEEPSEEK_API_KEY`), with no
+`OPENCODE_REVIEW_*` backward-compatible fallback, while preserving the optional local host-managed
+mailbox OpenCode adapter (`agent_knowledge/opencode.py`, `adapters.py`, `docs/opencode.md`).
+
+Approach: Implement `SnapshotTools` and `deepseek_chat` in `agent_knowledge/overlap.py` using
+Python standard-library `urllib`, exposing bounded read-only snapshot tools (`list_files`,
+`read_file`, `grep_files`) and `submit_report` backed by `ReportTools`, preserving
+`reasoning_content` across multi-turn tool calls, enforcing exact path/revision/digest/line
+validation, redacting credentials, and failing explicitly as `incomplete` without auto-retry.
+Update `agent_knowledge/github_ci.py`, `.github/workflows/feature-overlap.yml` (using Secret
+`DEEPSEEK_API_KEY` and optional `REVIEW_MODEL`/`REVIEW_API_BASE`/`REVIEW_TOOLS_REF`),
+`.github/workflows/github-first-checks.yml`, `examples/overlap-*.json`, client-agnostic onboarding
+prompt `docs/prompts/github-onboarding.md`, `tests/npm-package.test.cjs`, GitHub-first docs, and
+unit/CI/report tests.

@@ -152,12 +152,13 @@ def main(argv=None):
             if args.command == "fetch":
                 fetch_source(args.repo, metadata, args.checkout)
                 return 0
-            key_env = os.environ.get("AK_REVIEW_KEY_ENV", "PROVIDER_API_KEY")
+            model = os.environ.get("AK_REVIEW_MODEL") or "deepseek-flash"
+            api_base = os.environ.get("AK_REVIEW_API_BASE") or "https://api.deepseek.com"
+            key_env = os.environ.get("AK_REVIEW_KEY_ENV") or "DEEPSEEK_API_KEY"
             if not re.fullmatch(r"[A-Z][A-Z0-9_]*_API_KEY", key_env):
                 raise ValueError("Invalid provider key environment name")
             os.environ[key_env] = os.environ.get("AK_REVIEW_API_KEY", "")
-            config = {"command": ["opencode"], "model": os.environ.get("AK_REVIEW_MODEL", ""),
-                      "key_env": key_env, "timeout": 300}
+            config = {"model": model, "api_base": api_base, "key_env": key_env, "timeout": 300}
             report = run_review(args.checkout, args.repo, args.mode, metadata["base_sha"], metadata["head_sha"],
                                 metadata["subject"], config, directory / "result")
             # Keep immutable input beside the report for the separate publication job.

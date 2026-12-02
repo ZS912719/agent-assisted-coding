@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -59,44 +60,54 @@ def test_report_sink_redacts_known_credentials(source, tmp_path, monkeypatch):
     assert "REDACTED" in output.read_text()
 
 
-def test_actual_stdio_submission_survives_non_json_final_narration(source, tmp_path, monkeypatch):
+def test_direct_tool_submission_survives_extra_prose_and_records_source(source, tmp_path, monkeypatch):
     checkout, base, head = source
     monkeypatch.setenv("TEST_API_KEY", "private-key")
-    def runner(argv, cwd, stdin, timeout, env):
-        workspace = Path(cwd)
-        config = json.loads((workspace / "opencode.json").read_text())
-        server = config["mcp"]["servers"]["overlap-report"]
-        assert server["codemode"] is False
-        assert {"action": "overlap-report_submit_report", "resource": "*", "effect": "allow"} in config["permissions"]
-        request = json.loads((workspace / "request.json").read_text())
-        messages = [{"id": 1, "method": "initialize"}, {"method": "notifications/initialized"},
-                    {"id": 2, "method": "tools/list"}, {"id": 3, "method": "tools/call", "params": {
-                        "name": "submit_report", "arguments": {"report": response(request)}}}]
-        process = subprocess.run(server["command"], cwd=workspace, env=env,
-            input="\n".join(map(json.dumps, messages)) + "\n", capture_output=True, encoding="utf-8", timeout=30)
-        assert process.returncode == 0, process.stderr
-        replies = [json.loads(line) for line in process.stdout.splitlines()]
-        assert len(replies[1]["result"]["tools"]) == 1
-        assert not replies[2]["result"]["isError"]
-        assert json.loads(replies[2]["result"]["content"][0]["text"])["accepted"]
-        return {"stdout": json.dumps({"type": "text", "part": {"text": "Report submitted successfully."}}),
-                "exit_code": 0, "reason": None}
     destination = tmp_path / "run"
+
+    def transport(api_base, api_key, payload, timeout):
+        request = json.loads((destination / "request.json").read_text())
+        return {"choices": [{"finish_reason": "tool_calls", "message": {
+            "role": "assistant", "content": "Report submitted successfully.",
+            "tool_calls": [{"id": "call_submit", "type": "function",
+                            "function": {"name": "submit_report", "arguments": json.dumps({"report": response(request)})}}]}}]}
+
     report = run_review(checkout, "owner/repo", "pr", base, head, {},
-        {"command": ["opencode"], "model": "provider/model", "key_env": "TEST_API_KEY"}, destination, runner=runner)
+                        {"model": "deepseek-flash", "key_env": "TEST_API_KEY"}, destination, transport=transport)
     assert report["status"] == "possible_overlap"
-    assert json.loads((destination / "report-source.json").read_text())["source"] == "validated_mcp_tool"
+    assert json.loads((destination / "report-source.json").read_text())["source"] == "validated_tool_call"
 
 
-def test_timeout_never_accepts_a_report_as_clean_process_completion(source, tmp_path, monkeypatch):
+def test_standalone_overlap_report_stdio_sink(source, tmp_path):
+    request, manifest, workspace = prepared(source, tmp_path)
+    messages = [{"id": 1, "method": "initialize"}, {"method": "notifications/initialized"},
+                {"id": 2, "method": "tools/list"}, {"id": 3, "method": "tools/call", "params": {
+                    "name": "submit_report", "arguments": {"report": response(request)}}}]
+    process = subprocess.run(
+        [sys.executable, "-m", "agent_knowledge.overlap_report", "--request", str(workspace / "request.json"),
+         "--manifest", str(workspace / "manifest.json"), "--output", str(workspace / "accepted-report.json")],
+        input="\n".join(map(json.dumps, messages)) + "\n", capture_output=True, encoding="utf-8", timeout=30)
+    assert process.returncode == 0, process.stderr
+    replies = [json.loads(line) for line in process.stdout.splitlines()]
+    assert len(replies[1]["result"]["tools"]) == 1
+    assert not replies[2]["result"]["isError"]
+    assert json.loads(replies[2]["result"]["content"][0]["text"])["accepted"]
+
+
+def test_timeout_never_accepts_a_report_as_clean_completion(source, tmp_path, monkeypatch):
     checkout, base, head = source
     monkeypatch.setenv("TEST_API_KEY", "private-key")
-    def runner(argv, cwd, stdin, timeout, env):
-        workspace = Path(cwd)
-        request = json.loads((workspace / "request.json").read_text())
-        manifest = json.loads((workspace / "manifest.json").read_text())
-        ReportTools(request, manifest, workspace / "accepted-report.json").call("submit_report", {"report": response(request)})
-        return {"stdout": "", "exit_code": 1, "reason": "timeout"}
+    destination = tmp_path / "run"
+
+    def transport(api_base, api_key, payload, timeout):
+        if payload["messages"][-1]["role"] == "user":
+            request = json.loads((destination / "request.json").read_text())
+            return {"choices": [{"finish_reason": "tool_calls", "message": {
+                "role": "assistant", "content": "",
+                "tool_calls": [{"id": "call_1", "type": "function",
+                                "function": {"name": "list_files", "arguments": json.dumps({"side": "base"})}}]}}]}
+        raise TimeoutError("DeepSeek API request timed out")
+
     report = run_review(checkout, "owner/repo", "pr", base, head, {},
-        {"command": ["opencode"], "model": "provider/model", "key_env": "TEST_API_KEY"}, tmp_path / "run", runner=runner)
+                        {"model": "deepseek-flash", "key_env": "TEST_API_KEY"}, destination, transport=transport)
     assert report["status"] == "incomplete"

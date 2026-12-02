@@ -57,8 +57,10 @@ can create duplicate comments; subsequent writes refuse ambiguity for manual rec
 Network failures after writes are uncertain: inspect remote comments before explicitly retrying.
 Receipts live in ignored `.local/github-receipts/` and contain references, not credentials.
 
-For OpenCode V2, merge the following into private project configuration, replacing placeholders
-with the actual executable and absolute checkout path. Keep unrelated configuration intact:
+For any stdio MCP client (such as Claude Code, Codex CLI, Antigravity, DeepSeek Harness, or
+OpenCode V2), merge the `github-team` local stdio entry into private untracked client
+configuration, replacing placeholders with the real Python executable and absolute checkout path.
+Keep unrelated configuration intact. For example, JSON-based MCP host configs use:
 
 ```json
 {
@@ -79,7 +81,8 @@ On Windows, use an executable Python entry point (`python -m agent_knowledge.git
 instead of a `.cmd` shim. Python must have this package installed. Inherit authentication from
 the parent process; never commit token values. Add `--allow-writes` before `mcp` only when
 progress publishing has been authorized. Read-only discovery exposes four tools; writable mode
-adds `report_progress`. This mode does not change existing local MCP settings or work approvals.
+adds `report_progress`. This mode does not change existing local MCP settings or work approvals,
+and does not require OpenCode.
 
 Use [the overlap checker](overlap-review.md) for local review and
 [Actions integration](github-actions.md) for task-ready and PR automation. CI review is separate

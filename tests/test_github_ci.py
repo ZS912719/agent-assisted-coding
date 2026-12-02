@@ -74,7 +74,10 @@ def test_publisher_rejects_retargeting_and_subject_tampering(source, tmp_path):
 
 def test_workflow_uses_trusted_tools_and_separate_publish_permissions():
     from pathlib import Path
-    workflow = yaml.safe_load(Path(".github/workflows/feature-overlap.yml").read_text())
+    raw_workflow = Path(".github/workflows/feature-overlap.yml").read_text()
+    assert "opencode" not in raw_workflow.lower()
+    assert "setup-node" not in raw_workflow.lower()
+    workflow = yaml.safe_load(raw_workflow)
     # PyYAML's YAML 1.1 parser treats the unquoted GitHub key 'on' as a boolean.
     events = workflow.get("on", workflow.get(True))
     assert {"workflow_dispatch", "issues", "pull_request_target"} <= events.keys()
@@ -85,10 +88,11 @@ def test_workflow_uses_trusted_tools_and_separate_publish_permissions():
     assert source_step["working-directory"] == "tools"
     assert "github_ci fetch" in source_step["run"]
     tools = next(s for s in analyze["steps"] if s.get("id") == "tools")
-    assert tools["with"]["ref"] == "${{ vars.OPENCODE_TOOLS_REF || github.event.repository.default_branch }}"
+    assert tools["with"]["ref"] == "${{ vars.REVIEW_TOOLS_REF || github.event.repository.default_branch }}"
     review_step = next(s for s in analyze["steps"] if s.get("name", "").startswith("Analyze snapshots"))
     assert review_step["working-directory"] == "tools"
     assert "GH_TOKEN" not in review_step["env"]
+    assert review_step["env"]["AK_REVIEW_KEY_ENV"] == "DEEPSEEK_API_KEY"
     for job in workflow["jobs"].values():
         for step in job["steps"]:
             if "uses" in step:
@@ -133,12 +137,12 @@ def test_review_setup_gate_reports_missing_key_without_disclosing_values(tmp_pat
     step = next(s for s in job["steps"] if s.get("name") == "Validate review configuration")
     script = step["run"].split("<<'PY'\n", 1)[1].rsplit("\nPY", 1)[0]
     summary = tmp_path / "summary.md"
-    environment = dict(os.environ, REVIEW_MODEL="deepseek/deepseek-flash", REVIEW_KEY_ENV="DEEPSEEK_API_KEY",
-                       REVIEW_API_KEY="private-test-key" if has_key else "", GITHUB_STEP_SUMMARY=str(summary))
+    environment = dict(os.environ, REVIEW_MODEL="deepseek-flash", REVIEW_API_BASE="https://api.deepseek.com",
+                       DEEPSEEK_API_KEY="private-test-key" if has_key else "", GITHUB_STEP_SUMMARY=str(summary))
     result = subprocess.run([sys.executable, "-c", script], env=environment, capture_output=True, text=True, timeout=15)
     assert result.returncode == (0 if has_key else 1)
     combined = result.stdout + result.stderr + (summary.read_text() if summary.exists() else "")
     assert "private-test-key" not in combined
     if not has_key:
-        assert "OPENCODE_REVIEW_API_KEY" in summary.read_text()
+        assert "DEEPSEEK_API_KEY" in summary.read_text()
     assert "report_artifact_id" in workflow["jobs"]["publish"]["if"]

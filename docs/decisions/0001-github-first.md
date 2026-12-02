@@ -11,8 +11,9 @@ The existing local scheduler and read-only HTTPS endpoint do not provide distrib
 
 GitHub Issues own requirements, accountable people, and progress. PRs own delivery and review.
 Repository Markdown owns shared architecture, capability references, and durable decisions.
-Each device uses a lightweight MCP adapter or the same logic through a CLI. OpenCode performs
-task and PR overlap analysis on demand; model findings are advisory and evidence-based.
+Each device uses a lightweight MCP adapter or the same logic through a CLI. Overlap analysis runs
+on demand directly against the official DeepSeek API from Python; model findings are advisory and
+evidence-based.
 
 Assign one explicit executor per task. Record worker/device identity separately from GitHub
 assignees. Transfer execution explicitly after inspecting unfinished work. Issue fields and

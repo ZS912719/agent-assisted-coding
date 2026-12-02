@@ -44,15 +44,12 @@ jobs:
         id: tools
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ vars.OPENCODE_TOOLS_REF || github.event.repository.default_branch }}
+          ref: ${{ vars.REVIEW_TOOLS_REF || github.event.repository.default_branch }}
           path: tools
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
       - name: Select target from event data
         id: target
         env:
@@ -72,29 +69,29 @@ jobs:
           PY
       - name: Validate review configuration
         env:
-          REVIEW_MODEL: ${{ vars.OPENCODE_REVIEW_MODEL }}
-          REVIEW_KEY_ENV: ${{ vars.OPENCODE_REVIEW_KEY_ENV }}
-          REVIEW_API_KEY: ${{ secrets.OPENCODE_REVIEW_API_KEY }}
+          REVIEW_MODEL: ${{ vars.REVIEW_MODEL || 'deepseek-flash' }}
+          REVIEW_API_BASE: ${{ vars.REVIEW_API_BASE || 'https://api.deepseek.com' }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: |
           python - <<'PY'
           import os
           import re
           missing = []
           model = os.environ.get('REVIEW_MODEL', '')
-          key_env = os.environ.get('REVIEW_KEY_ENV', '')
-          if not model or '/' not in model or model.startswith('-'):
-              missing.append('Variable OPENCODE_REVIEW_MODEL must contain provider/model.')
-          if not re.fullmatch(r'[A-Z][A-Z0-9_]*_API_KEY', key_env):
-              missing.append('Variable OPENCODE_REVIEW_KEY_ENV must name the provider API key environment variable.')
-          if not os.environ.get('REVIEW_API_KEY'):
-              missing.append('Secret OPENCODE_REVIEW_API_KEY is missing or unavailable to this run.')
+          api_base = os.environ.get('REVIEW_API_BASE', '')
+          if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._:-]{0,149}', model):
+              missing.append('Variable REVIEW_MODEL must be a valid DeepSeek API model ID (e.g. deepseek-flash).')
+          if not api_base.startswith('https://') or len(api_base) <= 8 or any(ch.isspace() for ch in api_base):
+              missing.append('Variable REVIEW_API_BASE must be a clean https:// URL (e.g. https://api.deepseek.com).')
+          if not os.environ.get('DEEPSEEK_API_KEY'):
+              missing.append('Secret DEEPSEEK_API_KEY is missing or unavailable to this run.')
           if missing:
-              message = '## OpenCode configuration required\n\n' + '\n'.join('- ' + item for item in missing)
-              message += '\n\nConfigure repository Actions variables and secrets. Never paste key values into logs or Issues.\n'
+              message = '## DeepSeek review configuration required\n\n' + '\n'.join('- ' + item for item in missing)
+              message += '\n\nConfigure repository Actions variables and Secret DEEPSEEK_API_KEY. Never paste key values into logs or Issues.\n'
               with open(os.environ['GITHUB_STEP_SUMMARY'], 'a', encoding='utf-8') as output:
                   output.write(message)
-              raise SystemExit('OpenCode configuration incomplete; see the job summary.')
-          print('Review model and key configuration are present; authentication has not been tested.')
+              raise SystemExit('DeepSeek review configuration incomplete; see the job summary.')
+          print('DeepSeek review model, endpoint and key configuration are present; authentication has not been tested.')
           PY
       - name: Prepare pinned input with read-only GitHub access
         id: prepare
@@ -117,17 +114,16 @@ jobs:
         run: >-
           python -m agent_knowledge.github_ci fetch --repo "$REVIEW_REPO"
           --mode "$REVIEW_MODE" --number "$REVIEW_NUMBER" --checkout ../source.git --directory ../input
-      - name: Install pinned OpenCode CLI
-        run: npm install --global @opencode/cli@2.3.2
       - name: Analyze snapshots without a GitHub token in the model process
         working-directory: tools
         env:
           REVIEW_REPO: ${{ github.repository }}
           REVIEW_MODE: ${{ steps.target.outputs.mode }}
           REVIEW_NUMBER: ${{ steps.target.outputs.number }}
-          AK_REVIEW_MODEL: ${{ vars.OPENCODE_REVIEW_MODEL }}
-          AK_REVIEW_KEY_ENV: ${{ vars.OPENCODE_REVIEW_KEY_ENV || 'PROVIDER_API_KEY' }}
-          AK_REVIEW_API_KEY: ${{ secrets.OPENCODE_REVIEW_API_KEY }}
+          AK_REVIEW_MODEL: ${{ vars.REVIEW_MODEL || 'deepseek-flash' }}
+          AK_REVIEW_API_BASE: ${{ vars.REVIEW_API_BASE || 'https://api.deepseek.com' }}
+          AK_REVIEW_KEY_ENV: DEEPSEEK_API_KEY
+          AK_REVIEW_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
         run: >-
           python -m agent_knowledge.github_ci review --repo "$REVIEW_REPO"
           --mode "$REVIEW_MODE" --number "$REVIEW_NUMBER" --checkout ../source.git --directory ../input

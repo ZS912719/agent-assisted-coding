@@ -443,3 +443,15 @@ The provider Secret is present and was supplied privately by the user. No value 
 printed, copied from desktop credentials, or committed. OPENCODE_TOOLS_REF now pins a34e097.
 This was manual task dispatch, not an automatic-label, PR-mode, or independent-device acceptance.
 Model findings remain advisory and do not establish feature equivalence or authorize merging.
+
+## Direct DeepSeek API overlap review — 2026-12-02
+
+Issue #7 replaces `@opencode/cli` and Node.js in feature-overlap review (`agent_knowledge/overlap.py`,
+`agent_knowledge/github_ci.py`, `.github/workflows/feature-overlap.yml`) with direct Python
+standard-library HTTPS calls to `https://api.deepseek.com/chat/completions`, without backward
+compatibility for `OPENCODE_REVIEW_*` settings. The optional local host-managed mailbox OpenCode
+adapter (`agent_knowledge/opencode.py`, `adapters.py`, `docs/opencode.md`) remains preserved.
+
+- Focused Python regression (`python -m pytest -q tests/test_overlap.py tests/test_overlap_report.py tests/test_github_ci.py tests/test_github_tasks.py tests/test_adapters.py tests/test_opencode.py`): **100 passed in 110.27s**, using fake HTTPS transports to verify multi-turn tool calls (`list_files`, `read_file`, `grep_files`, `submit_report`), `reasoning_content` preservation across turns, snapshot path-escape refusal, credential redaction, `incomplete` failure modes (HTTP error, timeout, malformed JSON, step budget, missing API key, slash model ID, non-HTTPS `api_base`), standalone `overlap_report` stdio MCP sink, and updated workflow YAML boundaries without `opencode` or `setup-node`.
+- `npm test`: **5 passed**; `npm run test:package`: **1 passed**, including offline installation, packaged `docs/prompts/github-onboarding.md`, preserved local-mailbox `opencode-config`, and GitHub read-tool discovery.
+- Unverified in this task: live `https://api.deepseek.com` network call, live Actions run with Secret `DEEPSEEK_API_KEY`, and independent two-device end-to-end acceptance.
