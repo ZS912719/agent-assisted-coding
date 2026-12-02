@@ -1,6 +1,6 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. Its GitHub-first mode uses Issues for tasks, PRs for delivery, versioned Markdown for team context, a lightweight CLI/MCP adapter, and OpenCode feature-overlap reports with optional Actions automation. The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
+Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. Its GitHub-first mode uses Issues for tasks, PRs for delivery, versioned Markdown for team context, a lightweight CLI/MCP adapter, and direct DeepSeek API feature-overlap reports with optional Actions automation. The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
 
 ## Dependencies and deployment
 
@@ -8,13 +8,15 @@ Agent Knowledge helps humans and AI agents share project context, avoid repeated
 
 Run `ak github --repo OWNER/REPO --checkout . methods` or start the lightweight server with
 `ak github --repo OWNER/REPO --checkout . mcp`. Configure a private `GH_TOKEN` for API access;
-add `--allow-writes` before `mcp` only for authorized progress updates. No SQLite setup is needed.
-Use [the OpenCode overlap checker](docs/overlap-review.md) for task preflight and pinned PR
-analysis. It returns evidence-backed advisory reports and reports incomplete checks explicitly.
+add `--allow-writes` before `mcp` only for authorized progress updates. No SQLite setup or
+external agent CLI harness is needed.
+Use [the overlap checker](docs/overlap-review.md) for task preflight and pinned PR
+analysis. It calls the official DeepSeek API (`deepseek-flash`, `DEEPSEEK_API_KEY`) directly
+from Python, returns evidence-backed advisory reports, and reports incomplete checks explicitly.
 Configure [GitHub Actions](docs/github-actions.md) to run checks on task readiness and PR updates.
 The separate Linux/Windows `GitHub-first checks` workflow validates boundaries and packaging
-without model credentials. Use [the OpenCode onboarding prompt](docs/prompts/opencode-github-onboarding.md)
-to connect another device. The selected review model is DeepSeek V4.1 Flash (`deepseek/deepseek-flash`).
+without model credentials. Use [the GitHub onboarding prompt](docs/prompts/github-onboarding.md)
+to connect another device with any stdio MCP client.
 Hosted execution and a real two-device acceptance test require separate configured credentials.
 Start with [the workflow and agent instructions](docs/github-first.md),
 [capability index](docs/capabilities.md), and [architecture decision](docs/decisions/0001-github-first.md).
@@ -27,8 +29,8 @@ flowchart LR
     M --> G[GitHub Issues and PRs]
     M --> C[Versioned Markdown context]
     A[GitHub Actions] --> L[Shared CLI]
-    L --> O[OpenCode overlap review]
-    O --> V[Report-only MCP validator]
+    L --> O[Direct DeepSeek API overlap review]
+    O --> V[Validated report sink]
     V --> R[Evidence report]
     R --> G
 ```
@@ -119,7 +121,7 @@ After installing the archive, configure a stdio MCP host to execute `ak` with ar
 ## Structure
 
 - `agent_knowledge/github_tasks.py`: shared lightweight GitHub task CLI and MCP tools.
-- `agent_knowledge/overlap.py`: pinned snapshots, OpenCode review and evidence validation.
+- `agent_knowledge/overlap.py`: pinned snapshots, direct DeepSeek API review and evidence validation.
 - `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
 - `docs/capabilities.md`, `docs/decisions/`: portable shared context and architecture decisions.
 
