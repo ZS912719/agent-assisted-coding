@@ -411,3 +411,48 @@ Update `agent_knowledge/github_ci.py`, `.github/workflows/feature-overlap.yml` (
 `.github/workflows/github-first-checks.yml`, `examples/overlap-*.json`, client-agnostic onboarding
 prompt `docs/prompts/github-onboarding.md`, `tests/npm-package.test.cjs`, GitHub-first docs, and
 unit/CI/report tests.
+
+## Define the two-plugin architecture and handoff contracts — 2026-12-04
+
+Request (Issue #9): Inspect Issue #9, verify remote status and open PRs/Issues, clarify open
+boundaries with the user before writing files, and implement the architecture and handoff contract
+documentation on a new local branch without modifying runtime code, local client configs, or
+remote state, then post the user's supplementary decisions and delivery summary on Issue #9.
+
+Confirmed user decisions:
+1. Split into independent repository subpackages (`shared-contracts`, `local-execution`,
+   `github-collaboration`, and decoupled `sync-coordinator`) installable on demand; keep
+   `shared-contracts` strictly limited to pure versioned contracts, validators, error types,
+   canonical digests, and the process/storage-free stdio MCP framing layer (`serve_client`).
+2. Add independent plugin/coordinator entry points (`ak-local`, `ak-github`, `ak-sync`, plus
+   separate MCP servers) and mark merged legacy entry points (`ak`, `ak-coordinate`, `ak-schedule`,
+   `ak-overlap`, legacy `ak github`) as `deprecated` with a phased removal plan finalized in
+   #10/#11; keep existing `.local/` SQLite/mailbox state read-only compatible with manual-only
+   migration.
+3. Host automatic reconnect and remote-state reconciliation in a dedicated third component
+   (`sync-coordinator`) that reads local execution receipts unidirectionally and calls
+   `github-collaboration` APIs unidirectionally without reversing the zero-process boundary.
+4. Keep existing local knowledge approval/publication (`service.py`, `knowledge.py`) and the
+   separate read-only HTTPS endpoint (`remote.py`) in `local-execution` as a compatibility mode
+   alongside the dedicated cross-device knowledge branch (#13); retiring `remote.py` stays deferred.
+5. Express the four `1.0` contracts (`execution-request`, `execution-receipt`,
+   `synchronization-receipt`, `knowledge-reference`) with abstract field specifications and
+   storage-agnostic JSON examples; implement on a local branch without pushing or opening/merging PRs.
+
+Approach: Create branch `docs/two-plugin-architecture` from `main` (`2567058`). Author
+[Decision 0002](decisions/0002-two-plugin-architecture.md) and
+[the two-plugin architecture specification](two-plugin-architecture.md) covering the capability
+matrix, allowed/forbidden dependency audit (flagging `subprocess.run` git calls in
+`agent_knowledge/github_tasks.py` for #11 extraction), outage/reconciliation flow, four `1.0`
+contracts, install/permission boundaries, and open decisions carried forward to #10–#14. Update
+[the capability index](capabilities.md), [GitHub-first workflow](github-first.md), and `README.md`
+with relative links only, preserving Direct DeepSeek API overlap review as a separate concern.
+
+Result: Committed `153a808` (ADR and architecture spec) and `f09820e` (README and indexes) on local
+branch `docs/two-plugin-architecture`. Verification: `npm.cmd test` 5/5 passed; `npm.cmd run
+test:package` 1/1 passed; `context_snapshot('.')` returned revision `f09820e9b902aadfef78e2d57143bb46c94a7bef`
+with all 5 expected context files (17,120 chars, `missing: []`); `git diff --check main`,
+relative-link validation (`broken_links: []`), and absolute-path scan passed. Global Python lacks
+`pytest`, so Python `pytest` suites were not run in this environment. No runtime code, `.local/`
+state, client configs, remote branches, or PRs were modified.
+
