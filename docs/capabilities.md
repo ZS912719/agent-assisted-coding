@@ -13,6 +13,7 @@ revision being reviewed; an entry is not proof of completeness or live deploymen
 | GitHub-first tasks and progress | `agent_knowledge/github_tasks.py`; [usage](github-first.md) | `tests/test_github_tasks.py` | Explicit executor; no atomic claims; remote writes opt in |
 | Feature overlap review | `agent_knowledge/overlap.py`, `overlap_report.py`; [usage](overlap-review.md) | `tests/test_overlap.py`, `test_overlap_report.py` | Direct DeepSeek API (`deepseek-flash`); advisory; validated tool/JSON report; incomplete checks fail explicitly |
 | Actions overlap automation | `agent_knowledge/github_ci.py`, `.github/workflows/feature-overlap.yml`; [setup](github-actions.md) | `tests/test_github_ci.py` | Trusted opt-in, separate publisher; direct DeepSeek API without Node/harness CLI |
+| Two-plugin architecture & contracts | [architecture spec](two-plugin-architecture.md), [Decision 0002](decisions/0002-two-plugin-architecture.md) | Reviewed contract & matrix (Issue #9) | Architecture contract only; runtime extraction, sync, knowledge branch, and acceptance tracked in Issues #10–#14 |
 
 When adding a capability, add its implementation, meaningful checks, and limits in the same PR.
 Do not copy runtime status or secrets into this document.

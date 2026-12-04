@@ -1,6 +1,6 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. Its GitHub-first mode uses Issues for tasks, PRs for delivery, versioned Markdown for team context, a lightweight CLI/MCP adapter, and direct DeepSeek API feature-overlap reports with optional Actions automation. The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
+Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. Its GitHub-first mode uses Issues for tasks, PRs for delivery, versioned Markdown for team context, a lightweight CLI/MCP adapter, and direct DeepSeek API feature-overlap reports with optional Actions automation. [The two-plugin architecture specification](docs/two-plugin-architecture.md) and [Decision 0002](docs/decisions/0002-two-plugin-architecture.md) define the target split into independent `local-execution` and process-free `github-collaboration` plugins bridged by a decoupled `sync-coordinator` (extraction tracked in Issues #10–#14). The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
 
 ## Dependencies and deployment
 
@@ -19,9 +19,37 @@ without model credentials. Use [the GitHub onboarding prompt](docs/prompts/githu
 to connect another device with any stdio MCP client.
 Hosted execution and a real two-device acceptance test require separate configured credentials.
 Start with [the workflow and agent instructions](docs/github-first.md),
-[capability index](docs/capabilities.md), and [architecture decision](docs/decisions/0001-github-first.md).
+[capability index](docs/capabilities.md), and architecture decisions
+([Decision 0001](docs/decisions/0001-github-first.md), [Decision 0002](docs/decisions/0002-two-plugin-architecture.md)).
 GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team
 context portable and reviewable. Local adapters avoid requiring a permanently available host.
+
+### Two-plugin target architecture (Issue #9 contract)
+
+Issue #9 defines the target split of this repository into independent subpackages (`shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`) with independent installation and startup boundaries while preserving the direct DeepSeek API overlap review/CI pipeline as a separate concern. Runtime extraction is tracked in Issues #10–#14; until extraction ships, use the current single-package `ak` / `ak github` commands documented above.
+
+```mermaid
+flowchart LR
+    SC["shared-contracts<br/>(v1 contracts, validators, errors, stdio MCP framing)"]
+    LE["local-execution (ak-local)<br/>(agents, mailboxes, scheduler, legacy knowledge & remote.py)"]
+    SYNC["sync-coordinator (ak-sync)<br/>(offline receipt queue, reconnect & reconciliation)"]
+    GC["github-collaboration (ak-github)<br/>(GitHub Issues/PRs & process-free knowledge refs)"]
+    REV["Review / CI<br/>(overlap.py, github_ci.py, DeepSeek API)"]
+
+    LE --> SC
+    GC --> SC
+    SYNC --> SC
+    SYNC -->|"reads receipts"| LE
+    SYNC -->|"calls process-free APIs"| GC
+    REV --> SC
+```
+
+Technology choices and rationale:
+- **Independent repository subpackages**: Separating `shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator` lets collaboration-only hosts install with Python 3.12+ stdlib only, without provisioning SQLite, schedulers, or process-control dependencies.
+- **Zero-process-control collaboration**: `github-collaboration` forbids `subprocess`, local Git CLI calls, shells, and agent adapters so remote task/knowledge discovery cannot bypass execution boundaries.
+- **Decoupled `sync-coordinator`**: Hosting outage queuing and remote-read reconciliation in a separate unidirectional component keeps `local-execution` offline-capable without adding local process duties to `github-collaboration`.
+- **Entry-point and state compatibility**: Planned independent entry points (`ak-local`, `ak-github`, `ak-sync`) will coexist with deprecated merged entry points (`ak`, `ak-coordinate`, `ak-schedule`, `ak-overlap`, legacy `ak github`); existing `.local/` SQLite and mailbox state stays read-only compatible for explicit human migration.
+- **Legacy local knowledge & read-only HTTPS**: `service.py`, `knowledge.py`, and `remote.py` remain under `local-execution` as a compatibility mode alongside the dedicated knowledge branch (#13).
 
 ```mermaid
 flowchart LR
@@ -123,7 +151,7 @@ After installing the archive, configure a stdio MCP host to execute `ak` with ar
 - `agent_knowledge/github_tasks.py`: shared lightweight GitHub task CLI and MCP tools.
 - `agent_knowledge/overlap.py`: pinned snapshots, direct DeepSeek API review and evidence validation.
 - `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
-- `docs/capabilities.md`, `docs/decisions/`: portable shared context and architecture decisions.
+- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`: portable shared context, architecture decisions, and v1 handoff contracts.
 
 - `agent_knowledge/service.py`: shared application workflows and access checks.
 - `agent_knowledge/feedback.py`: structured advisory issue validation and schema.

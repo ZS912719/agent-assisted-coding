@@ -1,7 +1,10 @@
 # GitHub-first collaboration
 
 Use Issues for tasks, PRs for delivery, and [the capability index](capabilities.md) plus decision
-records for durable context. [Decision 0001](decisions/0001-github-first.md) defines authority.
+records for durable context. [Decision 0001](decisions/0001-github-first.md) defines authority,
+and [Decision 0002](decisions/0002-two-plugin-architecture.md) plus
+[the two-plugin architecture specification](two-plugin-architecture.md) define the target split
+between `local-execution`, `github-collaboration`, and `sync-coordinator` (tracked in Issues #9–#14).
 The existing local knowledge host remains available as a separate mode.
 
 ## Agent instructions
