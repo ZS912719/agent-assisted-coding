@@ -9,6 +9,7 @@ const { findPython, invocation } = require("../bin/runtime.cjs");
 
 const root = path.resolve(__dirname, "..");
 const launcher = path.join(root, "bin", "ak.cjs");
+const localLauncher = path.join(root, "bin", "ak-local.cjs");
 
 test("discovery rejects old versions and falls back after unavailable launchers", () => {
   const calls = [];
@@ -89,6 +90,21 @@ test("real CLI and MCP work outside the source directory with inherited stdio", 
     assert.ok(fs.existsSync(path.join(workspace, "state.sqlite")));
     const bad = spawnSync(process.execPath, [launcher, "unknown-command"], options);
     assert.equal(bad.status, 2, bad.stderr);
+
+    const localHelp = spawnSync(process.execPath, [localLauncher, "--help"], options);
+    assert.equal(localHelp.status, 0, localHelp.stderr);
+    assert.match(localHelp.stdout, /usage: ak-local/);
+    const localMcp = spawnSync(process.execPath, [localLauncher, "--state", "local.sqlite", "mcp"], {
+      ...options, input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
+    });
+    assert.equal(localMcp.status, 0, localMcp.stderr);
+    assert.equal(localMcp.stderr, "");
+    const localReplies = localMcp.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(localReplies[0].result.serverInfo.name, "agent-knowledge-local");
+    const localNames = localReplies[1].result.tools.map((tool) => tool.name);
+    assert.ok(localNames.includes("list_execution_receipts"));
+    assert.ok(localNames.includes("get_execution_receipt"));
+    assert.ok(!localNames.includes("report_progress"));
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }
