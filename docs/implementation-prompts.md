@@ -496,4 +496,3 @@ Global Python lacks `pytest`, so legacy pytest-only test files were not re-run i
 No branches were pushed, no PR was opened, and no existing `.local/` databases or client configs
 were modified.
 
-
