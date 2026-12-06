@@ -96,3 +96,64 @@ class Client:
                 tools[-1]["inputSchema"]["allOf"] = [{"if": {"properties": {"recommendation": {"const": "request_changes"}}},
                                                        "then": {"properties": {"issues": {"minItems": 1}}}}]
         return tools
+
+
+class LocalExecutionMcpClient(Client):
+    """MCP transport client for `ak-local mcp`, adding read-only receipt inspection tools."""
+
+    LOCAL_READ_TOOLS = ("list_execution_receipts", "get_execution_receipt")
+
+    def call(self, method, arguments):
+        if method in self.LOCAL_READ_TOOLS:
+            from .receipts import ReceiptStore
+
+            receipts = ReceiptStore(self.service.store)
+            if method == "list_execution_receipts":
+                if not isinstance(arguments, dict):
+                    raise KnowledgeError("Arguments must be an object")
+                allowed = {"status", "unresolved_only"}
+                extra = set(arguments) - allowed
+                if extra:
+                    raise KnowledgeError(f"Unexpected arguments: {sorted(extra)}")
+                return receipts.list_receipts(
+                    status=arguments.get("status"),
+                    unresolved_only=bool(arguments.get("unresolved_only", False)),
+                )
+            if not isinstance(arguments, dict) or set(arguments) != {"receipt_id"}:
+                raise KnowledgeError("get_execution_receipt requires exactly receipt_id")
+            return receipts.get_receipt(arguments["receipt_id"])
+        return super().call(method, arguments)
+
+    def schemas(self):
+        tools = super().schemas()
+        tools.extend(
+            [
+                {
+                    "name": "list_execution_receipts",
+                    "description": "Read-only listing of local v1 execution receipts and pending reconciliations.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "status": {
+                                "type": "string",
+                                "enum": ["completed", "failed", "canceled", "uncertain_execution"],
+                            },
+                            "unresolved_only": {"type": "boolean"},
+                        },
+                        "required": [],
+                        "additionalProperties": False,
+                    },
+                },
+                {
+                    "name": "get_execution_receipt",
+                    "description": "Read-only inspection of one immutable v1 execution receipt by receipt_id.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {"receipt_id": {"type": "string", "minLength": 1}},
+                        "required": ["receipt_id"],
+                        "additionalProperties": False,
+                    },
+                },
+            ]
+        )
+        return tools

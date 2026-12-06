@@ -1,15 +1,21 @@
 {
   "name": "agent-knowledge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "npm launcher for the Python Agent Knowledge CLI and stdio MCP server",
+  "description": "npm launcher for the Python Agent Knowledge CLI and stdio MCP servers",
   "bin": {
-    "ak": "bin/ak.cjs"
+    "ak": "bin/ak.cjs",
+    "ak-local": "bin/ak-local.cjs"
   },
   "files": [
     "bin/*.cjs",
     "agent_knowledge/*.py",
     "agent_knowledge/remote_probe.cjs",
+    "packages/shared-contracts/pyproject.toml",
+    "packages/shared-contracts/agent_knowledge_contracts/*.py",
+    "packages/local-execution/pyproject.toml",
+    "packages/local-execution/agent_knowledge_local/*.py",
+    "packages/local-execution/agent_knowledge_local/remote_probe.cjs",
     "examples/*.json",
     "docs/workflow.md",
     "docs/design.md",
@@ -17,21 +23,24 @@
     "docs/revision-loop.md",
     "docs/mailboxes.md",
     "docs/opencode.md",
+    "docs/two-device-test.md",
+    "docs/team-onboarding.md",
+    "docs/unattended-settings.md",
+    "docs/local-execution.md",
+    "docs/two-plugin-architecture.md",
+    "docs/validation.md",
     "docs/github-first.md",
     "docs/github-actions.md",
     "docs/overlap-review.md",
     "docs/capabilities.md",
     "docs/decisions/*.md",
     "docs/prompts/*.md",
-    "docs/two-device-test.md",
-    "docs/team-onboarding.md",
-    "docs/unattended-settings.md",
-    "docs/validation.md",
     "pyproject.toml"
   ],
   "scripts": {
     "setup": "node bin/ak.cjs --check-runtime",
     "ak": "node bin/ak.cjs",
+    "ak-local": "node bin/ak-local.cjs",
     "test": "node --test tests/npm-launcher.test.cjs",
     "test:package": "node --test tests/npm-package.test.cjs"
   },
