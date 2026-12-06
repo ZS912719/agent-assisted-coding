@@ -1,5 +1,6 @@
 """Read-only inspection and explicit human-invoked migration for legacy .local SQLite state."""
 
+from contextlib import closing
 from datetime import datetime, timezone
 import json
 from pathlib import Path
@@ -21,7 +22,7 @@ def _connect_readonly(path):
 def inspect_legacy_state(state_path):
     """Inspect an existing .local SQLite database strictly read-only without mutating bytes or WAL."""
     resolved = Path(state_path).resolve()
-    with _connect_readonly(resolved) as db:
+    with closing(_connect_readonly(resolved)) as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
         if not {"records", "events", "schema_version"} <= tables:
             raise KnowledgeError("Database is not a compatible Agent Knowledge v1 state file")
@@ -104,13 +105,13 @@ def migrate_legacy_state(source_path, destination_path):
         raise Conflict(f"Destination already exists; refusing to overwrite: {destination.name}")
 
     inspection = inspect_legacy_state(source)
-    with _connect_readonly(source) as src_db:
+    with closing(_connect_readonly(source)) as src_db:
         records = src_db.execute("SELECT kind, key, version, body FROM records ORDER BY kind, key").fetchall()
         events = src_db.execute("SELECT id, kind, key, version, body FROM events ORDER BY rowid").fetchall()
         versions = src_db.execute("SELECT version FROM schema_version ORDER BY version").fetchall()
 
     destination.parent.mkdir(parents=True, exist_ok=True)
-    with sqlite3.connect(str(destination), timeout=10) as dst_db:
+    with closing(sqlite3.connect(str(destination), timeout=10)) as dst_db:
         dst_db.execute("PRAGMA journal_mode=WAL")
         dst_db.execute("PRAGMA synchronous=FULL")
         dst_db.execute(
