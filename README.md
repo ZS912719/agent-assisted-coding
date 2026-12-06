@@ -24,9 +24,9 @@ Start with [the workflow and agent instructions](docs/github-first.md),
 GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team
 context portable and reviewable. Local adapters avoid requiring a permanently available host.
 
-### Two-plugin target architecture (Issue #9 contract)
+### Two-plugin target architecture & `local-execution` (`ak-local`)
 
-Issue #9 defines the target split of this repository into independent subpackages (`shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`) with independent installation and startup boundaries while preserving the direct DeepSeek API overlap review/CI pipeline as a separate concern. Runtime extraction is tracked in Issues #10–#14; until extraction ships, use the current single-package `ak` / `ak github` commands documented above.
+Issue #9 defined the target split into `shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`, while preserving direct DeepSeek API overlap review/CI as a separate concern. Issue #10 extracted `packages/shared-contracts` (`agent-knowledge-contracts`) and `packages/local-execution` (`agent-knowledge-local`, entry point `ak-local`), retaining local mailboxes, all five client adapters (`codex`, `claude`, `deepseek`, `antigravity`, `opencode`), scoped write-boundary execution (`execution-request` / `execution-receipt` `1.0`), read-only legacy `.local/` inspection/migration, and CLI + Tk GUI human reconciliation (`ak-local reconcile` / `ak-local configure`). See [the local execution guide](docs/local-execution.md). Merged legacy entry points (`ak`, `ak-coordinate`, `ak-schedule`, `ak github`) emit `DeprecationWarning` starting in `0.2.0` (planned removal `1.0.0`). Extraction of `github-collaboration` (#11), `sync-coordinator` (#12), the dedicated knowledge branch (#13), and acceptance (#14) remain tracked in their respective Issues.
 
 ```mermaid
 flowchart LR
@@ -148,10 +148,12 @@ After installing the archive, configure a stdio MCP host to execute `ak` with ar
 
 ## Structure
 
-- `agent_knowledge/github_tasks.py`: shared lightweight GitHub task CLI and MCP tools.
+- `packages/shared-contracts/agent_knowledge_contracts/`: pure v1 contract schemas/validators, error hierarchy, canonical digests, and stdio MCP framing (`serve_client`).
+- `packages/local-execution/agent_knowledge_local/`: isolated local-execution plugin (`ak-local`), scoped code-writing executor, v1 receipt persistence/export, human reconciliation CLI/Tk GUI, legacy read-only inspection/migration, mailboxes, scheduler, legacy knowledge, and read-only HTTPS (`remote.py`).
+- `agent_knowledge/github_tasks.py`: shared lightweight GitHub task CLI and MCP tools (plus `_compat.py` shims forwarding legacy local imports).
 - `agent_knowledge/overlap.py`: pinned snapshots, direct DeepSeek API review and evidence validation.
 - `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
-- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`: portable shared context, architecture decisions, and v1 handoff contracts.
+- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`, `docs/local-execution.md`: portable shared context, architecture decisions, v1 handoff contracts, and local-execution usage.
 
 - `agent_knowledge/service.py`: shared application workflows and access checks.
 - `agent_knowledge/feedback.py`: structured advisory issue validation and schema.

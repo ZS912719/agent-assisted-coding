@@ -1,0 +1,111 @@
+# Local execution plugin (`ak-local` and `shared-contracts`)
+
+The `local-execution` subpackage (`packages/local-execution`, distribution `agent-knowledge-local`) and `shared-contracts` (`packages/shared-contracts`, distribution `agent-knowledge-contracts`) isolate all local agent execution, code-writing workspace boundaries, SQLite mailboxes, foreground provider adapters, legacy local knowledge mode, and human reconciliation from `github-collaboration`.
+
+Authoritative architecture boundaries are defined in [the two-plugin architecture specification](two-plugin-architecture.md) and [Decision 0002](decisions/0002-two-plugin-architecture.md).
+
+---
+
+## 1. Installation and independent startup
+
+Install `shared-contracts` and `local-execution` independently without installing or enabling GitHub collaboration tools:
+
+```powershell
+python -m pip install --no-build-isolation --no-deps ./packages/shared-contracts ./packages/local-execution
+ak-local --help
+```
+
+Or run directly from a repository checkout / npm archive via `ak-local` (`bin/ak-local.cjs`) or `python -m agent_knowledge_local`:
+
+```powershell
+ak-local --state .local/state.sqlite mcp
+ak-local --state .local/state.sqlite methods
+```
+
+Startup invariants:
+- `ak-local --help`, `ak-local legacy inspect`, and `ak-local opencode-config` do **not** create or initialize `.local/state.sqlite`.
+- `ak-local` can run completely offline with `GH_TOKEN` / `GITHUB_TOKEN` unset; GitHub availability is never required for local execution.
+- `ak-local mcp` exposes 30 tools (`LocalExecutionMcpClient`): the 28 local knowledge/team/mailbox tools plus read-only `list_execution_receipts` and `get_execution_receipt`. It never exposes `execute`, `reconcile`, `grant`, `publish`, or GitHub tools.
+
+---
+
+## 2. Explicit authorization & scoped code-writing execution
+
+Reading a GitHub Issue or seeing an assignee never authorizes local code writes. Local execution requires an explicit `execution-request` (`1.0`) payload (`examples/local-execution-request.json`):
+
+```powershell
+ak-local --state .local/state.sqlite execute `
+  --request examples/local-execution-request.json `
+  --client examples/local-client-stub.json `
+  --workspace . `
+  --prompt "Implement the approved change inside allowed_paths." `
+  --handoff-dir .local/handoff
+```
+
+Supported provider adapters (`codex`, `claude`, `deepseek`, `antigravity`, `opencode`) map `read_only` vs. `scoped_write` without allowing permission-bypass flags (`--dangerously-*`, `bypassPermissions`, `--trust`, `--resume`, etc.):
+
+| Client kind | `read_only` invocation mode | `scoped_write` invocation mode |
+| --- | --- | --- |
+| `codex` | `--sandbox read-only` | `--sandbox workspace-write` |
+| `claude` | `--permission-mode dontAsk` | `--permission-mode acceptEdits` |
+| `deepseek` | `--approval-policy never` | `--approval-policy on-request` |
+| `antigravity` | `--output-format json -p <prompt>` | `--output-format json -p <prompt>` |
+| `opencode` | `run --standalone --format json` (strict flag allowlist) | `run --standalone --format json` (strict flag allowlist) |
+
+Enforcement rules:
+- **Pre-launch checks**: Verifies `execution-request` (`1.0`), `approval_mode`, `client_kind`, workspace existence, Git `base_commit` match (when `.git` exists), and checks that no unresolved `uncertain_execution` receipt exists for the same `request_id` or `(repository, issue_number)`.
+- **Post-run write-boundary audit**: Snapshots relative paths and SHA-256 hashes before and after execution. Any modification in `read_only` mode or outside `allowed_paths` in `scoped_write` mode marks the receipt `failed` with `requires_human_reconciliation: true` (preserving workspace state without destructive auto-revert).
+- **Receipts & offline handoff**: Every run persists an immutable `execution-receipt` (`1.0`) in SQLite and optionally writes redacted JSON files to `--handoff-dir`, or exports them later via:
+
+```powershell
+ak-local --state .local/state.sqlite receipts list
+ak-local --state .local/state.sqlite receipts show <receipt_id>
+ak-local --state .local/state.sqlite receipts export --out .local/handoff
+```
+
+---
+
+## 3. Uncertain outcomes & human reconciliation (CLI + Tk GUI)
+
+Timeouts, post-launch errors, or stops after workspace edits emit `status: "uncertain_execution"` with `requires_human_reconciliation: true` and `replay_permitted: false`. The executor blocks any second launch for that request or issue until an operator records an explicit human decision (`confirmed_failed`, `confirmed_abandoned`, or `superseded_by_human`):
+
+```powershell
+ak-local --state .local/state.sqlite reconcile list
+ak-local --state .local/state.sqlite reconcile show <receipt_id>
+ak-local --state .local/state.sqlite reconcile resolve <receipt_id> --decision confirmed_failed --note "Inspected workspace"
+```
+
+Or open the Python/Tk operator window (`settings.py`), which provides both the **Unattended Scheduling** tab and the **Human Reconciliation** tab:
+
+```powershell
+ak-local --state .local/state.sqlite configure
+```
+
+Human reconciliation records an immutable `reconciliation_record`; it never mutates `execution-receipt.status` to `completed` and never authorizes automatic replay.
+
+---
+
+## 4. Legacy `.local/` inspection, manual migration & deprecation policy
+
+Existing `.local/` SQLite databases, mailbox runs, and unfinished-work evidence stay read-only compatible across the transition:
+
+```powershell
+ak-local legacy inspect --source .local/state.sqlite
+ak-local legacy migrate --source .local/state.sqlite --destination .local/migrated/local.sqlite
+```
+
+- `legacy inspect` opens SQLite strictly with `?mode=ro` and never writes bytes or creates WAL/SHM sidecars.
+- `legacy migrate` requires a non-existent destination, copies records/events verbatim without altering or restarting unfinished runs, and writes `<destination>.migration-manifest.json`.
+- **Deprecation policy**: Legacy entry points `ak`, `ak-coordinate`, and `ak-schedule` remain functional wrappers in `0.2.0` emitting `DeprecationWarning` pointing to `ak-local`, with removal scheduled for `1.0.0`.
+
+---
+
+## 5. Validation summary
+
+### What this proves
+- Static AST checks verify zero forbidden imports in `packages/shared-contracts/` and zero GitHub/root imports in `packages/local-execution/`.
+- Isolated prefix installation confirms `agent-knowledge-contracts` + `agent-knowledge-local` install offline and expose `ak-local --help` / `ak-local mcp` (30 tools, empty stderr) without `agent_knowledge` or `GH_TOKEN`.
+- Real stub-agent subprocess tests prove authorized `scoped_write`, out-of-bounds/read-only detection, `base_commit` drift blocking, offline execution/scheduler continuity, timeout `uncertain_execution` parking, replay blocking, CLI + Tk GUI reconciliation, and strictly read-only legacy inspection/migration.
+
+### What this does NOT prove
+- Stub-agent tests do not prove real model provider behavior (`codex`/`claude`/`deepseek`/`antigravity`/`opencode`), token billing limits, adversarial OS-level sandboxing within the same user account, or cross-device outage reconciliation (`#12`/`#14`).

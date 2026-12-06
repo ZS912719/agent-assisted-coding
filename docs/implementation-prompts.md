@@ -456,3 +456,44 @@ relative-link validation (`broken_links: []`), and absolute-path scan passed. Gl
 `pytest`, so Python `pytest` suites were not run in this environment. No runtime code, `.local/`
 state, client configs, remote branches, or PRs were modified.
 
+## Isolate the local execution MCP plugin and retain local mailboxes — 2026-12-06
+
+Request (Issue #10): Check Issue #10, verify remote state and duplicate work, clarify open decisions
+with the user before writing code, branch locally from `docs/two-plugin-architecture` (`1a62cab`)
+into `feat/local-execution-plugin` without pushing or opening/merging a PR, post and update an
+execution-assignment/progress comment on Issue #10, retain all five clients (`codex`, `claude`,
+`deepseek`, `antigravity`, `opencode`), extend `settings.py`'s Tk GUI with a Human Reconciliation
+tab alongside CLI reconciliation, keep legacy `.local/` state read-only compatible with explicit
+manual migration, and deprecate legacy merged entry points (`0.2.0` -> `1.0.0`).
+
+Approach:
+1. Extract `packages/shared-contracts` (`agent-knowledge-contracts`) with pure Python 3.12+ stdlib
+   v1 contract schemas/validators (`execution-request`, `execution-receipt`,
+   `synchronization-receipt`, `knowledge-reference`), domain errors, canonical digests, and stdio
+   MCP framing (`serve_client`).
+2. Extract `packages/local-execution` (`agent-knowledge-local`, entry point `ak-local`) retaining
+   mailboxes, foreground adapters, scheduler, legacy knowledge (`service.py`, `knowledge.py`), and
+   read-only HTTPS (`remote.py`), while converting `agent_knowledge/` local modules into live
+   `sys.modules` compatibility shims emitting `DeprecationWarning` on `ak`, `ak-coordinate`,
+   `ak-schedule`, and `ak github`.
+3. Add `adapters.py` `write_mode` (`read_only` / `scoped_write`) invocation contracts,
+   `receipts.py` (`ReceiptStore`), and `executor.py` (`LocalExecutor`) enforcing `base_commit`,
+   `allowed_paths`, pre-launch uncertain-execution replay locks, and offline `execution-receipt`
+   (`1.0`) persistence/export.
+4. Add `legacy.py` (strict `?mode=ro` inspection and verbatim manual migration), `reconcile.py`
+   (`ReconcileService`), extended `settings.py` Tk GUI (`Unattended Scheduling` + `Human
+   Reconciliation` tabs), `LocalExecutionMcpClient` (30 tools), `ak-local` CLI (`cli.py`), and
+   `bin/ak-local.cjs`.
+
+Result: Implemented across focused commits on local branch `feat/local-execution-plugin`. AST
+audits confirm zero forbidden imports in `packages/shared-contracts/` and zero collaboration/root
+imports in `packages/local-execution/`. Offline prefix installation activates `ak-local` without
+`agent_knowledge` or `GH_TOKEN`. Verification: `test_shared_contracts.py` (4/4),
+`test_local_execution.py` (9/9, including stub-agent scoped-write/out-of-bounds/timeout/replay
+blocking, outage scheduler continuity, legacy read-only inspect/migrate, and Tk GUI reconciliation),
+`test_client_schema.py` (2/2), `npm.cmd test` (5/5), and `npm.cmd run test:package` (1/1) passed.
+Global Python lacks `pytest`, so legacy pytest-only test files were not re-run in this environment.
+No branches were pushed, no PR was opened, and no existing `.local/` databases or client configs
+were modified.
+
+
