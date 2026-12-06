@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-knowledge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Versioned knowledge and collaboration for humans and agents"
 requires-python = ">=3.12"
 dependencies = []
@@ -15,16 +15,19 @@ test = ["pytest>=8,<10", "PyYAML>=6,<7"]
 
 [project.scripts]
 ak = "agent_knowledge.cli:main"
-ak-coordinate = "agent_knowledge.coordinator:main"
-ak-schedule = "agent_knowledge.scheduler:main"
+ak-local = "agent_knowledge_local.cli:main"
+ak-coordinate = "agent_knowledge._compat:coordinate_main"
+ak-schedule = "agent_knowledge._compat:schedule_main"
 ak-github = "agent_knowledge.github_tasks:main"
 ak-overlap = "agent_knowledge.overlap:main"
 
 [tool.setuptools.packages.find]
+where = [".", "packages/shared-contracts", "packages/local-execution"]
 include = ["agent_knowledge*"]
 
 [tool.setuptools.package-data]
 agent_knowledge = ["remote_probe.cjs"]
+agent_knowledge_local = ["remote_probe.cjs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -1,14 +1,5 @@
-class KnowledgeError(Exception):
-    """An actionable domain error."""
+"""Compatibility shim forwarding to `agent_knowledge_contracts.errors`."""
 
+from ._compat import alias_module
 
-class ProcessNotStarted(KnowledgeError):
-    """The OS rejected process creation before any client code could execute."""
-
-
-class Conflict(KnowledgeError):
-    """The caller must refresh state before retrying."""
-
-
-class Denied(KnowledgeError):
-    """The trusted transport identity lacks permission."""
+alias_module(__name__, "agent_knowledge_contracts.errors")
