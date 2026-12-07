@@ -8,6 +8,8 @@ const localBootstrap =
   "import json,runpy,sys;sys.path[:0]=json.loads(sys.argv.pop(1));runpy.run_module('agent_knowledge_local',run_name='__main__')";
 const githubBootstrap =
   "import json,runpy,sys;sys.path[:0]=json.loads(sys.argv.pop(1));runpy.run_module('agent_knowledge_github',run_name='__main__')";
+const syncBootstrap =
+  "import json,runpy,sys;sys.path[:0]=json.loads(sys.argv.pop(1));runpy.run_module('agent_knowledge_sync',run_name='__main__')";
 
 function findPython(env = process.env, platform = process.platform, probe = spawnSync) {
   const candidates = env.AK_PYTHON
@@ -41,6 +43,14 @@ function invocation(python, args, root = path.resolve(__dirname, ".."), moduleNa
       path.join(root, "packages", "shared-contracts"),
     ];
     return [python.command, [...python.prefix, "-I", "-c", githubBootstrap, JSON.stringify(paths), ...args]];
+  }
+  if (moduleName === "agent_knowledge_sync") {
+    const paths = [
+      path.join(root, "packages", "sync-coordinator"),
+      path.join(root, "packages", "github-collaboration"),
+      path.join(root, "packages", "shared-contracts"),
+    ];
+    return [python.command, [...python.prefix, "-I", "-c", syncBootstrap, JSON.stringify(paths), ...args]];
   }
   return [python.command, [...python.prefix, "-I", "-c", bootstrap, root, ...args]];
 }
