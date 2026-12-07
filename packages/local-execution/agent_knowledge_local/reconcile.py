@@ -17,6 +17,7 @@ class ReconcileService:
         self.receipts = ReceiptStore(store)
 
     def list_pending(self):
+        self.receipts.materialize_unfinished_attempts()
         pending_receipts = self.receipts.list_receipts(unresolved_only=True)
         legacy_uncertain = []
         for run in self.store.list("mailbox_run"):
@@ -37,6 +38,7 @@ class ReconcileService:
         }
 
     def show(self, receipt_id):
+        self.receipts.materialize_unfinished_attempts()
         receipt = self.receipts.get_receipt(receipt_id)
         try:
             request = self.receipts.get_request(receipt["request_id"])
@@ -50,6 +52,7 @@ class ReconcileService:
 
     @serialized
     def resolve(self, receipt_id, decision, note, operator_name):
+        self.receipts._materialize_unfinished_attempts_unlocked()
         if decision not in RECONCILIATION_DECISIONS:
             raise KnowledgeError(
                 f"Invalid reconciliation decision '{decision}'; allowed: {sorted(RECONCILIATION_DECISIONS)}. "

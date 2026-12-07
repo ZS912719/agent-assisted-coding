@@ -1,6 +1,7 @@
 """Immutable local v1 execution-request and execution-receipt persistence & handoff."""
 
 import copy
+from datetime import datetime, timezone
 from pathlib import Path
 
 from agent_knowledge_contracts.contracts import (
@@ -74,11 +75,87 @@ class ReceiptStore:
     def has_receipt_for_request(self, request_id):
         return any(item["request_id"] == request_id for item in self.store.list("execution_receipt"))
 
+    def _materialize_unfinished_attempts_unlocked(self):
+        attempts = self.store.list("execution_attempt")
+        unfinished = [a for a in attempts if a.get("status") in {"prepared", "launched"}]
+        if not unfinished:
+            return []
+
+        materialized = []
+        finished_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        for attempt in unfinished:
+            receipt_id = attempt["id"]
+            try:
+                self.store.get("execution_receipt", receipt_id)
+                updated_meta = {k: v for k, v in attempt.items() if k != "version"}
+                updated_meta["status"] = "finalized"
+                self.store.put("execution_attempt", receipt_id, updated_meta, attempt["version"])
+                continue
+            except KnowledgeError:
+                pass
+
+            task_ref = attempt.get("task_ref")
+            executor = attempt.get("executor")
+            knowledge_ref_used = attempt.get("knowledge_ref_used")
+            if task_ref is None or executor is None:
+                req = self.get_request(attempt["request_id"])
+                req_task = req["task_ref"]
+                task_ref = {
+                    "repository": req_task["repository"],
+                    "issue_number": req_task["issue_number"],
+                    "task_digest": req_task["task_digest"],
+                }
+                executor = dict(req["executor"])
+                knowledge_ref_used = req.get("knowledge_ref")
+
+            receipt = {
+                "contract_type": "execution-receipt",
+                "contract_version": "1.0",
+                "receipt_id": receipt_id,
+                "request_id": attempt["request_id"],
+                "task_ref": task_ref,
+                "executor": executor,
+                "status": "uncertain_execution",
+                "requires_human_reconciliation": True,
+                "replay_permitted": False,
+                "artifacts": [],
+                "knowledge_ref_used": knowledge_ref_used,
+                "summary": (
+                    f"Execution attempt '{receipt_id}' was interrupted in state '{attempt.get('status')}' "
+                    "before final receipt persistence; human reconciliation required."
+                ),
+                "finished_at": finished_at,
+            }
+            validated = validate_execution_receipt(receipt)
+            stored = self.store.put("execution_receipt", receipt_id, validated)
+            if self.handoff_dir is not None:
+                self.handoff_dir.mkdir(parents=True, exist_ok=True)
+                write_json(self.handoff_dir / f"{receipt_id}.json", validated)
+
+            updated_meta = {k: v for k, v in attempt.items() if k != "version"}
+            updated_meta["status"] = "materialized_uncertain"
+            self.store.put("execution_attempt", receipt_id, updated_meta, attempt["version"])
+            materialized.append(stored)
+        return materialized
+
+    @serialized
+    def materialize_unfinished_attempts(self):
+        """Convert any interrupted prepared/launched execution_attempt into an immutable uncertain_execution receipt."""
+        return self._materialize_unfinished_attempts_unlocked()
+
     @serialized
     def record_receipt(self, receipt):
         validated = validate_execution_receipt(copy.deepcopy(receipt))
         receipt_id = validated["receipt_id"]
         stored = self.store.put("execution_receipt", receipt_id, validated)
+        try:
+            attempt = self.store.get("execution_attempt", receipt_id)
+            if attempt.get("status") != "finalized":
+                updated_meta = {k: v for k, v in attempt.items() if k != "version"}
+                updated_meta["status"] = "finalized"
+                self.store.put("execution_attempt", receipt_id, updated_meta, attempt["version"])
+        except KnowledgeError:
+            pass
         if self.handoff_dir is not None:
             self.handoff_dir.mkdir(parents=True, exist_ok=True)
             write_json(self.handoff_dir / f"{receipt_id}.json", validated)
@@ -86,6 +163,7 @@ class ReceiptStore:
 
     def export_handoff(self, destination_dir):
         """Write immutable v1 execution-receipt JSON files for read-only sync-coordinator consumption."""
+        self.materialize_unfinished_attempts()
         target = Path(destination_dir).resolve()
         target.mkdir(parents=True, exist_ok=True)
         index = []

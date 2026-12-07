@@ -100,6 +100,8 @@ class LocalExecutor:
             raise Denied("Execution requires an explicit operator or managed-schedule approval grant")
         _validate_client_for_execution(client, pb["client_kind"])
 
+        self.receipts.materialize_unfinished_attempts()
+
         task_ref = validated["task_ref"]
         request_id = validated["request_id"]
         unresolved = self.receipts.unresolved_uncertain_for(
@@ -131,7 +133,19 @@ class LocalExecutor:
         argv, stdin = invocation(client, prompt, write_mode=wb["write_mode"])
         environment = client_environment(client)
         receipt_id = f"exec-{uuid.uuid4().hex[:16]}"
-        attempt_meta = {"id": receipt_id, "request_id": request_id, "status": "prepared"}
+        attempt_meta = {
+            "id": receipt_id,
+            "request_id": request_id,
+            "task_ref": {
+                "repository": task_ref["repository"],
+                "issue_number": task_ref["issue_number"],
+                "task_digest": task_ref["task_digest"],
+            },
+            "executor": dict(validated["executor"]),
+            "knowledge_ref_used": validated.get("knowledge_ref"),
+            "status": "prepared",
+            "started_at": _utc_now(),
+        }
         self.store.put("execution_attempt", receipt_id, attempt_meta)
 
         def on_started(pid):

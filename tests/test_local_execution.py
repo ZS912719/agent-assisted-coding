@@ -86,6 +86,14 @@ def make_stub_client(kind="codex", script_code="print('ok')"):
     }
 
 
+def _short_temp_dir():
+    if os.name == "nt" and len(tempfile.gettempdir()) > 55:
+        base = ROOT / ".local" / "t"
+        base.mkdir(parents=True, exist_ok=True)
+        return tempfile.TemporaryDirectory(dir=base)
+    return tempfile.TemporaryDirectory()
+
+
 class LocalExecutionTests(unittest.TestCase):
     def test_local_execution_ast_has_zero_collaboration_or_root_imports(self):
         package_dir = LOCAL_SRC / "agent_knowledge_local"
@@ -103,7 +111,8 @@ class LocalExecutionTests(unittest.TestCase):
                     self.assertNotIn(top, FORBIDDEN_LOCAL_IMPORTS, f"{path.name} imports forbidden '{top}'")
 
     def test_standalone_prefix_install_activates_local_plugin_without_github_package(self):
-        with tempfile.TemporaryDirectory() as tmp:
+        base_python = getattr(sys, "_base_executable", sys.executable)
+        with _short_temp_dir() as tmp:
             tmp_path = Path(tmp)
             prefix = tmp_path / "prefix"
             env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}
@@ -133,7 +142,6 @@ class LocalExecutionTests(unittest.TestCase):
             isolated_env = dict(env, PYTHONPATH=str(site_dirs[0]))
 
             # Verify collaboration root package is absent in the isolated installation.
-            base_python = getattr(sys, "_base_executable", sys.executable)
             probe = subprocess.run(
                 [base_python, "-I", "-c", f"import sys; sys.path.insert(0, {str(site_dirs[0])!r}); import agent_knowledge"],
                 cwd=tmp_path,
@@ -456,6 +464,76 @@ class LocalExecutionTests(unittest.TestCase):
         self.assertTrue(any("'ak' is deprecated since 0.2.0" in m and "1.0.0" in m and "ak-local" in m for m in messages))
         self.assertTrue(any("'ak-coordinate' is deprecated since 0.2.0" in m for m in messages))
         self.assertTrue(any("'ak-schedule' is deprecated since 0.2.0" in m for m in messages))
+
+    def test_interrupted_started_attempt_blocks_replay_and_surfaces_for_reconciliation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws = root / "ws"
+            (ws / "src").mkdir(parents=True)
+            store = RecordStore(root / "state.sqlite")
+
+            # Case 1: Interruption after on_started() (e.g. KeyboardInterrupt before final receipt persistence)
+            launches = []
+
+            def interrupted_runner(argv, cwd, stdin_text, timeout, stopped, on_started=None, env=None):
+                launches.append("interrupted")
+                if on_started is not None:
+                    on_started(12345)
+                (Path(cwd) / "src" / "partial.py").write_text("partial = True\n", encoding="utf-8")
+                raise KeyboardInterrupt("Simulated host interruption after launch")
+
+            req = make_request(request_id="req-interrupt-1", issue_number=101)
+            client = make_stub_client()
+            with self.assertRaises(KeyboardInterrupt):
+                LocalExecutor(store, runner=interrupted_runner).execute(req, client, ws, "write partial")
+
+            pending = ReconcileService(store).list_pending()
+            self.assertEqual(len(pending["execution_receipts"]), 1)
+            materialized = pending["execution_receipts"][0]
+            self.assertEqual(materialized["status"], "uncertain_execution")
+            self.assertTrue(materialized["requires_human_reconciliation"])
+            self.assertFalse(materialized["replay_permitted"])
+
+            def success_runner(*_args, **_kwargs):
+                launches.append("replay")
+                return {"stdout": "", "stderr": "", "exit_code": 0, "reason": None}
+
+            with self.assertRaisesRegex(Conflict, "automatic replay is forbidden"):
+                LocalExecutor(store, runner=success_runner).execute(req, client, ws, "retry")
+            self.assertEqual(launches, ["interrupted"])
+
+            ReconcileService(store).resolve(
+                materialized["receipt_id"], "confirmed_failed", "Inspected partial write", "operator"
+            )
+            self.assertEqual(
+                ReceiptStore(store).get_receipt(materialized["receipt_id"])["status"],
+                "uncertain_execution",
+            )
+
+            # Case 2: Abrupt kill (launched attempt persisted, no receipt yet, execute() called before list_pending())
+            req2 = make_request(request_id="req-interrupt-2", issue_number=102)
+            ReceiptStore(store).record_request(req2)
+            store.put(
+                "execution_attempt",
+                "exec-hardkill-102",
+                {
+                    "id": "exec-hardkill-102",
+                    "request_id": "req-interrupt-2",
+                    "task_ref": {
+                        "repository": req2["task_ref"]["repository"],
+                        "issue_number": 102,
+                        "task_digest": req2["task_ref"]["task_digest"],
+                    },
+                    "executor": dict(req2["executor"]),
+                    "knowledge_ref_used": None,
+                    "status": "launched",
+                },
+            )
+            with self.assertRaisesRegex(Conflict, "automatic replay is forbidden"):
+                LocalExecutor(store, runner=success_runner).execute(req2, client, ws, "retry after hard kill")
+            self.assertEqual(launches, ["interrupted"])
+            pending2 = ReconcileService(store).list_pending()["execution_receipts"]
+            self.assertEqual([r["receipt_id"] for r in pending2], ["exec-hardkill-102"])
 
 
 if __name__ == "__main__":
