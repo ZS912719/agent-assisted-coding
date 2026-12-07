@@ -1,14 +1,18 @@
 """End-to-end two-plugin isolation, outage reconciliation, and simulated two-device acceptance suite (#14)."""
 
 import base64
+from concurrent.futures import ThreadPoolExecutor
+import copy
 from datetime import datetime, timezone
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -21,6 +25,7 @@ for p in (str(SYNC_SRC), str(GITHUB_SRC), str(LOCAL_SRC), str(CONTRACTS_SRC)):
         sys.path.insert(0, p)
 
 from agent_knowledge_contracts import (
+    Conflict,
     validate_execution_receipt,
     validate_knowledge_reference,
     validate_synchronization_receipt,
@@ -159,10 +164,23 @@ def _short_temp_dir():
     return tempfile.TemporaryDirectory()
 
 
+def _stage_package(src_dir, dst_dir):
+    return shutil.copytree(
+        src_dir,
+        dst_dir,
+        ignore=shutil.ignore_patterns("build", "dist", "*.egg-info", "__pycache__", "*.pyc"),
+    )
+
+
 class TwoPluginAcceptanceTests(unittest.TestCase):
     def _pip_install(self, prefix, *package_dirs, env):
         pip_tmp = Path(prefix).parent / "t"
         pip_tmp.mkdir(parents=True, exist_ok=True)
+        stage_root = Path(prefix).parent / "s" / Path(prefix).name
+        staged_dirs = [
+            _stage_package(Path(d), stage_root / Path(d).name)
+            for d in package_dirs
+        ]
         pip_env = dict(env, TEMP=str(pip_tmp), TMP=str(pip_tmp), TMPDIR=str(pip_tmp))
         res = subprocess.run(
             [
@@ -176,7 +194,7 @@ class TwoPluginAcceptanceTests(unittest.TestCase):
                 "--no-deps",
                 "--prefix",
                 str(prefix),
-                *(str(d) for d in package_dirs),
+                *(str(d) for d in staged_dirs),
             ],
             capture_output=True,
             text=True,
@@ -672,6 +690,51 @@ class TwoPluginAcceptanceTests(unittest.TestCase):
             self.assertEqual(out["human_action_required"], ["sync-z-old-intent"])
             self.assertEqual(len(sim.writes), 1)
             self.assertIn("in_review", sim.comments[0]["body"])
+
+            # 3. Simultaneous LocalExecutor.execute() calls for one request serialize cleanly (1 launch, 1 Conflict).
+            barrier = threading.Barrier(2, timeout=10)
+            launch_lock = threading.Lock()
+            launches = 0
+            orig_active = ReceiptStore.active_attempts_for
+
+            def barrier_active(self_store, request_id, repository, issue_number):
+                res = orig_active(self_store, request_id, repository, issue_number)
+                if request_id == "req-acc-race":
+                    barrier.wait()
+                return res
+
+            def race_runner(argv, cwd, stdin_text, timeout, stopped, on_started=None, env=None):
+                nonlocal launches
+                with launch_lock:
+                    launches += 1
+                if on_started is not None:
+                    on_started(os.getpid())
+                return {"stdout": "ok", "stderr": "", "exit_code": 0, "reason": None}
+
+            req_race = dict(req_live, request_id="req-acc-race")
+            req_race["task_ref"] = dict(req_live["task_ref"], issue_number=17)
+            req_race["workspace_boundary"] = dict(req_live["workspace_boundary"], write_mode="read_only", allowed_paths=[])
+            ws3 = tmp_path / "ws3"
+            (ws3 / "src").mkdir(parents=True)
+            ReceiptStore.active_attempts_for = barrier_active
+            try:
+                def run_race():
+                    return LocalExecutor(store, runner=race_runner).execute(copy.deepcopy(req_race), stub, ws3, "race")
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    futures = [pool.submit(run_race) for _ in range(2)]
+                    race_results = []
+                    race_conflicts = []
+                    for fut in futures:
+                        try:
+                            race_results.append(fut.result())
+                        except Conflict as exc:
+                            race_conflicts.append(str(exc))
+                self.assertEqual(launches, 1)
+                self.assertEqual([r["status"] for r in race_results], ["completed"])
+                self.assertEqual(len(race_conflicts), 1)
+            finally:
+                ReceiptStore.active_attempts_for = orig_active
 
 
 if __name__ == "__main__":

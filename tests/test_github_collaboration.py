@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -182,6 +183,14 @@ def _short_temp_dir():
     return tempfile.TemporaryDirectory()
 
 
+def _stage_package(src_dir, dst_dir):
+    return shutil.copytree(
+        src_dir,
+        dst_dir,
+        ignore=shutil.ignore_patterns("build", "dist", "*.egg-info", "__pycache__", "*.pyc"),
+    )
+
+
 class GitHubCollaborationTests(unittest.TestCase):
     def test_ast_has_zero_forbidden_imports_or_process_calls(self):
         pkg_dir = GITHUB_SRC / "agent_knowledge_github"
@@ -271,6 +280,9 @@ class GitHubCollaborationTests(unittest.TestCase):
             prefix = tmp_path / "prefix"
             pip_tmp = tmp_path / "t"
             pip_tmp.mkdir(exist_ok=True)
+            src_stage = tmp_path / "src"
+            contracts_pkg = _stage_package(CONTRACTS_SRC, src_stage / "shared-contracts")
+            github_pkg = _stage_package(GITHUB_SRC, src_stage / "github-collaboration")
             env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}
             pip_env = dict(env, TEMP=str(pip_tmp), TMP=str(pip_tmp), TMPDIR=str(pip_tmp))
             install = subprocess.run(
@@ -285,8 +297,8 @@ class GitHubCollaborationTests(unittest.TestCase):
                     "--no-deps",
                     "--prefix",
                     str(prefix),
-                    str(CONTRACTS_SRC),
-                    str(GITHUB_SRC),
+                    str(contracts_pkg),
+                    str(github_pkg),
                 ],
                 capture_output=True,
                 text=True,
