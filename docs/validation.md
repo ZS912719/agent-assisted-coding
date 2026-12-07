@@ -1,5 +1,37 @@
 # Validation status — 2026-12-07
 
+## Atomic attempt reservation & clean prefix-install staging (`#10`, `#14`) — 2026-12-07
+
+Addressed the remaining findings from the latest acceptance re-review on branch
+`feat/two-plugin-completion` (following Issue `#12` acceptance & closure):
+- **#10 (`2779cce`)**: Serialized same-process threads via per-store `threading.Lock` inside
+  `workstation_lock()` (`locking.py`) and added atomic `@serialized`
+  `ReceiptStore.reserve_attempt(request, attempt_meta)` (`receipts.py`) executing orphan
+  materialization, unresolved-receipt check, active-attempt check, replay check, request
+  persistence, `_ACTIVE_ATTEMPTS` registration, and `execution_attempt` insertion under one
+  workstation lock before any runner launch (`executor.py`). Added two-thread barrier regressions
+  for simultaneous identical-`request_id` and same-Issue calls (1 launch, 1 `completed`, 1
+  `Conflict`).
+- **#14 (`e19af7a`)**: Isolated `pip install` sources across `tests/test_local_execution.py`,
+  `tests/test_github_collaboration.py`, and `tests/test_two_plugin_acceptance.py` by staging clean
+  copies (excluding `build/`, `dist/`, `*.egg-info`, `__pycache__`) alongside per-run `TEMP`/`TMP`/
+  `TMPDIR`, preventing `WinError 5` / `183` build-directory collisions and leaving zero `build/`
+  artifacts in `packages/`. Added an end-to-end two-thread simultaneous-start barrier regression.
+
+Verified via `.venv` (`Python 3.14.10`, `pytest 9.2.0`, default environment, single combined run):
+- `#9–#14` two-plugin combined suite (`test_shared_contracts.py` 4, `test_local_execution.py` 12,
+  `test_github_collaboration.py` 5, `test_sync_coordinator.py` 9 + 2 subtests,
+  `test_knowledge_branch.py` 4, `test_two_plugin_acceptance.py` 4): **38 passed, 2 subtests passed
+  in 133.33 seconds** (single clean run, zero failures, zero `packages/*/build` created).
+- Legacy compatibility regression (`test_client_schema.py`, `test_github_tasks.py`,
+  `test_github_ci.py`, `test_overlap.py`, `test_overlap_report.py`, `test_adapters.py`):
+  **91 passed in 105.66 seconds**.
+- `npm.cmd test`: **5/5 passed in 14.42 seconds**; `npm.cmd run test:package`: **1/1 passed in
+  76.16 seconds**.
+- Real physical two-device collaboration (same-account and independent-account GitHub runs),
+  real paid model invocations, hosted GitHub Actions runs, and pushing `team-knowledge-vault`
+  remain explicitly unrun and must be executed separately before final `#14` sign-off.
+
 ## Acceptance re-review fixes (`#10`, `#12`, `#14`) — 2026-12-07
 
 Addressed all three blocking findings from the second acceptance review on branch

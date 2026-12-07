@@ -575,3 +575,19 @@ Approach & Result: Implemented in `26c5409` (#10), `337bbf2` (#12), and `5e810c7
 deep (>120-char) Windows `TEMP`/`TMP` prefix-install suite **3 passed in 84.52s**, legacy
 compatibility suite **91 passed in 91.31s**, `npm.cmd test` **5/5 passed**, and `npm.cmd run
 test:package` **1/1 passed**. Live physical two-device runs remain unrun.
+
+## Serialize simultaneous local attempt reservation and stage clean prefix installs (#10, #14) — 2026-12-07
+
+Request (#10, #14): Inspect the remaining acceptance re-review comments on `#10` and `#14` (after
+`#12` closure): eliminate the simultaneous check-before-reservation race in `LocalExecutor.execute()`
+by combining duplicate/replay checks and `execution_attempt` reservation into one serialized lock
+(#10), stage clean package copies for isolated `pip install` prefix tests so existing `build/`
+artifacts cannot collide (`WinError 5` / `183`) and no `build/` folders are left in `packages/`
+(#14), add two-thread barrier regressions, re-verify in one clean combined run, update docs and
+local vault, push `feat/two-plugin-completion`, and comment on `#10` and `#14`.
+
+Approach & Result: Implemented in `2779cce` (#10) and `e19af7a` (#14). Verified in a single clean
+default-environment run via `.venv`: `#9–#14` combined suites **38 passed, 2 subtests passed in
+133.33s** (zero `packages/*/build` artifacts produced), legacy suites **91 passed in 105.66s**,
+`npm.cmd test` **5/5 passed (14.42s)**, and `npm.cmd run test:package` **1/1 passed (76.16s)**. Live
+physical two-device acceptance remains unrun.
