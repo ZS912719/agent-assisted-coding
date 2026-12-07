@@ -29,7 +29,9 @@ When the configured branch is missing, inaccessible, unreachable, or has moved p
 | `branch_missing` | `null` | `null` | `github_branch_not_found` |
 | `access_denied` | `null` | `null` | `github_access_denied` |
 | `unavailable_offline` | `null` | `null` | `github_unavailable_offline` |
-| `stale_reference` | Stale 40-char SHA | `null` | `knowledge_branch_advanced` |
+| `stale_reference` | Stale or pinned 40-char SHA | `null` | `knowledge_branch_advanced` or `missing_indexed_document` |
+
+Dangling relative Markdown links inside `Context-Index.md` (referencing files absent from the resolved commit tree) surface explicitly as `availability_status: "stale_reference"` with `diagnostic_code: "missing_indexed_document"` instead of silently returning `resolved`.
 
 ---
 

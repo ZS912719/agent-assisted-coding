@@ -1,5 +1,29 @@
 # Validation status — 2026-12-07
 
+## Acceptance-review fixes (`#10`, `#12`, `#13`, `#14`) — 2026-12-07
+
+Addressed all blocking findings from the 2026-12-07 acceptance reviews on local branch
+`feat/two-plugin-completion`:
+- **#10**: `ReceiptStore.materialize_unfinished_attempts()` converts interrupted `prepared`/`launched`
+  `execution_attempt` records into `uncertain_execution` receipts before launch, reconciliation, or
+  export, blocking automatic replay (`7411ef3`).
+- **#12**: `SyncCoordinator` enforces `intended_target.repository` matching before publish and
+  reconciliation, checks remote own-author comments to refuse overwriting newer/external results,
+  and applies `next_retry_at` backoff + `max_attempts` escalation to `reconciling` reads (`a522d67`).
+- **#13**: `fetch_knowledge_reference()` returns `availability_status: "stale_reference"` with
+  `diagnostic_code: "missing_indexed_document"` when `Context-Index.md` contains dangling links
+  (`6076c8d`).
+- **#14**: Added short-temp prefix guards on Windows and end-to-end regression tests (`e4d8b7b`).
+
+Verified via `.venv` (`Python 3.14.10`, `pytest 9.2.0`):
+- `#9–#14` two-plugin suites (`test_shared_contracts.py` 4, `test_local_execution.py` 10,
+  `test_github_collaboration.py` 5, `test_sync_coordinator.py` 8, `test_knowledge_branch.py` 4,
+  `test_two_plugin_acceptance.py` 3): **34 passed in 75.36 seconds**.
+- Legacy compatibility regression (`test_client_schema.py`, `test_github_tasks.py`,
+  `test_github_ci.py`, `test_overlap.py`, `test_overlap_report.py`, `test_adapters.py`):
+  **91 passed in 65.26 seconds**.
+- `npm.cmd test`: **5/5 passed**; `npm.cmd run test:package`: **1/1 passed**.
+
 ## Two-plugin completion (`#11`–`#14`) — 2026-12-07
 
 Branched `feat/two-plugin-completion` from `feat/local-execution-plugin` (`2b1a89f`) and merged

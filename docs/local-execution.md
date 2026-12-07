@@ -67,7 +67,7 @@ ak-local --state .local/state.sqlite receipts export --out .local/handoff
 
 ## 3. Uncertain outcomes & human reconciliation (CLI + Tk GUI)
 
-Timeouts, post-launch errors, or stops after workspace edits emit `status: "uncertain_execution"` with `requires_human_reconciliation: true` and `replay_permitted: false`. The executor blocks any second launch for that request or issue until an operator records an explicit human decision (`confirmed_failed`, `confirmed_abandoned`, or `superseded_by_human`):
+Timeouts, post-launch errors, stops after workspace edits, or host interruptions (`KeyboardInterrupt` / abrupt termination) after an `execution_attempt` was prepared or launched emit `status: "uncertain_execution"` with `requires_human_reconciliation: true` and `replay_permitted: false`. Any unfinished `prepared`/`launched` `execution_attempt` lacking a final receipt is automatically materialized into an immutable `uncertain_execution` receipt before any subsequent `execute()`, `ReconcileService` inspection, or `receipts export` call, blocking any second launch until an operator records an explicit human decision (`confirmed_failed`, `confirmed_abandoned`, or `superseded_by_human`):
 
 ```powershell
 ak-local --state .local/state.sqlite reconcile list

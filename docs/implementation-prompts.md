@@ -544,3 +544,18 @@ Result: Verified via `.venv` (`119 passed in 155.62s` across contracts, local ex
 collaboration, sync coordinator, knowledge branch, two-plugin acceptance, schemas, CI, overlap, and
 adapters), `npm.cmd test` (`5/5 passed`), and `npm.cmd run test:package` (`1/1 passed`). Real
 two-device multi-account runs, paid provider calls, and remote branch pushes were not performed.
+
+## Fix acceptance-review findings across #10, #12, #13, and #14 — 2026-12-07
+
+Request (#10, #12, #13, #14): Fix all acceptance-review defects from the 2026-12-07 review:
+materialize interrupted `execution_attempt` records to block replay and surface them for
+reconciliation (#10); enforce target repository matching, pre-publish own-author remote conflict
+detection, and `reconciling` backoff/retry ceiling (#12); surface dangling `Context-Index.md`
+links as `stale_reference` (`missing_indexed_document`) instead of `resolved` (#13); add
+short-temp Windows prefix guards and end-to-end acceptance regressions (#14); update docs, local
+progress, local vault, Issue #10/#12/#13/#14 comments, and push `feat/two-plugin-completion`.
+
+Approach & Result: Implemented in `7411ef3` (#10), `a522d67` (#12), `6076c8d` (#13), and
+`e4d8b7b` (#14). Verified via `.venv`: `#9–#14` two-plugin suites **34 passed in 75.36s**, legacy
+compatibility suites **91 passed in 65.26s**, `npm.cmd test` **5/5 passed**, and
+`npm.cmd run test:package` **1/1 passed**. Live two-device runs across physical hosts remain unrun.
