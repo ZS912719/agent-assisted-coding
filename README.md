@@ -1,8 +1,45 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents share project context, avoid repeated implementation, and coordinate development across sessions and devices. Its GitHub-first mode uses Issues for tasks, PRs for delivery, versioned Markdown for team context, a lightweight CLI/MCP adapter, and direct DeepSeek API feature-overlap reports with optional Actions automation. [The two-plugin architecture specification](docs/two-plugin-architecture.md) and [Decision 0002](docs/decisions/0002-two-plugin-architecture.md) define the target split into independent `local-execution` and process-free `github-collaboration` plugins bridged by a decoupled `sync-coordinator` (extraction tracked in Issues #10–#14). The existing host-managed mode provides reviewed knowledge retrieval, local team approvals, mailboxes and scheduling; its optional HTTPS endpoint remains read-only. Formal knowledge publication stays under operator control.
+Agent Knowledge helps humans and AI agents share versioned project context, avoid repeated implementation, and coordinate development across sessions and devices. It provides two independently installable CLI/MCP plugins: `ak-local` runs explicitly authorized local agents and manages mailboxes, while `ak-github` accesses GitHub Issues, PRs and commit-pinned shared knowledge without controlling local processes. A separate `ak-sync` component queues execution receipts during GitHub outages and reconciles remote updates after reconnection. Direct DeepSeek API overlap review, local knowledge approval and the read-only HTTPS endpoint remain available; knowledge publication stays under operator control.
+
+The architecture and implementation in Issues #9–#13 have passed their stated local and simulated-API acceptance checks. Real two-device end-to-end acceptance remains open in [Issue #14](https://github.com/ZS912719/agent-knowledge-management/issues/14); passing fixture tests does not establish live provider or multi-account behavior. See the [acceptance matrix](docs/two-plugin-acceptance.md), [architecture specification](docs/two-plugin-architecture.md) and [Decision 0002](docs/decisions/0002-two-plugin-architecture.md) for the tested boundaries.
 
 ## Dependencies and deployment
+
+### Install and start only the components you need
+
+Run the following commands from a source checkout with Python 3.12+ and pip. These commands install repository subpackages; they do not depend on a published PyPI release. Node.js is needed only for the [npm launchers](#npm-installation).
+
+| Component | Additional prerequisites | Local state |
+| --- | --- | --- |
+| `ak-local` | Git for knowledge/workspace operations; the selected agent CLI and its credentials for real agent runs | Local SQLite, mailboxes and execution receipts |
+| `ak-github` | GitHub credentials for authenticated API operations; no Git CLI or local agent required | Stateless by default; optional explicit write receipts |
+| `ak-sync` | GitHub credentials for remote reconciliation; no Git CLI or local agent required | A private local JSON queue |
+
+For collaboration-only installation and discovery:
+
+```powershell
+python -m pip install ./packages/shared-contracts ./packages/github-collaboration
+ak-github --repo OWNER/REPO methods
+ak-github --repo OWNER/REPO mcp
+```
+
+For local-only installation and a local stdio MCP server:
+
+```powershell
+python -m pip install ./packages/shared-contracts ./packages/local-execution
+ak-local --help
+ak-local --state .local/local.sqlite mcp
+```
+
+For receipt synchronization without the local execution plugin:
+
+```powershell
+python -m pip install ./packages/shared-contracts ./packages/github-collaboration ./packages/sync-coordinator
+ak-sync --repo OWNER/REPO --sync-dir .local/sync status
+```
+
+Configure your MCP host to launch the corresponding command and arguments. Starting a server or reading an Issue does not grant permission to execute agents or publish progress. See [local execution](docs/local-execution.md) for explicit execution requests and [synchronization](docs/sync-coordinator.md) for receipt ingestion, authorized publication and human reconciliation.
 
 ### GitHub-first collaboration (`ak-github`, `ak-sync`, and knowledge branch)
 
@@ -29,7 +66,7 @@ context portable and reviewable. Local adapters avoid requiring a permanently av
 
 ### Two-plugin architecture (`ak-local`, `ak-github`, `ak-sync`)
 
-Issues #9–#14 split the repository into four independent subpackages (`shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`) with independent installation and startup boundaries while preserving direct DeepSeek API overlap review/CI as a separate concern:
+The repository contains four subpackages (`shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`) implementing two MCP plugins and a separate synchronization component. Each declares its own dependencies and installation boundary; direct DeepSeek API overlap review/CI remains a separate concern:
 - **`shared-contracts` (`agent-knowledge-contracts`)**: Pure Python 3.12+ stdlib v1 schemas/validators, error types, canonical digests, and stdio MCP framing (`serve_client`).
 - **`local-execution` (`agent-knowledge-local`, `ak-local`)**: Isolated local execution plugin owning code-writing workspace boundaries, all five client adapters (`codex`, `claude`, `deepseek`, `antigravity`, `opencode`), local mailboxes, scheduler, legacy knowledge (`service.py`, `knowledge.py`), read-only HTTPS (`remote.py`), read-only `.local/` inspection/migration, and CLI + Tk GUI human reconciliation ([guide](docs/local-execution.md)).
 - **`github-collaboration` (`agent-knowledge-github`, `ak-github`)**: Process-free GitHub Issue, PR, repository context, and commit-pinned knowledge-branch collaboration plugin ([guide](docs/github-collaboration.md)).
@@ -43,11 +80,13 @@ flowchart LR
     SYNC["sync-coordinator (ak-sync)<br/>(offline receipt queue, reconnect & reconciliation)"]
     GC["github-collaboration (ak-github)<br/>(GitHub Issues/PRs & process-free knowledge refs)"]
     REV["Review / CI<br/>(overlap.py, github_ci.py, DeepSeek API)"]
+    HANDOFF["Exported execution receipts<br/>(local files, no shared live database)"]
 
     LE --> SC
     GC --> SC
     SYNC --> SC
-    SYNC -->|"reads receipts"| LE
+    LE -->|"exports"| HANDOFF
+    SYNC -->|"reads"| HANDOFF
     SYNC -->|"calls process-free APIs"| GC
     REV --> SC
 ```
@@ -56,7 +95,8 @@ Technology choices and rationale:
 - **Independent repository subpackages**: Separating `shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator` lets collaboration-only hosts install with Python 3.12+ stdlib only, without provisioning SQLite, schedulers, or process-control dependencies.
 - **Zero-process-control collaboration**: `github-collaboration` forbids `subprocess`, local Git CLI calls, shells, and agent adapters so remote task/knowledge discovery cannot bypass execution boundaries.
 - **Decoupled `sync-coordinator`**: Hosting outage queuing and remote-read reconciliation in a separate unidirectional component keeps `local-execution` offline-capable without adding local process duties to `github-collaboration`.
-- **Entry-point and state compatibility**: Planned independent entry points (`ak-local`, `ak-github`, `ak-sync`) will coexist with deprecated merged entry points (`ak`, `ak-coordinate`, `ak-schedule`, `ak-overlap`, legacy `ak github`); existing `.local/` SQLite and mailbox state stays read-only compatible for explicit human migration.
+- **Local execution and synchronization facts**: Atomic local attempt reservation blocks duplicate simultaneous launches in the tested same-store paths. Execution outcomes are recorded separately from GitHub progress; uncertain execution requires human reconciliation, while uncertain GitHub writes are read back before being acknowledged or handed to an operator.
+- **Entry-point and state compatibility**: The independent entry points (`ak-local`, `ak-github`, `ak-sync`) coexist with the legacy aggregate CLI. `ak`, `ak-coordinate`, `ak-schedule` and legacy `ak github` have a documented deprecation lifecycle; `ak-overlap` remains the separate review entry point. Existing `.local/` SQLite and mailbox state supports read-only inspection and explicit human migration.
 - **Legacy local knowledge & read-only HTTPS**: `service.py`, `knowledge.py`, and `remote.py` remain under `local-execution` as a compatibility mode alongside the dedicated knowledge branch (#13).
 
 ```mermaid
@@ -71,7 +111,7 @@ flowchart LR
     R --> G
 ```
 
-Python 3.12+ and Git are required. The local SQLite/FTS5 implementation has no third-party runtime dependencies. PostgreSQL requires the optional psycopg extra and a separately administered database. Ollama is optional and required only for the instrumented local model host.
+For the full development installation below, Python 3.12+ and Git are required. The local SQLite/FTS5 implementation has no third-party runtime dependencies. PostgreSQL requires the optional psycopg extra and a separately administered database. Ollama is optional and required only for the instrumented local model host.
 
 ```powershell
 python -m pip install -e ".[test]"

@@ -591,3 +591,11 @@ default-environment run via `.venv`: `#9–#14` combined suites **38 passed, 2 s
 133.33s** (zero `packages/*/build` artifacts produced), legacy suites **91 passed in 105.66s**,
 `npm.cmd test` **5/5 passed (14.42s)**, and `npm.cmd run test:package` **1/1 passed (76.16s)**. Live
 physical two-device acceptance remains unrun.
+
+## Refresh the implemented plugin overview and repository description — 2026-12-08
+
+Request: Commit and push authorized changes, update the English README and GitHub repository description, and bring installation, startup, architecture and technology guidance in line with the accepted two-plugin implementation. Work on `feat/two-plugin-completion`, leave `.specstory/` untracked, retain the pending real two-device acceptance boundary in #14, update task logs, and do not modify runtime code or merge main.
+
+Approach: Fetch and compare origin before editing; confirm the existing implementation at `dba556d` is already pushed. Trace package dependencies, CLI parsers, launchers and acceptance evidence. Replace planned-extraction wording, add independent installation/startup examples, show receipt-file handoff separately from implementation dependencies, and synchronize the concise GitHub repository description. Record validation and publication outcomes in `AI_LOG.md`.
+
+Result: Updated the README and verified the new remote description. README link/path checks, three CLI discovery/status smoke checks, `git diff --check`, npm launcher tests (5/5) and the offline installed-archive test (1/1, including documentation links) passed. Added the English task log `AI_LOG.md` and updated ignored Chinese local progress. No runtime code, model calls, knowledge publication, `.specstory/` staging or main merge was included.
