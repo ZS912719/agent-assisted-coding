@@ -9,7 +9,9 @@ Set the pin to a full commit SHA after its secret-free checks pass; do not point
 
 The separate `GitHub-first checks` workflow runs on pushes to `main` and `codex/github-first`,
 and on PRs. It checks Python boundaries and npm packaging on Linux and Windows without a
-provider key or model call.
+provider key or model call. It installs the test extra in a dedicated virtual environment, leaving
+the base Python interpreter free of the aggregate application for component-isolation probes.
+The test extra supplies `setuptools` for the offline, non-isolated subpackage builds.
 
 ## Configure once
 
