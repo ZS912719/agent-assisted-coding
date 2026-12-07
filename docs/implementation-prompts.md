@@ -559,3 +559,19 @@ Approach & Result: Implemented in `7411ef3` (#10), `a522d67` (#12), `6076c8d` (#
 `e4d8b7b` (#14). Verified via `.venv`: `#9–#14` two-plugin suites **34 passed in 75.36s**, legacy
 compatibility suites **91 passed in 65.26s**, `npm.cmd test` **5/5 passed**, and
 `npm.cmd run test:package` **1/1 passed**. Live two-device runs across physical hosts remain unrun.
+
+## Fix acceptance re-review findings for #10, #12, and #14 — 2026-12-07
+
+Request (#10, #12, #14): Inspect the second-round acceptance-review comments on GitHub Issues `#10`,
+`#12`, and `#14` and fix the remaining blocking issues: preserve live `execution_attempt` runs
+against concurrent reconciliation/export/task startup (#10); enforce monotonic queue causal
+ordering and forbid same-second `progress_intent` overwrites of confirmed completions (#12); and
+isolate `pip install` build `TEMP`/`TMP` inside short directories on Windows plus add end-to-end
+regressions (#14). Re-run all tests, update documentation, local progress, and local knowledge vault,
+push `feat/two-plugin-completion`, and post English follow-up comments on `#10`, `#12`, and `#14`.
+
+Approach & Result: Implemented in `26c5409` (#10), `337bbf2` (#12), and `5e810c7` (#14). Verified via
+`.venv` (`Python 3.14.10`): `#9–#14` suites **37 passed, 2 subtests passed in 106.16s**, simulated
+deep (>120-char) Windows `TEMP`/`TMP` prefix-install suite **3 passed in 84.52s**, legacy
+compatibility suite **91 passed in 91.31s**, `npm.cmd test` **5/5 passed**, and `npm.cmd run
+test:package` **1/1 passed**. Live physical two-device runs remain unrun.

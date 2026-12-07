@@ -1,5 +1,42 @@
 # Validation status — 2026-12-07
 
+## Acceptance re-review fixes (`#10`, `#12`, `#14`) — 2026-12-07
+
+Addressed all three blocking findings from the second acceptance review on branch
+`feat/two-plugin-completion`:
+- **#10 (`26c5409`)**: `LocalExecutor.execute()` and `ReceiptStore` now track live active execution
+  attempts via an in-process registry (`_ACTIVE_ATTEMPTS`) with `try/finally` cleanup plus
+  persisted `owner_pid` / `owner_process_identity` liveness checks (`is_attempt_live()`). Concurrent
+  `ReconcileService.list_pending()`, `export_handoff()`, and unrelated task startups no longer turn
+  live child subprocesses into `uncertain_execution`, duplicate launches for the same issue/request
+  are blocked with `Conflict`, and interrupted/dead-owner attempts still materialize cleanly.
+- **#12 (`337bbf2`)**: `SyncQueueStore` assigns a strictly monotonic positive integer `sequence`
+  (`sequence.json`) and sorts `list_records()` by `(sequence, created_at, sync_id)`.
+  `ingest_handoff_dir()` supersedes strictly older pending/offline `progress_intent` entries for the
+  same Issue, and `_is_known_earlier_confirmed()` requires strict causal precedence (`other.sequence <
+  record.sequence`, or `<` on timestamps only if unsequenced — never `<=`) and forbids a
+  `progress_intent` from overwriting a confirmed `execution_receipt`.
+- **#14 (`5e810c7`)**: Isolated `pip install` subprocess `TEMP`, `TMP`, and `TMPDIR` inside short
+  `_short_temp_dir()` build directories across `tests/test_local_execution.py`,
+  `tests/test_github_collaboration.py`, and `tests/test_two_plugin_acceptance.py`, and added
+  end-to-end live-attempt and same-second reverse-ID sync-order acceptance regressions.
+
+Verified via `.venv` (`Python 3.14.10`, `pytest 9.2.0`):
+- `#9–#14` two-plugin suites (`test_shared_contracts.py` 4, `test_local_execution.py` 11,
+  `test_github_collaboration.py` 5, `test_sync_coordinator.py` 9 + 2 subtests,
+  `test_knowledge_branch.py` 4, `test_two_plugin_acceptance.py` 4): **37 passed, 2 subtests passed in
+  106.16 seconds**.
+- Simulated deep (>120-character) Windows `TEMP`/`TMP` verification across the three standalone
+  `--prefix` installation tests: **3 passed in 84.52 seconds** (temporary simulation directory removed
+  afterwards).
+- Legacy compatibility regression (`test_client_schema.py`, `test_github_tasks.py`,
+  `test_github_ci.py`, `test_overlap.py`, `test_overlap_report.py`, `test_adapters.py`):
+  **91 passed in 91.31 seconds**.
+- `npm.cmd test`: **5/5 passed in 11.55 seconds**; `npm.cmd run test:package`: **1/1 passed in
+  60.52 seconds**.
+- Real two-device execution across separate physical machines, independent-account GitHub tokens,
+  and live model provider runs remain unrun and require separate physical validation.
+
 ## Acceptance-review fixes (`#10`, `#12`, `#13`, `#14`) — 2026-12-07
 
 Addressed all blocking findings from the 2026-12-07 acceptance reviews on local branch

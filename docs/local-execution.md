@@ -67,7 +67,10 @@ ak-local --state .local/state.sqlite receipts export --out .local/handoff
 
 ## 3. Uncertain outcomes & human reconciliation (CLI + Tk GUI)
 
-Timeouts, post-launch errors, stops after workspace edits, or host interruptions (`KeyboardInterrupt` / abrupt termination) after an `execution_attempt` was prepared or launched emit `status: "uncertain_execution"` with `requires_human_reconciliation: true` and `replay_permitted: false`. Any unfinished `prepared`/`launched` `execution_attempt` lacking a final receipt is automatically materialized into an immutable `uncertain_execution` receipt before any subsequent `execute()`, `ReconcileService` inspection, or `receipts export` call, blocking any second launch until an operator records an explicit human decision (`confirmed_failed`, `confirmed_abandoned`, or `superseded_by_human`):
+Timeouts, post-launch errors, stops after workspace edits, or host interruptions (`KeyboardInterrupt` / abrupt host process death) after an `execution_attempt` was prepared or launched emit `status: "uncertain_execution"` with `requires_human_reconciliation: true` and `replay_permitted: false`. Before launching a new execution, inspecting pending reconciliations (`ReconcileService`), or exporting handoff receipts (`receipts export`), `ReceiptStore` distinguishes actively running executions from orphaned ones:
+
+- **Live execution preservation**: `LocalExecutor.execute()` registers each active attempt in an in-process registry (`_ACTIVE_ATTEMPTS`) with `try/finally` cleanup and records `owner_pid` + `owner_process_identity` on `execution_attempt`. As long as the attempt is active in-process or owned by a live external process with matching creation identity, `materialize_unfinished_attempts()` skips it so concurrent `reconcile list`, `receipts export`, or unrelated task startup never turns a live child into `uncertain_execution` or conflicts with its completion receipt. Meanwhile, launching a duplicate attempt for the same `request_id` or `(repository, issue_number)` while that active attempt runs is blocked immediately with `Conflict`.
+- **Orphaned / interrupted materialization**: Once an unfinalized `prepared`, `launched`, or `interrupted` `execution_attempt` is no longer live (e.g., `KeyboardInterrupt` unwound `execute()`, `owner_pid` terminated, or no active owner remains), `materialize_unfinished_attempts()` converts it into an immutable `uncertain_execution` receipt blocking any automatic replay until an operator records an explicit human decision (`confirmed_failed`, `confirmed_abandoned`, or `superseded_by_human`):
 
 ```powershell
 ak-local --state .local/state.sqlite reconcile list
@@ -104,8 +107,8 @@ ak-local legacy migrate --source .local/state.sqlite --destination .local/migrat
 
 ### What this proves
 - Static AST checks verify zero forbidden imports in `packages/shared-contracts/` and zero GitHub/root imports in `packages/local-execution/`.
-- Isolated prefix installation confirms `agent-knowledge-contracts` + `agent-knowledge-local` install offline and expose `ak-local --help` / `ak-local mcp` (30 tools, empty stderr) without `agent_knowledge` or `GH_TOKEN`.
-- Real stub-agent subprocess tests prove authorized `scoped_write`, out-of-bounds/read-only detection, `base_commit` drift blocking, offline execution/scheduler continuity, timeout `uncertain_execution` parking, replay blocking, CLI + Tk GUI reconciliation, and strictly read-only legacy inspection/migration.
+- Isolated prefix installation confirms `agent-knowledge-contracts` + `agent-knowledge-local` install offline and expose `ak-local --help` / `ak-local mcp` (30 tools, empty stderr) without `agent_knowledge` or `GH_TOKEN`, including under deep Windows `TEMP`/`TMP` paths.
+- Real stub-agent and real `subprocess.Popen` child tests prove authorized `scoped_write`, out-of-bounds/read-only detection, `base_commit` drift blocking, offline execution/scheduler continuity, live-attempt preservation across concurrent `ReconcileService.list_pending()`, `export_handoff()`, and unrelated task startup, cross-process owner liveness/death detection, timeout and interruption `uncertain_execution` parking, replay blocking, CLI + Tk GUI reconciliation, and strictly read-only legacy inspection/migration.
 
 ### What this does NOT prove
 - Stub-agent tests do not prove real model provider behavior (`codex`/`claude`/`deepseek`/`antigravity`/`opencode`), token billing limits, adversarial OS-level sandboxing within the same user account, or cross-device outage reconciliation (`#12`/`#14`).
