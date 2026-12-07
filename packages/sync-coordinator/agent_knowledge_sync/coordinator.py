@@ -158,6 +158,9 @@ class SyncCoordinator:
                 "created_at": now_iso,
             }
             self.queue.put_record(record)
+            self.queue.supersede_pending_intents(
+                task_ref["repository"], task_ref["issue_number"], sync_id
+            )
             ingested.append(sync_id)
         return {"ingested": ingested, "skipped": skipped}
 
@@ -279,10 +282,24 @@ class SyncCoordinator:
             ):
                 continue
             if (
-                other_rcpt["operation_id"] == comment_op
-                and other_rcpt["payload_digest"] == comment_sha
-                and other["created_at"] <= record["created_at"]
+                other_rcpt["operation_id"] != comment_op
+                or other_rcpt["payload_digest"] != comment_sha
             ):
+                continue
+            if receipt["source_kind"] == "progress_intent" and other_rcpt["source_kind"] == "execution_receipt":
+                return False
+            rec_seq = record.get("sequence")
+            other_seq = other.get("sequence")
+            if (
+                isinstance(rec_seq, int)
+                and not isinstance(rec_seq, bool)
+                and isinstance(other_seq, int)
+                and not isinstance(other_seq, bool)
+            ):
+                if other_seq < rec_seq:
+                    return True
+                continue
+            if other["created_at"] < record["created_at"]:
                 return True
         return False
 

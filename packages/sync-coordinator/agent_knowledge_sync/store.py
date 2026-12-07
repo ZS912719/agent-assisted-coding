@@ -46,12 +46,43 @@ class SyncQueueStore:
         self.sync_dir = Path(sync_dir).resolve()
         self.items_dir = self.sync_dir / "items"
         self.proposals_dir = self.sync_dir / "proposals"
+        self.sequence_file = self.sync_dir / "sequence.json"
+
+    @staticmethod
+    def _is_valid_seq(value):
+        return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+    def next_sequence(self):
+        """Allocate and persist a strictly monotonic positive sequence number."""
+        last_seq = 0
+        if self.sequence_file.is_file():
+            data = json.loads(self.sequence_file.read_text(encoding="utf-8"))
+            candidate = data.get("last_sequence")
+            if self._is_valid_seq(candidate):
+                last_seq = candidate
+        if self.items_dir.is_dir():
+            for path in self.items_dir.glob("*.json"):
+                item = json.loads(path.read_text(encoding="utf-8"))
+                seq = item.get("sequence")
+                if self._is_valid_seq(seq) and seq > last_seq:
+                    last_seq = seq
+        next_val = last_seq + 1
+        atomic_write_json(self.sequence_file, {"last_sequence": next_val})
+        return next_val
 
     def put_record(self, record):
         copy_rec = copy.deepcopy(record)
         receipt = validate_synchronization_receipt(copy_rec["receipt"])
         sync_id = receipt["sync_id"]
-        atomic_write_json(self.items_dir / f"{sync_id}.json", copy_rec)
+        target_path = self.items_dir / f"{sync_id}.json"
+        if not self._is_valid_seq(copy_rec.get("sequence")):
+            if target_path.is_file():
+                existing = json.loads(target_path.read_text(encoding="utf-8"))
+                if self._is_valid_seq(existing.get("sequence")):
+                    copy_rec["sequence"] = existing["sequence"]
+            if not self._is_valid_seq(copy_rec.get("sequence")):
+                copy_rec["sequence"] = self.next_sequence()
+        atomic_write_json(target_path, copy_rec)
         return copy_rec
 
     def get_record(self, sync_id):
@@ -64,8 +95,15 @@ class SyncQueueStore:
         if not self.items_dir.is_dir():
             return []
         records = []
-        for path in sorted(self.items_dir.glob("*.json")):
+        for path in self.items_dir.glob("*.json"):
             records.append(json.loads(path.read_text(encoding="utf-8")))
+        records.sort(
+            key=lambda r: (
+                r["sequence"] if self._is_valid_seq(r.get("sequence")) else 0,
+                r.get("created_at", ""),
+                r["receipt"]["sync_id"],
+            )
+        )
         return records
 
     def find_by_execution_receipt(self, execution_receipt_id):
@@ -77,6 +115,12 @@ class SyncQueueStore:
 
     def supersede_pending_intents(self, repository, target_number, new_sync_id):
         """Coalesce older unattempted/offline progress_intent entries without touching reconciling or execution_receipt items."""
+        new_seq = None
+        new_path = self.items_dir / f"{new_sync_id}.json"
+        if new_path.is_file():
+            candidate = json.loads(new_path.read_text(encoding="utf-8")).get("sequence")
+            if self._is_valid_seq(candidate):
+                new_seq = candidate
         superseded = []
         for record in self.list_records():
             receipt = record["receipt"]
@@ -85,11 +129,14 @@ class SyncQueueStore:
             if receipt.get("source_kind") != "progress_intent":
                 continue
             target = receipt["intended_target"]
-            if target["repository"] != repository or target["target_number"] != target_number:
+            if target["repository"].lower() != repository.lower() or target["target_number"] != target_number:
                 continue
             if receipt["sync_status"] not in {"pending_sync", "unavailable_offline"}:
                 continue
             if receipt["sync_id"] == new_sync_id:
+                continue
+            rec_seq = record.get("sequence")
+            if new_seq is not None and self._is_valid_seq(rec_seq) and rec_seq >= new_seq:
                 continue
             record["superseded_by"] = new_sync_id
             self.put_record(record)

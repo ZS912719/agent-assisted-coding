@@ -432,6 +432,179 @@ class SyncCoordinatorTests(unittest.TestCase):
             self.assertEqual(rec["receipt"]["sync_status"], "ambiguous_remote")
             self.assertTrue(rec["receipt"]["requires_human_action"])
 
+    def test_same_second_intent_cannot_overwrite_subsequent_completion_regardless_of_id_order(self):
+        same_ts = datetime(2026, 12, 7, 21, 0, 0, tzinfo=timezone.utc)
+        for intent_sync_id, receipt_sync_id in (
+            ("sync-z-old-intent", "sync-a-new-receipt"),
+            ("sync-a-old-intent", "sync-z-new-receipt"),
+        ):
+            with self.subTest(intent_sync_id=intent_sync_id, receipt_sync_id=receipt_sync_id):
+                # 1. Normal ingestion of an execution_receipt supersedes an older pending intent in the same second.
+                api = FakeSyncAPI()
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = Path(tmp)
+                    store = SyncQueueStore(tmp_path / "sync-ingest")
+                    coord = SyncCoordinator(store, CollaborationTools("owner/repo", api=api, allow_writes=True))
+                    queued = coord.enqueue_progress_intent(
+                        "req-same-sec",
+                        "owner/repo",
+                        12,
+                        api.task_digest(),
+                        "in_progress",
+                        "w1",
+                        "d1",
+                        "Working in same second",
+                        now=same_ts,
+                    )
+                    handoff = tmp_path / "handoff"
+                    _write_exec_receipt(handoff, "exec-same-sec", "req-same-sec", 12, api.task_digest())
+                    ingested_id = coord.ingest_handoff_dir(handoff, now=same_ts)["ingested"][0]
+
+                    self.assertEqual(store.get_record(queued["sync_id"])["superseded_by"], ingested_id)
+                    out = coord.sync_once(now=same_ts)
+                    self.assertEqual(out["confirmed_remote"], [ingested_id])
+                    self.assertEqual(len(api.writes), 1)
+                    self.assertIn("in_review", api.comments[0]["body"])
+                    self.assertIn("Completed authorized local work.", api.comments[0]["body"])
+
+                # 2. Even if both items remain unsuperseded in the queue at the exact same timestamp
+                #    and regardless of sync_id alphabetical sort order, sequence + source_kind prevents regression.
+                api_direct = FakeSyncAPI()
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = Path(tmp)
+                    store_direct = SyncQueueStore(tmp_path / "sync-direct")
+                    tools_direct = CollaborationTools("owner/repo", api=api_direct, allow_writes=True)
+                    coord_direct = SyncCoordinator(store_direct, tools_direct)
+                    from agent_knowledge_contracts import validate_synchronization_receipt
+                    from agent_knowledge_github import progress_payload_digest
+
+                    same_iso = "2026-12-07T21:00:00Z"
+                    digest_intent = progress_payload_digest("in_progress", "w1", "d1", "Working", [])
+                    digest_done = progress_payload_digest("in_review", "w1", "d1", "Completed!", [])
+
+                    rec_intent = {
+                        "receipt": validate_synchronization_receipt(
+                            {
+                                "contract_type": "synchronization-receipt",
+                                "contract_version": "1.0",
+                                "sync_id": intent_sync_id,
+                                "source_kind": "progress_intent",
+                                "execution_receipt_id": None,
+                                "request_id": "req-order",
+                                "operation_id": "op-z-intent",
+                                "intended_target": {
+                                    "repository": "owner/repo",
+                                    "target_kind": "issue_comment",
+                                    "target_number": 12,
+                                    "expected_task_digest": api_direct.task_digest(),
+                                    "expected_candidate_ref": None,
+                                },
+                                "intended_state": "in_progress",
+                                "payload_digest": f"sha256:{digest_intent}",
+                                "sync_status": "pending_sync",
+                                "remote_evidence": None,
+                                "requires_human_action": False,
+                                "last_checked_at": same_iso,
+                            }
+                        ),
+                        "payload": {
+                            "issue": 12,
+                            "status": "in_progress",
+                            "worker": "w1",
+                            "device": "d1",
+                            "summary": "Working",
+                            "artifacts": [],
+                        },
+                        "linked_execution_status": None,
+                        "blocked_reason": None,
+                        "attempt_count": 0,
+                        "max_attempts": 10,
+                        "next_retry_at": None,
+                        "superseded_by": None,
+                        "note": None,
+                        "human_resolutions": [],
+                        "created_at": same_iso,
+                    }
+                    rec_done = {
+                        "receipt": validate_synchronization_receipt(
+                            {
+                                "contract_type": "synchronization-receipt",
+                                "contract_version": "1.0",
+                                "sync_id": receipt_sync_id,
+                                "source_kind": "execution_receipt",
+                                "execution_receipt_id": "exec-order",
+                                "request_id": "req-order",
+                                "operation_id": "op-a-done",
+                                "intended_target": {
+                                    "repository": "owner/repo",
+                                    "target_kind": "issue_comment",
+                                    "target_number": 12,
+                                    "expected_task_digest": api_direct.task_digest(),
+                                    "expected_candidate_ref": None,
+                                },
+                                "intended_state": "in_review",
+                                "payload_digest": f"sha256:{digest_done}",
+                                "sync_status": "pending_sync",
+                                "remote_evidence": None,
+                                "requires_human_action": False,
+                                "last_checked_at": same_iso,
+                            }
+                        ),
+                        "payload": {
+                            "issue": 12,
+                            "status": "in_review",
+                            "worker": "w1",
+                            "device": "d1",
+                            "summary": "Completed!",
+                            "artifacts": [],
+                        },
+                        "linked_execution_status": "completed",
+                        "blocked_reason": None,
+                        "attempt_count": 0,
+                        "max_attempts": 10,
+                        "next_retry_at": None,
+                        "superseded_by": None,
+                        "note": None,
+                        "human_resolutions": [],
+                        "created_at": same_iso,
+                    }
+                    # Enqueue intent first (seq=1), then completion (seq=2), WITHOUT calling supersede.
+                    store_direct.put_record(rec_intent)
+                    store_direct.put_record(rec_done)
+                    ordered = store_direct.list_records()
+                    self.assertEqual([r["receipt"]["sync_id"] for r in ordered], [intent_sync_id, receipt_sync_id])
+                    self.assertLess(ordered[0]["sequence"], ordered[1]["sequence"])
+
+                    # Force completion as already confirmed remotely (simulating completion posting first).
+                    tools_direct.report_progress(12, "in_review", "w1", "d1", "Completed!", operation_id="op-a-done")
+                    done_saved = store_direct.get_record(receipt_sync_id)
+                    done_saved["receipt"]["sync_status"] = "confirmed_remote"
+                    store_direct.put_record(done_saved)
+
+                    res = coord_direct.sync_once(now=same_ts)
+                    self.assertEqual(res["human_action_required"], [intent_sync_id])
+                    self.assertEqual(store_direct.get_record(intent_sync_id)["receipt"]["sync_status"], "conflict_stale_revision")
+                    self.assertEqual(len(api_direct.writes), 1)
+                    self.assertIn("in_review", api_direct.comments[0]["body"])
+                    self.assertIn("Completed!", api_direct.comments[0]["body"])
+
+                # 3. Normal sequential progress in the same second (intent confirmed -> receipt synced) PATCHes cleanly.
+                api_seq = FakeSyncAPI()
+                with tempfile.TemporaryDirectory() as tmp:
+                    tmp_path = Path(tmp)
+                    store_seq = SyncQueueStore(tmp_path / "sync-seq")
+                    coord_seq = SyncCoordinator(store_seq, CollaborationTools("owner/repo", api=api_seq, allow_writes=True))
+                    first = coord_seq.enqueue_progress_intent(
+                        "req-same-seq", "owner/repo", 12, api_seq.task_digest(), "in_progress", "w1", "d1", "Step 1", now=same_ts
+                    )
+                    self.assertEqual(coord_seq.sync_once(now=same_ts)["confirmed_remote"], [first["sync_id"]])
+                    handoff_seq = tmp_path / "handoff-seq"
+                    _write_exec_receipt(handoff_seq, "exec-same-seq-2", "req-same-seq", 12, api_seq.task_digest())
+                    second_id = coord_seq.ingest_handoff_dir(handoff_seq, now=same_ts)["ingested"][0]
+                    self.assertEqual(coord_seq.sync_once(now=same_ts)["confirmed_remote"], [second_id])
+                    self.assertEqual([w[0] for w in api_seq.writes], ["POST", "PATCH"])
+                    self.assertIn("in_review", api_seq.comments[0]["body"])
+
 
 if __name__ == "__main__":
     unittest.main()
