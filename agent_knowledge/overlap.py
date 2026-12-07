@@ -14,9 +14,10 @@ from pathlib import Path, PurePosixPath
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from ._git_local import git, revision
 from .coordinator import redact
 from .errors import KnowledgeError
-from .github_tasks import git, repository_name, revision, text_field, utf8_stdio
+from .github_tasks import repository_name, text_field, utf8_stdio
 
 
 DEFAULT_API_BASE = "https://api.deepseek.com"
