@@ -599,3 +599,11 @@ Request: Commit and push authorized changes, update the English README and GitHu
 Approach: Fetch and compare origin before editing; confirm the existing implementation at `dba556d` is already pushed. Trace package dependencies, CLI parsers, launchers and acceptance evidence. Replace planned-extraction wording, add independent installation/startup examples, show receipt-file handoff separately from implementation dependencies, and synchronize the concise GitHub repository description. Record validation and publication outcomes in `AI_LOG.md`.
 
 Result: Updated the README and verified the new remote description. README link/path checks, three CLI discovery/status smoke checks, `git diff --check`, npm launcher tests (5/5) and the offline installed-archive test (1/1, including documentation links) passed. Added the English task log `AI_LOG.md` and updated ignored Chinese local progress. No runtime code, model calls, knowledge publication, `.specstory/` staging or main merge was included.
+
+## Fix clean CI build prerequisites and merge after checks pass — 2026-12-08
+
+Request: Merge `feat/two-plugin-completion` into `main`. After PR #15 exposed three offline installation failures on both hosted operating systems, the user explicitly authorized a minimal CI dependency fix, a push to the same PR, and merging only after Linux/Windows checks pass. Preserve the independent commits and the outstanding #14 real two-device acceptance limitation.
+
+Approach: Trace the workflow's `pip install -e ".[test]"` and the three subprocess prefix-install tests using `--no-build-isolation`. Add the existing build-backend requirement `setuptools>=68` to the optional test extra so fresh Python 3.12 runners have it outside pip's isolated root-build environment. Keep runtime dependencies, test assertions, permissions and model-call behavior unchanged; update README prerequisites and task logs, run focused local checks, then record hosted outcomes in PR #15 before merging.
+
+Local result: Added the backend to the test extra; metadata inspection, `git diff --check`, the three independent installation tests and `tests/test_github_ci.py` passed (11 tests). Hosted Linux/Windows results are tracked in PR #15; merge remains conditional on their success and #14 remains open for real two-device acceptance.

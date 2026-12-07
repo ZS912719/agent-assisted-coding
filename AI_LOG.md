@@ -23,3 +23,16 @@ This log records reproducible prompts and outcomes for work from this task onwar
 - `npm.cmd test`: 5/5 passed. `npm.cmd run test:package`: 1/1 passed, including installed-archive documentation links.
 - Python runtime code was unchanged; the earlier 38-test/2-subtest acceptance run and 91-test regression run were not repeated for this documentation-only task.
 - The documentation and prompt log are prepared for one focused commit on `feat/two-plugin-completion`; the remote description is already verified. Push confirmation is checked after committing. `.specstory/`, local state, credentials, the knowledge branch and `main` are outside the publication scope.
+
+## Fix clean CI build prerequisites before merging PR #15 — 2026-12-08
+
+### Reproducible prompt
+
+> Merge feat/two-plugin-completion into main after recording remaining assumptions and trade-offs. If hosted checks fail because the offline prefix-install tests cannot import setuptools.build_meta, apply the explicitly authorized minimal CI dependency correction in the same PR, verify Linux and Windows checks pass, and then merge. Preserve the focused commit history and leave Issue #14 open for real two-device acceptance. Do not call paid models, publish local knowledge or stage .specstory/.
+
+### Diagnosis and implementation
+
+- PR #15 run `47941647198` failed on both Ubuntu and Windows: 124 passed, 3 failed, 2 subtests passed. The same three independent-install tests use `--no-index --no-build-isolation`; the fresh Python 3.12 test environment lacked `setuptools`, even though the root package's isolated build environment had installed it temporarily.
+- Added `setuptools>=68` to the optional `test` dependencies, matching the declared build-backend requirement. The existing CI command `python -m pip install -e ".[test]"` now installs the backend in the test interpreter. Runtime dependencies remain unchanged. No test is skipped or weakened.
+- Updated README development prerequisites. Local validation and the subsequent hosted checks are recorded in [PR #15](https://github.com/ZS912719/agent-knowledge-management/pull/15); merging is conditional on both hosted regression jobs succeeding.
+- Local checks: the three independent prefix-install tests plus `tests/test_github_ci.py` passed (**11 passed in 103.94s**); metadata inspection confirms the test extra supplies the declared build backend and runtime dependencies remain empty. `git diff --check` passed. This local interpreter already had setuptools, so the clean hosted rerun remains the decisive verification of the missing-dependency correction.

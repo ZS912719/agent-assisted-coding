@@ -11,7 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.2,<4"]
-test = ["pytest>=8,<10", "PyYAML>=6,<7"]
+test = ["pytest>=8,<10", "PyYAML>=6,<7", "setuptools>=68"]
 
 [project.scripts]
 ak = "agent_knowledge.cli:main"

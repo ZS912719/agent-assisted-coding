@@ -119,6 +119,8 @@ python -m pytest -q
 python -m agent_knowledge --help
 ```
 
+The `test` extra includes `setuptools` so the offline prefix-install checks can build the subpackages with build isolation disabled. It is a test dependency, not an additional runtime dependency.
+
 In host-managed mode, run the host in a trusted OS account with private filesystem permissions. State, Git operations and scheduling remain host-local. The optional remote endpoint is limited to read-only discovery/retrieval; it does not provide remote collaborative writes or distributed scheduling.
 
 ### Two-device discovery test
