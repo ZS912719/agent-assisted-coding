@@ -144,6 +144,14 @@ class AcceptanceGitHubSimulator:
         raise AssertionError(f"Unexpected {method}: {path}")
 
 
+def _short_temp_dir():
+    if os.name == "nt" and len(tempfile.gettempdir()) > 55:
+        base = ROOT / ".local" / "t"
+        base.mkdir(parents=True, exist_ok=True)
+        return tempfile.TemporaryDirectory(dir=base)
+    return tempfile.TemporaryDirectory()
+
+
 class TwoPluginAcceptanceTests(unittest.TestCase):
     def _pip_install(self, prefix, *package_dirs, env):
         res = subprocess.run(
@@ -173,7 +181,7 @@ class TwoPluginAcceptanceTests(unittest.TestCase):
     def test_independent_and_full_prefix_installations(self):
         base_python = getattr(sys, "_base_executable", sys.executable)
         env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}
-        with tempfile.TemporaryDirectory() as tmp:
+        with _short_temp_dir() as tmp:
             tmp_path = Path(tmp)
 
             # 1. Local-only install
@@ -392,6 +400,83 @@ class TwoPluginAcceptanceTests(unittest.TestCase):
             finally:
                 subprocess.Popen = orig_popen
                 subprocess.run = orig_run
+
+    def test_review_regressions_interrupted_attempt_repo_mismatch_stale_overwrite_and_broken_index(self):
+        sim = AcceptanceGitHubSimulator()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws = tmp_path / "ws"
+            (ws / "src").mkdir(parents=True)
+            store = RecordStore(str(tmp_path / "local.sqlite"))
+
+            # 1. Interrupted LocalExecutor attempt surfaces for human reconciliation and blocks replay
+            launches = []
+
+            def interrupt_runner(argv, cwd, stdin_text, timeout, stopped, on_started=None, env=None):
+                launches.append("interrupted")
+                if on_started is not None:
+                    on_started(4242)
+                raise KeyboardInterrupt("Simulated crash")
+
+            req = {
+                "contract_type": "execution-request",
+                "contract_version": "1.0",
+                "request_id": "req-acc-interrupt",
+                "task_ref": {
+                    "repository": "owner/repo",
+                    "issue_number": 14,
+                    "issue_updated_at": "2026-12-07T18:00:00Z",
+                    "task_digest": sim.task_digest(),
+                },
+                "accountable_github_user": "device-a-owner",
+                "executor": {"worker_id": "local-author-1", "device_id": "device-a"},
+                "workspace_boundary": {
+                    "workspace_scope": "repo-branch:feat/14",
+                    "base_commit": sim.source_commit,
+                    "allowed_paths": ["src/"],
+                    "write_mode": "scoped_write",
+                },
+                "permission_boundary": {
+                    "role": "author",
+                    "client_kind": "codex",
+                    "approval_mode": "explicit_operator_grant",
+                    "network_required_for_local_run": False,
+                },
+                "knowledge_ref": None,
+                "authorized_at": "2026-12-07T18:05:00Z",
+            }
+            stub = {"kind": "codex", "command": [sys.executable, "-c", "print('ok')"], "args": [], "environment": {}}
+            with self.assertRaises(KeyboardInterrupt):
+                LocalExecutor(store, runner=interrupt_runner).execute(req, stub, ws, "run")
+            self.assertEqual(len(ReconcileService(store).list_pending()["execution_receipts"]), 1)
+            with self.assertRaisesRegex(Exception, "automatic replay is forbidden"):
+                LocalExecutor(store, runner=lambda *a, **k: launches.append("replay")).execute(req, stub, ws, "retry")
+            self.assertEqual(launches, ["interrupted"])
+
+            # 2. SyncCoordinator rejects wrong target repository & refuses overwriting newer external remote progress
+            sync_store = SyncQueueStore(tmp_path / "sync")
+            wrong_coord = SyncCoordinator(sync_store, CollaborationTools("wrong/repo", api=sim, allow_writes=True))
+            q_wrong = wrong_coord.enqueue_progress_intent(
+                "req-wrong", "owner/repo", 14, sim.task_digest(), "in_progress", "w1", "d1", "wrong repo"
+            )
+            self.assertEqual(wrong_coord.sync_once()["human_action_required"], [q_wrong["sync_id"]])
+            self.assertEqual(len(sim.writes), 0)
+
+            right_tools = CollaborationTools("owner/repo", api=sim, allow_writes=True)
+            right_coord = SyncCoordinator(SyncQueueStore(tmp_path / "sync2"), right_tools)
+            q_stale = right_coord.enqueue_progress_intent(
+                "req-stale", "owner/repo", 14, sim.task_digest(), "in_progress", "w1", "d1", "stale"
+            )
+            right_tools.report_progress(14, "done", "w1", "d1", "Newer done", operation_id="op-ext-done")
+            self.assertEqual(right_coord.sync_once()["human_action_required"], [q_stale["sync_id"]])
+            self.assertEqual(len(sim.writes), 1)
+
+            # 3. Dangling Context-Index reference is surfaced explicitly as stale_reference
+            del sim.files[sim.knowledge_commit]["topics/Acceptance.md"]
+            kref = right_tools.get_knowledge_reference("team-knowledge-vault")
+            validate_knowledge_reference(kref)
+            self.assertEqual(kref["availability_status"], "stale_reference")
+            self.assertEqual(kref["diagnostic_code"], "missing_indexed_document")
 
 
 if __name__ == "__main__":
