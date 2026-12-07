@@ -11,6 +11,7 @@ const root = path.resolve(__dirname, "..");
 const launcher = path.join(root, "bin", "ak.cjs");
 const localLauncher = path.join(root, "bin", "ak-local.cjs");
 const githubLauncher = path.join(root, "bin", "ak-github.cjs");
+const syncLauncher = path.join(root, "bin", "ak-sync.cjs");
 
 test("discovery rejects old versions and falls back after unavailable launchers", () => {
   const calls = [];
@@ -125,6 +126,13 @@ test("real CLI and MCP work outside the source directory with inherited stdio", 
     assert.ok(ghNames.includes("get_knowledge_reference"));
     assert.ok(!ghNames.includes("report_progress"));
     assert.ok(!fs.existsSync(path.join(workspace, ".local")));
+
+    const syncCheck = spawnSync(process.execPath, [syncLauncher, "--check-runtime"], options);
+    assert.equal(syncCheck.status, 0, syncCheck.stderr);
+    assert.match(syncCheck.stderr, /Sync coordinator runtime ready/);
+    const syncHelp = spawnSync(process.execPath, [syncLauncher, "--help"], options);
+    assert.equal(syncHelp.status, 0, syncHelp.stderr);
+    assert.match(syncHelp.stdout, /usage: ak-sync/);
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }

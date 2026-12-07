@@ -1,0 +1,9 @@
+{
+  "knowledge_branch": "team-knowledge-vault",
+  "context_index_path": "Context-Index.md",
+  "linked_task": {
+    "issue_number": 13,
+    "pr_number": null,
+    "source_commit": null
+  }
+}
