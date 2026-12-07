@@ -133,10 +133,11 @@ class LocalExecutionTests(unittest.TestCase):
             isolated_env = dict(env, PYTHONPATH=str(site_dirs[0]))
 
             # Verify collaboration root package is absent in the isolated installation.
+            base_python = getattr(sys, "_base_executable", sys.executable)
             probe = subprocess.run(
-                [sys.executable, "-I", "-c", "import agent_knowledge"],
+                [base_python, "-I", "-c", f"import sys; sys.path.insert(0, {str(site_dirs[0])!r}); import agent_knowledge"],
                 cwd=tmp_path,
-                env=isolated_env,
+                env=env,
                 capture_output=True,
                 text=True,
                 timeout=20,
