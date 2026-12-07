@@ -1,4 +1,25 @@
-# Validation status — 2026-11-07
+# Validation status — 2026-12-07
+
+## Two-plugin completion (`#11`–`#14`) — 2026-12-07
+
+Branched `feat/two-plugin-completion` from `feat/local-execution-plugin` (`2b1a89f`) and merged
+`docs/two-plugin-architecture` (`cdd37e1`). Extracted `packages/github-collaboration` (`ak-github`)
+and `packages/sync-coordinator` (`ak-sync`), relocated local Git snapshot helpers into
+`agent_knowledge/_git_local.py`, implemented commit-pinned process-free knowledge-branch retrieval
+and `knowledge-proposal` (`1.0`) gating, and added the end-to-end two-plugin acceptance suite.
+
+Verified via `.venv` (`Python 3.14.10`, `pytest 9.2.0`):
+- Combined Python suite (`test_shared_contracts.py`, `test_local_execution.py`,
+  `test_github_collaboration.py`, `test_sync_coordinator.py`, `test_knowledge_branch.py`,
+  `test_two_plugin_acceptance.py`, `test_client_schema.py`, `test_github_tasks.py`,
+  `test_github_ci.py`, `test_overlap.py`, `test_overlap_report.py`, `test_adapters.py`):
+  **119 passed in 155.62 seconds**.
+- `npm.cmd test`: **5/5 passed** (`ak`, `ak-local`, `ak-github`, `ak-sync` launchers).
+- `npm.cmd run test:package`: **1/1 passed** (offline packed archive install and discovery).
+
+See [two-plugin acceptance](two-plugin-acceptance.md) for the full matrix, proved/not-proved
+boundaries, unrun live checks (real two-device, multi-account, paid LLM providers, hosted Actions),
+and pre-merge assumptions/trade-offs.
 
 ## Host-managed two-device discovery preparation — 2026-11-30
 

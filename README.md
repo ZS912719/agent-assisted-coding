@@ -4,12 +4,15 @@ Agent Knowledge helps humans and AI agents share project context, avoid repeated
 
 ## Dependencies and deployment
 
-### GitHub-first collaboration
+### GitHub-first collaboration (`ak-github`, `ak-sync`, and knowledge branch)
 
-Run `ak github --repo OWNER/REPO --checkout . methods` or start the lightweight server with
-`ak github --repo OWNER/REPO --checkout . mcp`. Configure a private `GH_TOKEN` for API access;
-add `--allow-writes` before `mcp` only for authorized progress updates. No SQLite setup or
-external agent CLI harness is needed.
+Run `ak-github --repo OWNER/REPO methods` or start the process-free collaboration server with
+`ak-github --repo OWNER/REPO mcp`. Configure a private `GH_TOKEN` for API access;
+add `--allow-writes` before `mcp` only for authorized progress updates. No Git CLI, SQLite setup, or
+external agent CLI harness is needed (see [the GitHub collaboration guide](docs/github-collaboration.md)).
+Use [the sync coordinator](docs/sync-coordinator.md) (`ak-sync`) to bridge `ak-local` execution
+receipts to `ak-github` across GitHub outages, and [the shared knowledge branch guide](docs/knowledge-branch.md)
+for commit-pinned cross-device Markdown retrieval.
 Use [the overlap checker](docs/overlap-review.md) for task preflight and pinned PR
 analysis. It calls the official DeepSeek API (`deepseek-flash`, `DEEPSEEK_API_KEY`) directly
 from Python, returns evidence-backed advisory reports, and reports incomplete checks explicitly.
@@ -17,16 +20,21 @@ Configure [GitHub Actions](docs/github-actions.md) to run checks on task readine
 The separate Linux/Windows `GitHub-first checks` workflow validates boundaries and packaging
 without model credentials. Use [the GitHub onboarding prompt](docs/prompts/github-onboarding.md)
 to connect another device with any stdio MCP client.
-Hosted execution and a real two-device acceptance test require separate configured credentials.
+Hosted execution and a real two-device acceptance test require separate configured credentials (see [two-plugin acceptance](docs/two-plugin-acceptance.md)).
 Start with [the workflow and agent instructions](docs/github-first.md),
 [capability index](docs/capabilities.md), and architecture decisions
 ([Decision 0001](docs/decisions/0001-github-first.md), [Decision 0002](docs/decisions/0002-two-plugin-architecture.md)).
 GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team
 context portable and reviewable. Local adapters avoid requiring a permanently available host.
 
-### Two-plugin target architecture & `local-execution` (`ak-local`)
+### Two-plugin architecture (`ak-local`, `ak-github`, `ak-sync`)
 
-Issue #9 defined the target split into `shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`, while preserving direct DeepSeek API overlap review/CI as a separate concern. Issue #10 extracted `packages/shared-contracts` (`agent-knowledge-contracts`) and `packages/local-execution` (`agent-knowledge-local`, entry point `ak-local`), retaining local mailboxes, all five client adapters (`codex`, `claude`, `deepseek`, `antigravity`, `opencode`), scoped write-boundary execution (`execution-request` / `execution-receipt` `1.0`), read-only legacy `.local/` inspection/migration, and CLI + Tk GUI human reconciliation (`ak-local reconcile` / `ak-local configure`). See [the local execution guide](docs/local-execution.md). Merged legacy entry points (`ak`, `ak-coordinate`, `ak-schedule`, `ak github`) emit `DeprecationWarning` starting in `0.2.0` (planned removal `1.0.0`). Extraction of `github-collaboration` (#11), `sync-coordinator` (#12), the dedicated knowledge branch (#13), and acceptance (#14) remain tracked in their respective Issues.
+Issues #9–#14 split the repository into four independent subpackages (`shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`) with independent installation and startup boundaries while preserving direct DeepSeek API overlap review/CI as a separate concern:
+- **`shared-contracts` (`agent-knowledge-contracts`)**: Pure Python 3.12+ stdlib v1 schemas/validators, error types, canonical digests, and stdio MCP framing (`serve_client`).
+- **`local-execution` (`agent-knowledge-local`, `ak-local`)**: Isolated local execution plugin owning code-writing workspace boundaries, all five client adapters (`codex`, `claude`, `deepseek`, `antigravity`, `opencode`), local mailboxes, scheduler, legacy knowledge (`service.py`, `knowledge.py`), read-only HTTPS (`remote.py`), read-only `.local/` inspection/migration, and CLI + Tk GUI human reconciliation ([guide](docs/local-execution.md)).
+- **`github-collaboration` (`agent-knowledge-github`, `ak-github`)**: Process-free GitHub Issue, PR, repository context, and commit-pinned knowledge-branch collaboration plugin ([guide](docs/github-collaboration.md)).
+- **`sync-coordinator` (`agent-knowledge-sync`, `ak-sync`)**: Decoupled outage queue and remote-read reconciliation bridging `local-execution` receipts to `github-collaboration` ([guide](docs/sync-coordinator.md)).
+- **Deprecated compatibility wrappers**: Merged legacy entry points (`ak`, `ak-coordinate`, `ak-schedule`, `ak github`) remain functional in `0.2.0` emitting `DeprecationWarning` (planned removal `1.0.0`).
 
 ```mermaid
 flowchart LR
@@ -118,14 +126,16 @@ python -m agent_knowledge.coordinator stop --run-dir .local/loop-run
 
 ### npm installation
 
-Node.js 22+, Python 3.12+ and Git are required for the npm entry point. The npm package bundles the Python application and starts it directly; SQLite mode needs no pip installation. Python remains the runtime, and optional Python dependencies such as psycopg must still be installed into the selected interpreter.
+Node.js 22+ and Python 3.12+ are required for the npm entry points (`ak-github` and `ak-sync` do not require Git; `ak-local` and `ak` require Git for local knowledge/workspace operations). The npm package bundles the Python subpackages and starts them directly; SQLite mode needs no pip installation. Python remains the runtime, and optional Python dependencies such as psycopg must still be installed into the selected interpreter.
 
 From a source checkout:
 
 ```powershell
 npm install
 npm run setup
-npm run ak -- --help
+npm run ak-local -- --help
+npm run ak-github -- --repo OWNER/REPO methods
+npm run ak-sync -- --help
 npm run ak -- --state .local/state.sqlite call create_space --input examples/create-space.json
 npm test
 npm run test:package
@@ -137,9 +147,10 @@ Build a portable source archive for team installation:
 
 ```powershell
 npm pack
-npm install --global ./agent-knowledge-0.1.0.tgz
-ak --check-runtime
-ak --help
+npm install --global ./agent-knowledge-0.2.0.tgz
+ak-github --check-runtime
+ak-local --check-runtime
+ak-sync --check-runtime
 ```
 
 Transfer the archive to each member before running the installation command there. The package is private and is not published to the npm registry. The archive contains source, not a bundled Python runtime or team state. `npm install` has no lifecycle setup scripts; runtime checks happen through `setup` or when `ak` starts.
@@ -150,10 +161,12 @@ After installing the archive, configure a stdio MCP host to execute `ak` with ar
 
 - `packages/shared-contracts/agent_knowledge_contracts/`: pure v1 contract schemas/validators, error hierarchy, canonical digests, and stdio MCP framing (`serve_client`).
 - `packages/local-execution/agent_knowledge_local/`: isolated local-execution plugin (`ak-local`), scoped code-writing executor, v1 receipt persistence/export, human reconciliation CLI/Tk GUI, legacy read-only inspection/migration, mailboxes, scheduler, legacy knowledge, and read-only HTTPS (`remote.py`).
-- `agent_knowledge/github_tasks.py`: shared lightweight GitHub task CLI and MCP tools (plus `_compat.py` shims forwarding legacy local imports).
+- `packages/github-collaboration/agent_knowledge_github/`: process-free GitHub collaboration plugin (`ak-github`) for Issues, PRs, repository context, and commit-pinned knowledge-branch retrieval.
+- `packages/sync-coordinator/agent_knowledge_sync/`: decoupled outage queue and reconnect-reconciliation coordinator (`ak-sync`).
+- `agent_knowledge/github_tasks.py`, `_git_local.py`, `_compat.py`: compatibility wrappers forwarding legacy `ak` / `ak github` imports and isolating local Git snapshot helpers for review/CI.
 - `agent_knowledge/overlap.py`: pinned snapshots, direct DeepSeek API review and evidence validation.
 - `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
-- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`, `docs/local-execution.md`: portable shared context, architecture decisions, v1 handoff contracts, and local-execution usage.
+- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`, `docs/local-execution.md`, `docs/github-collaboration.md`, `docs/sync-coordinator.md`, `docs/knowledge-branch.md`, `docs/two-plugin-acceptance.md`: portable shared context, architecture decisions, v1 handoff contracts, usage guides, and acceptance matrix.
 
 - `agent_knowledge/service.py`: shared application workflows and access checks.
 - `agent_knowledge/feedback.py`: structured advisory issue validation and schema.

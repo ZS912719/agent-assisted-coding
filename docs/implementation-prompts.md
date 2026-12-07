@@ -513,3 +513,34 @@ blocking, outage scheduler continuity, legacy read-only inspect/migrate, and Tk 
 Global Python lacks `pytest`, so legacy pytest-only test files were not re-run in this environment.
 No branches were pushed, no PR was opened, and no existing `.local/` databases or client configs
 were modified.
+
+## Complete the two-plugin split, sync-coordinator, knowledge branch, and acceptance (#11–#14) — 2026-12-07
+
+Request (Issues #11–#14): Implement `github-collaboration` (`ak-github`) without local process
+control, `sync-coordinator` (`ak-sync`) for offline queueing and reconnect reconciliation, dedicated
+knowledge-branch retrieval/proposal contracts, and two-plugin acceptance verification on a local
+branch without pushing or merging PRs, and document every self-decided code boundary and build
+direction on Issues #11–#14.
+
+Approach:
+1. Merge #9 review fixes (`cdd37e1`) with #10 (`2b1a89f`) on `feat/two-plugin-completion` and align
+   `shared-contracts` (`validate_knowledge_reference` conditional matrix, `validate_synchronization_receipt`
+   `source_kind`, and `validate_knowledge_proposal`).
+2. Relocate local Git helpers to `agent_knowledge/_git_local.py` and extract `packages/github-collaboration`
+   (`agent-knowledge-github`, `ak-github`, `bin/ak-github.cjs`) using pure Python stdlib HTTPS,
+   zero local process calls, stateless defaults (`--receipts-dir` opt-in), 7/8 MCP tools, and
+   `agent_knowledge.github_tasks` compat wrapping (`4/5` legacy tools, `0.2.0 -> 1.0.0` deprecation).
+3. Extract `packages/sync-coordinator` (`agent-knowledge-sync`, `ak-sync`, `bin/ak-sync.cjs`) with
+   atomic `temp + fsync + os.replace` JSON queues, `[30, 60, 120, 300, 600]`s backoff,
+   `progress_intent` coalescing, automatic GET reconciliation (`0` duplicate writes on confirmed
+   match), conservative `confirmed-absent` parking, stale revision/PR drift detection, `401/403` vs.
+   outage/rate-limit handling, and `uncertain_execution` replay locks.
+4. Verify commit-pinned knowledge-branch retrieval (`team-knowledge-vault` convention, explicit
+   non-`resolved` failures, `knowledge-proposal` `1.0` approval & compare-and-swap conflict gates)
+   and end-to-end two-plugin acceptance (`tests/test_two_plugin_acceptance.py`), plus docs, local
+   knowledge vault updates, and structured Issue #11–#14 comments.
+
+Result: Verified via `.venv` (`119 passed in 155.62s` across contracts, local execution, GitHub
+collaboration, sync coordinator, knowledge branch, two-plugin acceptance, schemas, CI, overlap, and
+adapters), `npm.cmd test` (`5/5 passed`), and `npm.cmd run test:package` (`1/1 passed`). Real
+two-device multi-account runs, paid provider calls, and remote branch pushes were not performed.
