@@ -174,10 +174,11 @@ class SimulatedGitHubAPI:
 
 
 def _short_temp_dir():
-    if os.name == "nt" and len(tempfile.gettempdir()) > 55:
+    if os.name == "nt":
         base = ROOT / ".local" / "t"
         base.mkdir(parents=True, exist_ok=True)
-        return tempfile.TemporaryDirectory(dir=base)
+        if len(str(base)) < len(tempfile.gettempdir()):
+            return tempfile.TemporaryDirectory(dir=base)
     return tempfile.TemporaryDirectory()
 
 
@@ -268,7 +269,10 @@ class GitHubCollaborationTests(unittest.TestCase):
         with _short_temp_dir() as tmp:
             tmp_path = Path(tmp)
             prefix = tmp_path / "prefix"
+            pip_tmp = tmp_path / "t"
+            pip_tmp.mkdir(exist_ok=True)
             env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}
+            pip_env = dict(env, TEMP=str(pip_tmp), TMP=str(pip_tmp), TMPDIR=str(pip_tmp))
             install = subprocess.run(
                 [
                     sys.executable,
@@ -287,7 +291,7 @@ class GitHubCollaborationTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 timeout=120,
-                env=env,
+                env=pip_env,
             )
             self.assertEqual(install.returncode, 0, install.stderr + install.stdout)
             site_dirs = list(prefix.rglob("site-packages"))

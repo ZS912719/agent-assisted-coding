@@ -1,6 +1,7 @@
 """End-to-end two-plugin isolation, outage reconciliation, and simulated two-device acceptance suite (#14)."""
 
 import base64
+from datetime import datetime, timezone
 import hashlib
 import json
 import os
@@ -19,9 +20,14 @@ for p in (str(SYNC_SRC), str(GITHUB_SRC), str(LOCAL_SRC), str(CONTRACTS_SRC)):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from agent_knowledge_contracts import validate_execution_receipt, validate_knowledge_reference
-from agent_knowledge_github import CollaborationTools, GitHubError, compute_task_digest
+from agent_knowledge_contracts import (
+    validate_execution_receipt,
+    validate_knowledge_reference,
+    validate_synchronization_receipt,
+)
+from agent_knowledge_github import CollaborationTools, GitHubError, compute_task_digest, progress_payload_digest
 from agent_knowledge_local.executor import LocalExecutor
+from agent_knowledge_local.receipts import ReceiptStore
 from agent_knowledge_local.reconcile import ReconcileService
 from agent_knowledge_local.scheduler import Scheduler
 from agent_knowledge_local.service import Identity, Service
@@ -145,15 +151,19 @@ class AcceptanceGitHubSimulator:
 
 
 def _short_temp_dir():
-    if os.name == "nt" and len(tempfile.gettempdir()) > 55:
+    if os.name == "nt":
         base = ROOT / ".local" / "t"
         base.mkdir(parents=True, exist_ok=True)
-        return tempfile.TemporaryDirectory(dir=base)
+        if len(str(base)) < len(tempfile.gettempdir()):
+            return tempfile.TemporaryDirectory(dir=base)
     return tempfile.TemporaryDirectory()
 
 
 class TwoPluginAcceptanceTests(unittest.TestCase):
     def _pip_install(self, prefix, *package_dirs, env):
+        pip_tmp = Path(prefix).parent / "t"
+        pip_tmp.mkdir(parents=True, exist_ok=True)
+        pip_env = dict(env, TEMP=str(pip_tmp), TMP=str(pip_tmp), TMPDIR=str(pip_tmp))
         res = subprocess.run(
             [
                 sys.executable,
@@ -171,7 +181,7 @@ class TwoPluginAcceptanceTests(unittest.TestCase):
             capture_output=True,
             text=True,
             timeout=120,
-            env=env,
+            env=pip_env,
         )
         self.assertEqual(res.returncode, 0, res.stderr + res.stdout)
         site_dirs = list(prefix.rglob("site-packages"))
@@ -477,6 +487,191 @@ class TwoPluginAcceptanceTests(unittest.TestCase):
             validate_knowledge_reference(kref)
             self.assertEqual(kref["availability_status"], "stale_reference")
             self.assertEqual(kref["diagnostic_code"], "missing_indexed_document")
+
+    def test_re_review_regressions_live_child_preservation_and_same_second_sync_order(self):
+        sim = AcceptanceGitHubSimulator()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            ws1 = tmp_path / "ws1"
+            ws2 = tmp_path / "ws2"
+            (ws1 / "src").mkdir(parents=True)
+            (ws2 / "src").mkdir(parents=True)
+            handoff = tmp_path / "handoff"
+            store = RecordStore(str(tmp_path / "local.sqlite"))
+
+            # 1. Live subprocess attempt survives list_pending, export_handoff, and another task startup.
+            req_live = {
+                "contract_type": "execution-request",
+                "contract_version": "1.0",
+                "request_id": "req-acc-live-1",
+                "task_ref": {
+                    "repository": "owner/repo",
+                    "issue_number": 14,
+                    "issue_updated_at": "2026-12-07T18:00:00Z",
+                    "task_digest": sim.task_digest(),
+                },
+                "accountable_github_user": "device-a-owner",
+                "executor": {"worker_id": "local-author-1", "device_id": "device-a"},
+                "workspace_boundary": {
+                    "workspace_scope": "repo-branch:feat/14",
+                    "base_commit": sim.source_commit,
+                    "allowed_paths": ["src/"],
+                    "write_mode": "scoped_write",
+                },
+                "permission_boundary": {
+                    "role": "author",
+                    "client_kind": "codex",
+                    "approval_mode": "explicit_operator_grant",
+                    "network_required_for_local_run": False,
+                },
+                "knowledge_ref": None,
+                "authorized_at": "2026-12-07T18:05:00Z",
+            }
+            req_other = dict(req_live, request_id="req-acc-other-2")
+            req_other["task_ref"] = dict(req_live["task_ref"], issue_number=16)
+            req_other["workspace_boundary"] = dict(req_live["workspace_boundary"], write_mode="read_only", allowed_paths=[])
+
+            observed = {}
+
+            def live_runner(argv, cwd, stdin_text, timeout, stopped, on_started=None, env=None):
+                child = subprocess.Popen(
+                    [
+                        sys.executable,
+                        "-c",
+                        "import pathlib, time; time.sleep(0.15); pathlib.Path('src/out.py').write_text('ok=1\\n', encoding='utf-8')",
+                    ],
+                    cwd=cwd,
+                )
+                try:
+                    if on_started is not None:
+                        on_started(child.pid)
+                    observed["pending"] = ReconcileService(store).list_pending()["execution_receipts"]
+                    observed["export"] = ReceiptStore(store).export_handoff(tmp_path / "live-export")
+                    other_stub = {"kind": "codex", "command": [sys.executable, "-c", "print('ok')"], "args": [], "environment": {}}
+                    observed["other_status"] = LocalExecutor(store).execute(req_other, other_stub, ws2, "other")["status"]
+                    rc = child.wait(timeout=15)
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                        child.wait(timeout=5)
+                return {"stdout": "", "stderr": "", "exit_code": rc, "reason": None}
+
+            stub = {"kind": "codex", "command": [sys.executable, "-c", "print('ok')"], "args": [], "environment": {}}
+            completed = LocalExecutor(store, handoff_dir=handoff, runner=live_runner).execute(req_live, stub, ws1, "live")
+            self.assertEqual(observed["pending"], [])
+            self.assertEqual(observed["export"]["count"], 0)
+            self.assertEqual(observed["other_status"], "completed")
+            self.assertEqual(completed["status"], "completed")
+
+            # 2. Same-second in_progress intent cannot overwrite completion even under reverse alphabetical sync_ids.
+            ReceiptStore(store).export_handoff(handoff)
+            same_ts = datetime(2026, 12, 7, 21, 0, 0, tzinfo=timezone.utc)
+            same_iso = "2026-12-07T21:00:00Z"
+            sync_store = SyncQueueStore(tmp_path / "sync-order")
+            tools = CollaborationTools("owner/repo", api=sim, allow_writes=True)
+            coord = SyncCoordinator(sync_store, tools)
+
+            stale_digest = progress_payload_digest("in_progress", "local-author-1", "device-a", "Working", [])
+            done_digest = progress_payload_digest("in_review", "local-author-1", "device-a", completed["summary"], [])
+            sync_store.put_record(
+                {
+                    "receipt": validate_synchronization_receipt(
+                        {
+                            "contract_type": "synchronization-receipt",
+                            "contract_version": "1.0",
+                            "sync_id": "sync-z-old-intent",
+                            "source_kind": "progress_intent",
+                            "execution_receipt_id": None,
+                            "request_id": "req-acc-live-1",
+                            "operation_id": "op-z-old",
+                            "intended_target": {
+                                "repository": "owner/repo",
+                                "target_kind": "issue_comment",
+                                "target_number": 14,
+                                "expected_task_digest": sim.task_digest(),
+                                "expected_candidate_ref": None,
+                            },
+                            "intended_state": "in_progress",
+                            "payload_digest": f"sha256:{stale_digest}",
+                            "sync_status": "pending_sync",
+                            "remote_evidence": None,
+                            "requires_human_action": False,
+                            "last_checked_at": same_iso,
+                        }
+                    ),
+                    "payload": {
+                        "issue": 14,
+                        "status": "in_progress",
+                        "worker": "local-author-1",
+                        "device": "device-a",
+                        "summary": "Working",
+                        "artifacts": [],
+                    },
+                    "linked_execution_status": None,
+                    "blocked_reason": None,
+                    "attempt_count": 0,
+                    "max_attempts": 10,
+                    "next_retry_at": None,
+                    "superseded_by": None,
+                    "note": None,
+                    "human_resolutions": [],
+                    "created_at": same_iso,
+                }
+            )
+            sync_store.put_record(
+                {
+                    "receipt": validate_synchronization_receipt(
+                        {
+                            "contract_type": "synchronization-receipt",
+                            "contract_version": "1.0",
+                            "sync_id": "sync-a-new-done",
+                            "source_kind": "execution_receipt",
+                            "execution_receipt_id": completed["receipt_id"],
+                            "request_id": "req-acc-live-1",
+                            "operation_id": "op-a-done",
+                            "intended_target": {
+                                "repository": "owner/repo",
+                                "target_kind": "issue_comment",
+                                "target_number": 14,
+                                "expected_task_digest": sim.task_digest(),
+                                "expected_candidate_ref": None,
+                            },
+                            "intended_state": "in_review",
+                            "payload_digest": f"sha256:{done_digest}",
+                            "sync_status": "confirmed_remote",
+                            "remote_evidence": {
+                                "observed_comment_id": 700,
+                                "observed_updated_at": same_iso,
+                                "matched_fields": ["operation_id", "payload_digest", "target_number"],
+                            },
+                            "requires_human_action": False,
+                            "last_checked_at": same_iso,
+                        }
+                    ),
+                    "payload": {
+                        "issue": 14,
+                        "status": "in_review",
+                        "worker": "local-author-1",
+                        "device": "device-a",
+                        "summary": completed["summary"],
+                        "artifacts": [],
+                    },
+                    "linked_execution_status": "completed",
+                    "blocked_reason": None,
+                    "attempt_count": 0,
+                    "max_attempts": 10,
+                    "next_retry_at": None,
+                    "superseded_by": None,
+                    "note": None,
+                    "human_resolutions": [],
+                    "created_at": same_iso,
+                }
+            )
+            tools.report_progress(14, "in_review", "local-author-1", "device-a", completed["summary"], operation_id="op-a-done")
+            out = coord.sync_once(now=same_ts)
+            self.assertEqual(out["human_action_required"], ["sync-z-old-intent"])
+            self.assertEqual(len(sim.writes), 1)
+            self.assertIn("in_review", sim.comments[0]["body"])
 
 
 if __name__ == "__main__":
