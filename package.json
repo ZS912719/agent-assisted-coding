@@ -21,6 +21,7 @@
     "docs/github-actions.md",
     "docs/overlap-review.md",
     "docs/capabilities.md",
+    "docs/two-plugin-architecture.md",
     "docs/decisions/*.md",
     "docs/prompts/*.md",
     "docs/two-device-test.md",
