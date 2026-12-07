@@ -5,6 +5,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+from urllib.parse import urlencode
 
 from agent_knowledge_contracts import INTENDED_STATES, canonical_digest
 
@@ -135,7 +136,7 @@ class CollaborationTools:
             if not isinstance(assignee, str) or not re.fullmatch(r"[A-Za-z0-9-]+", assignee):
                 raise ValueError("Invalid GitHub assignee")
             query["assignee"] = assignee
-        items = self.api.pages(self.root + "/issues", query=query)
+        items = self.api.pages(self.root + "/issues?" + urlencode(query))
         return {
             "repository": self.repository,
             "tasks": [task_view(x) for x in items if "pull_request" not in x],
@@ -155,7 +156,7 @@ class CollaborationTools:
         }
 
     def related_work(self):
-        items = self.api.pages(self.root + "/issues", query={"state": "open"})
+        items = self.api.pages(self.root + "/issues?state=open")
         return {
             "repository": self.repository,
             "items": [task_view(x) for x in items],
