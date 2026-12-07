@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 import inspect
+import os
 from pathlib import Path
 import re
 import subprocess
@@ -16,8 +17,7 @@ from agent_knowledge_contracts.digest import sha256_hex
 from .adapters import client_kind, invocation, reject_session_switches
 from .coordinator import client_environment, redact, run_process
 from .errors import Conflict, Denied, KnowledgeError, ProcessNotStarted
-from .receipts import ReceiptStore
-from .scheduler import process_identity
+from .receipts import ReceiptStore, safe_process_identity
 
 APPROVED_MODES = frozenset({"explicit_operator_grant", "managed_schedule_grant"})
 
@@ -112,6 +112,14 @@ class LocalExecutor:
                 f"Task has unresolved execution receipt '{unresolved[0]['receipt_id']}' "
                 "requiring human reconciliation; automatic replay is forbidden"
             )
+        active = self.receipts.active_attempts_for(
+            request_id, task_ref["repository"], task_ref["issue_number"]
+        )
+        if active:
+            raise Conflict(
+                f"Task already has an active execution attempt '{active[0]['id']}'; "
+                "concurrent execution is forbidden"
+            )
         if self.receipts.has_receipt_for_request(request_id):
             raise Conflict(f"Execution request '{request_id}' already has an execution receipt; replay is forbidden")
 
@@ -133,6 +141,7 @@ class LocalExecutor:
         argv, stdin = invocation(client, prompt, write_mode=wb["write_mode"])
         environment = client_environment(client)
         receipt_id = f"exec-{uuid.uuid4().hex[:16]}"
+        owner_pid = os.getpid()
         attempt_meta = {
             "id": receipt_id,
             "request_id": request_id,
@@ -143,15 +152,14 @@ class LocalExecutor:
             },
             "executor": dict(validated["executor"]),
             "knowledge_ref_used": validated.get("knowledge_ref"),
+            "owner_pid": owner_pid,
+            "owner_process_identity": safe_process_identity(owner_pid),
             "status": "prepared",
             "started_at": _utc_now(),
         }
-        self.store.put("execution_attempt", receipt_id, attempt_meta)
 
         def on_started(pid):
-            attempt_meta.update(pid=pid, process_identity=process_identity(pid), status="launched")
-            attempt = self.store.get("execution_attempt", receipt_id)
-            self.store.put("execution_attempt", receipt_id, attempt_meta, attempt["version"])
+            self.receipts.mark_attempt_launched(receipt_id, pid)
 
         stop_fn = stopped or (lambda: False)
         status = "uncertain_execution"
@@ -159,131 +167,144 @@ class LocalExecutor:
         replay_permitted = False
         summary_text = ""
 
+        finalized = False
+        self.receipts.register_active_attempt(receipt_id)
         try:
-            params = inspect.signature(self.runner).parameters
-            kwargs = {}
-            if "on_started" in params:
-                kwargs["on_started"] = on_started
-            if "env" in params:
-                kwargs["env"] = environment
-            result = self.runner(argv, str(workspace_path), stdin, timeout, stop_fn, **kwargs)
-        except ProcessNotStarted as error:
-            status = "failed"
-            requires_human = False
-            summary_text = f"Process failed to start before execution: {error}"
-            after = before
-        except (OSError, KnowledgeError, subprocess.SubprocessError) as error:
-            status = "uncertain_execution"
-            requires_human = True
-            summary_text = f"Uncertain local execution outcome requiring human reconciliation: {error}"
-            after = _snapshot_workspace(workspace_path)
-        else:
-            after = _snapshot_workspace(workspace_path)
-            reason = result.get("reason")
-            exit_code = result.get("exit_code")
-            changed = sorted(
+            self.receipts.begin_attempt(attempt_meta)
+            try:
+                params = inspect.signature(self.runner).parameters
+                kwargs = {}
+                if "on_started" in params:
+                    kwargs["on_started"] = on_started
+                if "env" in params:
+                    kwargs["env"] = environment
+                result = self.runner(argv, str(workspace_path), stdin, timeout, stop_fn, **kwargs)
+            except ProcessNotStarted as error:
+                status = "failed"
+                requires_human = False
+                summary_text = f"Process failed to start before execution: {error}"
+                after = before
+            except (OSError, KnowledgeError, subprocess.SubprocessError) as error:
+                status = "uncertain_execution"
+                requires_human = True
+                summary_text = f"Uncertain local execution outcome requiring human reconciliation: {error}"
+                after = _snapshot_workspace(workspace_path)
+            else:
+                after = _snapshot_workspace(workspace_path)
+                reason = result.get("reason")
+                exit_code = result.get("exit_code")
+                changed = sorted(
+                    path
+                    for path in set(before) | set(after)
+                    if before.get(path) != after.get(path)
+                )
+                if reason == "timeout":
+                    status = "uncertain_execution"
+                    requires_human = True
+                    summary_text = "Execution timed out; outcome is uncertain and requires human reconciliation."
+                elif reason == "stopped":
+                    if changed:
+                        status = "uncertain_execution"
+                        requires_human = True
+                        summary_text = (
+                            "Execution stopped after modifying workspace files; human reconciliation required: "
+                            + ", ".join(changed)
+                        )
+                    else:
+                        status = "canceled"
+                        requires_human = False
+                        summary_text = "Execution canceled before modifying workspace files."
+                elif reason:
+                    status = "uncertain_execution"
+                    requires_human = True
+                    summary_text = f"Execution terminated with reason '{reason}'; human reconciliation required."
+                else:
+                    if wb["write_mode"] == "read_only" and changed:
+                        status = "failed"
+                        requires_human = True
+                        summary_text = (
+                            "Read-only boundary violated; files modified without write permission: "
+                            + ", ".join(changed)
+                        )
+                    elif wb["write_mode"] == "scoped_write":
+                        outside = [path for path in changed if not _path_allowed(path, wb["allowed_paths"])]
+                        if outside:
+                            status = "failed"
+                            requires_human = True
+                            summary_text = (
+                                "Scoped-write boundary violated; modified paths outside allowed_paths: "
+                                + ", ".join(outside)
+                            )
+                        elif exit_code != 0:
+                            status = "failed"
+                            requires_human = False
+                            summary_text = f"Client exited with non-zero status {exit_code}."
+                        else:
+                            status = "completed"
+                            requires_human = False
+                            summary_text = f"Scoped-write execution completed within allowed_paths ({len(changed)} changed files)."
+                    elif exit_code != 0:
+                        status = "failed"
+                        requires_human = False
+                        summary_text = f"Read-only client exited with non-zero status {exit_code}."
+                    else:
+                        status = "completed"
+                        requires_human = False
+                        summary_text = "Read-only execution completed with clean workspace."
+
+            changed_after = sorted(
                 path
                 for path in set(before) | set(after)
                 if before.get(path) != after.get(path)
             )
-            if reason == "timeout":
-                status = "uncertain_execution"
-                requires_human = True
-                summary_text = "Execution timed out; outcome is uncertain and requires human reconciliation."
-            elif reason == "stopped":
-                if changed:
-                    status = "uncertain_execution"
-                    requires_human = True
-                    summary_text = (
-                        "Execution stopped after modifying workspace files; human reconciliation required: "
-                        + ", ".join(changed)
+            artifacts = []
+            for path in changed_after:
+                if path in after:
+                    file_sha, byte_len = after[path]
+                    artifacts.append(
+                        {
+                            "kind": "workspace_file",
+                            "ref": path,
+                            "sha256": f"sha256:{file_sha}",
+                            "byte_length": byte_len,
+                        }
                     )
                 else:
-                    status = "canceled"
-                    requires_human = False
-                    summary_text = "Execution canceled before modifying workspace files."
-            elif reason:
-                status = "uncertain_execution"
-                requires_human = True
-                summary_text = f"Execution terminated with reason '{reason}'; human reconciliation required."
-            else:
-                if wb["write_mode"] == "read_only" and changed:
-                    status = "failed"
-                    requires_human = True
-                    summary_text = (
-                        "Read-only boundary violated; files modified without write permission: "
-                        + ", ".join(changed)
+                    artifacts.append(
+                        {
+                            "kind": "workspace_file_deleted",
+                            "ref": path,
+                            "sha256": f"sha256:{sha256_hex(b'')}",
+                            "byte_length": 0,
+                        }
                     )
-                elif wb["write_mode"] == "scoped_write":
-                    outside = [path for path in changed if not _path_allowed(path, wb["allowed_paths"])]
-                    if outside:
-                        status = "failed"
-                        requires_human = True
-                        summary_text = (
-                            "Scoped-write boundary violated; modified paths outside allowed_paths: "
-                            + ", ".join(outside)
-                        )
-                    elif exit_code != 0:
-                        status = "failed"
-                        requires_human = False
-                        summary_text = f"Client exited with non-zero status {exit_code}."
-                    else:
-                        status = "completed"
-                        requires_human = False
-                        summary_text = f"Scoped-write execution completed within allowed_paths ({len(changed)} changed files)."
-                elif exit_code != 0:
-                    status = "failed"
-                    requires_human = False
-                    summary_text = f"Read-only client exited with non-zero status {exit_code}."
-                else:
-                    status = "completed"
-                    requires_human = False
-                    summary_text = "Read-only execution completed with clean workspace."
 
-        changed_after = sorted(
-            path
-            for path in set(before) | set(after)
-            if before.get(path) != after.get(path)
-        )
-        artifacts = []
-        for path in changed_after:
-            if path in after:
-                file_sha, byte_len = after[path]
-                artifacts.append(
-                    {
-                        "kind": "workspace_file",
-                        "ref": path,
-                        "sha256": f"sha256:{file_sha}",
-                        "byte_length": byte_len,
-                    }
-                )
-            else:
-                artifacts.append(
-                    {
-                        "kind": "workspace_file_deleted",
-                        "ref": path,
-                        "sha256": f"sha256:{sha256_hex(b'')}",
-                        "byte_length": 0,
-                    }
-                )
-
-        receipt = {
-            "contract_type": "execution-receipt",
-            "contract_version": "1.0",
-            "receipt_id": receipt_id,
-            "request_id": request_id,
-            "task_ref": {
-                "repository": task_ref["repository"],
-                "issue_number": task_ref["issue_number"],
-                "task_digest": task_ref["task_digest"],
-            },
-            "executor": dict(validated["executor"]),
-            "status": status,
-            "requires_human_reconciliation": requires_human,
-            "replay_permitted": replay_permitted,
-            "artifacts": artifacts,
-            "knowledge_ref_used": validated.get("knowledge_ref"),
-            "summary": _sanitize_summary(summary_text, workspace_path),
-            "finished_at": _utc_now(),
-        }
-        return self.receipts.record_receipt(receipt)
+            receipt = {
+                "contract_type": "execution-receipt",
+                "contract_version": "1.0",
+                "receipt_id": receipt_id,
+                "request_id": request_id,
+                "task_ref": {
+                    "repository": task_ref["repository"],
+                    "issue_number": task_ref["issue_number"],
+                    "task_digest": task_ref["task_digest"],
+                },
+                "executor": dict(validated["executor"]),
+                "status": status,
+                "requires_human_reconciliation": requires_human,
+                "replay_permitted": replay_permitted,
+                "artifacts": artifacts,
+                "knowledge_ref_used": validated.get("knowledge_ref"),
+                "summary": _sanitize_summary(summary_text, workspace_path),
+                "finished_at": _utc_now(),
+            }
+            recorded = self.receipts.record_receipt(receipt)
+            finalized = True
+            return recorded
+        finally:
+            self.receipts.unregister_active_attempt(receipt_id)
+            if not finalized:
+                try:
+                    self.receipts.mark_attempt_interrupted(receipt_id)
+                except Exception:
+                    pass

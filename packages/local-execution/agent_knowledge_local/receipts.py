@@ -1,8 +1,11 @@
 """Immutable local v1 execution-request and execution-receipt persistence & handoff."""
 
 import copy
+import ctypes
 from datetime import datetime, timezone
+import os
 from pathlib import Path
+import threading
 
 from agent_knowledge_contracts.contracts import (
     validate_execution_receipt,
@@ -13,6 +16,62 @@ from agent_knowledge_contracts.digest import canonical_json
 from .coordinator import write_json
 from .errors import Conflict, KnowledgeError
 from .locking import serialized
+from .scheduler import process_identity
+
+_ACTIVE_ATTEMPTS_LOCK = threading.Lock()
+_ACTIVE_ATTEMPTS = set()
+
+
+def safe_process_identity(pid):
+    """Return kernel process identity token, or None if inaccessible/unavailable."""
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        return None
+    try:
+        return process_identity(pid)
+    except (KnowledgeError, OSError):
+        return None
+
+
+def is_process_alive(pid, expected_identity):
+    """Return True only if pid is live and matches its recorded creation identity."""
+    if (
+        isinstance(pid, bool)
+        or not isinstance(pid, int)
+        or pid <= 0
+        or not isinstance(expected_identity, str)
+        or not expected_identity
+    ):
+        return False
+    if safe_process_identity(pid) != expected_identity:
+        return False
+    if os.name == "nt":
+        from ctypes import wintypes
+
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+        kernel.OpenProcess.restype = wintypes.HANDLE
+        kernel.GetExitCodeProcess.argtypes = [wintypes.HANDLE, ctypes.POINTER(wintypes.DWORD)]
+        kernel.GetExitCodeProcess.restype = wintypes.BOOL
+        kernel.CloseHandle.argtypes = [wintypes.HANDLE]
+        handle = kernel.OpenProcess(0x1000, False, pid)
+        if not handle:
+            return False
+        try:
+            exit_code = wintypes.DWORD()
+            if not kernel.GetExitCodeProcess(handle, ctypes.byref(exit_code)):
+                return False
+            return exit_code.value == 259
+        finally:
+            kernel.CloseHandle(handle)
+    stat_path = Path(f"/proc/{pid}/stat")
+    if stat_path.exists():
+        try:
+            state = stat_path.read_text(encoding="utf-8", errors="ignore").rsplit(")", 1)[1].split()[0]
+            if state in {"Z", "X"}:
+                return False
+        except (IndexError, OSError):
+            return False
+    return True
 
 
 class ReceiptStore:
@@ -21,6 +80,79 @@ class ReceiptStore:
     def __init__(self, store, handoff_dir=None):
         self.store = store
         self.handoff_dir = Path(handoff_dir).resolve() if handoff_dir is not None else None
+
+    def _store_key(self):
+        return os.path.normcase(str(self.store.location))
+
+    def register_active_attempt(self, receipt_id):
+        with _ACTIVE_ATTEMPTS_LOCK:
+            _ACTIVE_ATTEMPTS.add((self._store_key(), receipt_id))
+
+    def unregister_active_attempt(self, receipt_id):
+        with _ACTIVE_ATTEMPTS_LOCK:
+            _ACTIVE_ATTEMPTS.discard((self._store_key(), receipt_id))
+
+    def is_attempt_live(self, attempt):
+        """Return True while an in-flight prepared/launched attempt is still actively owned."""
+        if attempt.get("status") not in {"prepared", "launched"}:
+            return False
+        with _ACTIVE_ATTEMPTS_LOCK:
+            if (self._store_key(), attempt["id"]) in _ACTIVE_ATTEMPTS:
+                return True
+        owner_pid = attempt.get("owner_pid")
+        if (
+            isinstance(owner_pid, int)
+            and not isinstance(owner_pid, bool)
+            and owner_pid != os.getpid()
+            and is_process_alive(owner_pid, attempt.get("owner_process_identity"))
+        ):
+            return True
+        return False
+
+    def active_attempts_for(self, request_id, repository, issue_number):
+        """Return any actively running execution_attempt for the same request or issue."""
+        matches = []
+        for attempt in self.store.list("execution_attempt"):
+            if not self.is_attempt_live(attempt):
+                continue
+            task = attempt.get("task_ref") or {}
+            if attempt.get("request_id") == request_id or (
+                task.get("repository") == repository and task.get("issue_number") == issue_number
+            ):
+                matches.append(attempt)
+        return matches
+
+    @serialized
+    def begin_attempt(self, attempt_meta):
+        return self.store.put("execution_attempt", attempt_meta["id"], copy.deepcopy(attempt_meta))
+
+    @serialized
+    def mark_attempt_launched(self, receipt_id, pid):
+        attempt = self.store.get("execution_attempt", receipt_id)
+        updated_meta = {k: v for k, v in attempt.items() if k != "version"}
+        updated_meta.update(
+            pid=pid,
+            process_identity=safe_process_identity(pid),
+            status="launched",
+        )
+        return self.store.put("execution_attempt", receipt_id, updated_meta, attempt["version"])
+
+    @serialized
+    def mark_attempt_interrupted(self, receipt_id):
+        try:
+            self.store.get("execution_receipt", receipt_id)
+            return None
+        except KnowledgeError:
+            pass
+        try:
+            attempt = self.store.get("execution_attempt", receipt_id)
+        except KnowledgeError:
+            return None
+        if attempt.get("status") not in {"prepared", "launched"}:
+            return attempt
+        updated_meta = {k: v for k, v in attempt.items() if k != "version"}
+        updated_meta["status"] = "interrupted"
+        return self.store.put("execution_attempt", receipt_id, updated_meta, attempt["version"])
 
     @serialized
     def record_request(self, request):
@@ -77,7 +209,12 @@ class ReceiptStore:
 
     def _materialize_unfinished_attempts_unlocked(self):
         attempts = self.store.list("execution_attempt")
-        unfinished = [a for a in attempts if a.get("status") in {"prepared", "launched"}]
+        unfinished = [
+            a
+            for a in attempts
+            if a.get("status") in {"prepared", "launched", "interrupted"}
+            and not self.is_attempt_live(a)
+        ]
         if not unfinished:
             return []
 

@@ -87,10 +87,11 @@ def make_stub_client(kind="codex", script_code="print('ok')"):
 
 
 def _short_temp_dir():
-    if os.name == "nt" and len(tempfile.gettempdir()) > 55:
+    if os.name == "nt":
         base = ROOT / ".local" / "t"
         base.mkdir(parents=True, exist_ok=True)
-        return tempfile.TemporaryDirectory(dir=base)
+        if len(str(base)) < len(tempfile.gettempdir()):
+            return tempfile.TemporaryDirectory(dir=base)
     return tempfile.TemporaryDirectory()
 
 
@@ -115,7 +116,10 @@ class LocalExecutionTests(unittest.TestCase):
         with _short_temp_dir() as tmp:
             tmp_path = Path(tmp)
             prefix = tmp_path / "prefix"
+            pip_tmp = tmp_path / "t"
+            pip_tmp.mkdir(exist_ok=True)
             env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}
+            pip_env = dict(env, TEMP=str(pip_tmp), TMP=str(pip_tmp), TMPDIR=str(pip_tmp))
             install = subprocess.run(
                 [
                     sys.executable,
@@ -134,7 +138,7 @@ class LocalExecutionTests(unittest.TestCase):
                 capture_output=True,
                 text=True,
                 timeout=120,
-                env=env,
+                env=pip_env,
             )
             self.assertEqual(install.returncode, 0, install.stderr + install.stdout)
             site_dirs = list(prefix.rglob("site-packages"))
@@ -534,6 +538,106 @@ class LocalExecutionTests(unittest.TestCase):
             self.assertEqual(launches, ["interrupted"])
             pending2 = ReconcileService(store).list_pending()["execution_receipts"]
             self.assertEqual([r["receipt_id"] for r in pending2], ["exec-hardkill-102"])
+
+    def test_live_execution_attempt_survives_reconcile_export_and_concurrent_task_startup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws = root / "ws"
+            ws2 = root / "ws2"
+            (ws / "src").mkdir(parents=True)
+            (ws2 / "src").mkdir(parents=True)
+            store = RecordStore(root / "state.sqlite")
+            handoff_dir = root / "handoff"
+            observed = {}
+
+            def live_runner(argv, cwd, stdin_text, timeout, stopped, on_started=None, env=None):
+                child_script = (
+                    "import pathlib, time; "
+                    "time.sleep(0.15); "
+                    "pathlib.Path('src/live.py').write_text('live = True\\n', encoding='utf-8')"
+                )
+                child = subprocess.Popen([sys.executable, "-c", child_script], cwd=cwd)
+                try:
+                    if on_started is not None:
+                        on_started(child.pid)
+                    observed["alive_before_poll"] = child.poll() is None
+
+                    # 1. Inspecting pending reconciliations must NOT materialize a live attempt.
+                    observed["pending_during_live"] = ReconcileService(store).list_pending()["execution_receipts"]
+                    # 2. Exporting handoff must NOT materialize the live attempt.
+                    observed["export_during_live"] = ReceiptStore(store).export_handoff(handoff_dir)
+                    # 3. Starting another unrelated authorized task on the same store must succeed.
+                    other_req = make_request(
+                        request_id="req-live-other",
+                        issue_number=202,
+                        write_mode="read_only",
+                        allowed_paths=[],
+                    )
+                    other_receipt = LocalExecutor(store).execute(
+                        other_req, make_stub_client(script_code="print('other ok')"), ws2, "other task"
+                    )
+                    observed["other_status"] = other_receipt["status"]
+                    # 4. Concurrent launch for the SAME issue/request must be rejected without corrupting live task.
+                    dup_req = make_request(request_id="req-live-dup", issue_number=201)
+                    try:
+                        LocalExecutor(store).execute(dup_req, make_stub_client(), ws, "dup")
+                    except Conflict as exc:
+                        observed["dup_conflict"] = str(exc)
+
+                    observed["exit_code"] = child.wait(timeout=15)
+                finally:
+                    if child.poll() is None:
+                        child.kill()
+                        child.wait(timeout=5)
+                return {"stdout": "", "stderr": "", "exit_code": observed["exit_code"], "reason": None}
+
+            req_live = make_request(request_id="req-live-201", issue_number=201)
+            live_receipt = LocalExecutor(store, runner=live_runner).execute(
+                req_live, make_stub_client(), ws, "live work"
+            )
+
+            self.assertTrue(observed["alive_before_poll"])
+            self.assertEqual(observed["pending_during_live"], [])
+            self.assertEqual(observed["export_during_live"]["count"], 0)
+            self.assertEqual(observed["other_status"], "completed")
+            self.assertIn("active execution attempt", observed["dup_conflict"])
+            self.assertEqual(live_receipt["status"], "completed")
+            self.assertFalse(live_receipt["requires_human_reconciliation"])
+            self.assertEqual([a["ref"] for a in live_receipt["artifacts"]], ["src/live.py"])
+            self.assertEqual(ReconcileService(store).list_pending()["execution_receipts"], [])
+
+            # 5. Cross-process owner liveness preserves active attempts while owner is alive, and materializes once dead.
+            from agent_knowledge_local.receipts import safe_process_identity
+
+            owner_proc = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(10)"])
+            try:
+                req_xproc = make_request(request_id="req-xproc-203", issue_number=203)
+                ReceiptStore(store).record_request(req_xproc)
+                store.put(
+                    "execution_attempt",
+                    "exec-xproc-203",
+                    {
+                        "id": "exec-xproc-203",
+                        "request_id": "req-xproc-203",
+                        "task_ref": {
+                            "repository": req_xproc["task_ref"]["repository"],
+                            "issue_number": 203,
+                            "task_digest": req_xproc["task_ref"]["task_digest"],
+                        },
+                        "executor": dict(req_xproc["executor"]),
+                        "knowledge_ref_used": None,
+                        "owner_pid": owner_proc.pid,
+                        "owner_process_identity": safe_process_identity(owner_proc.pid),
+                        "status": "launched",
+                    },
+                )
+                self.assertEqual(ReconcileService(store).list_pending()["execution_receipts"], [])
+            finally:
+                owner_proc.terminate()
+                owner_proc.wait(timeout=5)
+            pending_after_death = ReconcileService(store).list_pending()["execution_receipts"]
+            self.assertEqual([r["receipt_id"] for r in pending_after_death], ["exec-xproc-203"])
+            self.assertEqual(pending_after_death[0]["status"], "uncertain_execution")
 
 
 if __name__ == "__main__":
