@@ -109,8 +109,7 @@ class ReceiptStore:
             return True
         return False
 
-    def active_attempts_for(self, request_id, repository, issue_number):
-        """Return any actively running execution_attempt for the same request or issue."""
+    def _active_attempts_for_unlocked(self, request_id, repository, issue_number):
         matches = []
         for attempt in self.store.list("execution_attempt"):
             if not self.is_attempt_live(attempt):
@@ -122,8 +121,83 @@ class ReceiptStore:
                 matches.append(attempt)
         return matches
 
+    def active_attempts_for(self, request_id, repository, issue_number):
+        """Return any actively running execution_attempt for the same request or issue."""
+        return self._active_attempts_for_unlocked(request_id, repository, issue_number)
+
+    def _unresolved_uncertain_for_unlocked(self, request_id, repository, issue_number):
+        matches = []
+        for receipt in self.list_receipts(unresolved_only=True):
+            task = receipt["task_ref"]
+            if receipt["request_id"] == request_id or (
+                task["repository"] == repository and task["issue_number"] == issue_number
+            ):
+                matches.append(receipt)
+        return matches
+
+    def unresolved_uncertain_for(self, request_id, repository, issue_number):
+        """Return any unresolved receipt requiring human reconciliation for the same request or issue."""
+        return self._unresolved_uncertain_for_unlocked(request_id, repository, issue_number)
+
+    def _has_receipt_for_request_unlocked(self, request_id):
+        return any(item["request_id"] == request_id for item in self.store.list("execution_receipt"))
+
+    def has_receipt_for_request(self, request_id):
+        return self._has_receipt_for_request_unlocked(request_id)
+
+    def _record_request_unlocked(self, validated):
+        request_id = validated["request_id"]
+        try:
+            existing = self.store.get("execution_request", request_id)
+        except KnowledgeError:
+            return self.store.put("execution_request", request_id, validated)
+        existing_payload = {k: v for k, v in existing.items() if k != "version"}
+        if canonical_json(existing_payload) != canonical_json(validated):
+            raise Conflict(f"Execution request '{request_id}' reused with different content")
+        return existing
+
+    def _check_launch_preconditions_unlocked(self, request_id, repository, issue_number):
+        self._materialize_unfinished_attempts_unlocked()
+        unresolved = self._unresolved_uncertain_for_unlocked(request_id, repository, issue_number)
+        if unresolved:
+            raise Conflict(
+                f"Task has unresolved execution receipt '{unresolved[0]['receipt_id']}' "
+                "requiring human reconciliation; automatic replay is forbidden"
+            )
+        active = self._active_attempts_for_unlocked(request_id, repository, issue_number)
+        if active:
+            raise Conflict(
+                f"Task already has an active execution attempt '{active[0]['id']}'; "
+                "concurrent execution is forbidden"
+            )
+        if self._has_receipt_for_request_unlocked(request_id):
+            raise Conflict(f"Execution request '{request_id}' already has an execution receipt; replay is forbidden")
+
+    @serialized
+    def reserve_attempt(self, request, attempt_meta):
+        """Atomically materialize orphans, enforce duplicate/replay guards, record request, and reserve attempt."""
+        validated = validate_execution_request(copy.deepcopy(request))
+        task_ref = validated["task_ref"]
+        request_id = validated["request_id"]
+        self._check_launch_preconditions_unlocked(
+            request_id, task_ref["repository"], task_ref["issue_number"]
+        )
+        self._record_request_unlocked(validated)
+        receipt_id = attempt_meta["id"]
+        self.register_active_attempt(receipt_id)
+        try:
+            return self.store.put("execution_attempt", receipt_id, copy.deepcopy(attempt_meta))
+        except BaseException:
+            self.unregister_active_attempt(receipt_id)
+            raise
+
     @serialized
     def begin_attempt(self, attempt_meta):
+        task_ref = attempt_meta.get("task_ref") or {}
+        if task_ref.get("repository") is not None and task_ref.get("issue_number") is not None:
+            self._check_launch_preconditions_unlocked(
+                attempt_meta["request_id"], task_ref["repository"], task_ref["issue_number"]
+            )
         return self.store.put("execution_attempt", attempt_meta["id"], copy.deepcopy(attempt_meta))
 
     @serialized
@@ -157,15 +231,7 @@ class ReceiptStore:
     @serialized
     def record_request(self, request):
         validated = validate_execution_request(copy.deepcopy(request))
-        request_id = validated["request_id"]
-        try:
-            existing = self.store.get("execution_request", request_id)
-        except KnowledgeError:
-            return self.store.put("execution_request", request_id, validated)
-        existing_payload = {k: v for k, v in existing.items() if k != "version"}
-        if canonical_json(existing_payload) != canonical_json(validated):
-            raise Conflict(f"Execution request '{request_id}' reused with different content")
-        return existing
+        return self._record_request_unlocked(validated)
 
     def get_request(self, request_id):
         return self.store.get("execution_request", request_id)
@@ -192,20 +258,6 @@ class ReceiptStore:
                     continue
             results.append(receipt)
         return results
-
-    def unresolved_uncertain_for(self, request_id, repository, issue_number):
-        """Return any unresolved receipt requiring human reconciliation for the same request or issue."""
-        matches = []
-        for receipt in self.list_receipts(unresolved_only=True):
-            task = receipt["task_ref"]
-            if receipt["request_id"] == request_id or (
-                task["repository"] == repository and task["issue_number"] == issue_number
-            ):
-                matches.append(receipt)
-        return matches
-
-    def has_receipt_for_request(self, request_id):
-        return any(item["request_id"] == request_id for item in self.store.list("execution_receipt"))
 
     def _materialize_unfinished_attempts_unlocked(self):
         attempts = self.store.list("execution_attempt")

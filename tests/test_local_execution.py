@@ -1,14 +1,17 @@
 """Tests for isolated local-execution plugin, scoped writes, outage survival, and human reconciliation."""
 
 import ast
+from concurrent.futures import ThreadPoolExecutor
 import copy
 import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import unittest
 import warnings
 
@@ -95,6 +98,14 @@ def _short_temp_dir():
     return tempfile.TemporaryDirectory()
 
 
+def _stage_package(src_dir, dst_dir):
+    return shutil.copytree(
+        src_dir,
+        dst_dir,
+        ignore=shutil.ignore_patterns("build", "dist", "*.egg-info", "__pycache__", "*.pyc"),
+    )
+
+
 class LocalExecutionTests(unittest.TestCase):
     def test_local_execution_ast_has_zero_collaboration_or_root_imports(self):
         package_dir = LOCAL_SRC / "agent_knowledge_local"
@@ -118,6 +129,9 @@ class LocalExecutionTests(unittest.TestCase):
             prefix = tmp_path / "prefix"
             pip_tmp = tmp_path / "t"
             pip_tmp.mkdir(exist_ok=True)
+            src_stage = tmp_path / "src"
+            contracts_pkg = _stage_package(CONTRACTS_SRC, src_stage / "shared-contracts")
+            local_pkg = _stage_package(LOCAL_SRC, src_stage / "local-execution")
             env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}
             pip_env = dict(env, TEMP=str(pip_tmp), TMP=str(pip_tmp), TMPDIR=str(pip_tmp))
             install = subprocess.run(
@@ -132,8 +146,8 @@ class LocalExecutionTests(unittest.TestCase):
                     "--no-deps",
                     "--prefix",
                     str(prefix),
-                    str(CONTRACTS_SRC),
-                    str(LOCAL_SRC),
+                    str(contracts_pkg),
+                    str(local_pkg),
                 ],
                 capture_output=True,
                 text=True,
@@ -638,6 +652,87 @@ class LocalExecutionTests(unittest.TestCase):
             pending_after_death = ReconcileService(store).list_pending()["execution_receipts"]
             self.assertEqual([r["receipt_id"] for r in pending_after_death], ["exec-xproc-203"])
             self.assertEqual(pending_after_death[0]["status"], "uncertain_execution")
+
+    def test_simultaneous_execute_calls_serialize_reservation_and_launch_once(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            ws = root / "ws"
+            (ws / "src").mkdir(parents=True)
+            store = RecordStore(root / "state.sqlite")
+            stub = make_stub_client()
+
+            # 1. Identical authorized request ID raced across pre-check barrier -> 1 launch, 1 completed, 1 Conflict.
+            pre_check_barrier = threading.Barrier(2, timeout=10)
+            launch_count = 0
+            launch_lock = threading.Lock()
+            orig_active_attempts_for = ReceiptStore.active_attempts_for
+
+            def barrier_active_attempts_for(self, request_id, repository, issue_number):
+                res = orig_active_attempts_for(self, request_id, repository, issue_number)
+                if request_id.startswith("req-race-"):
+                    pre_check_barrier.wait()
+                return res
+
+            def gated_runner(argv, cwd, stdin_text, timeout, stopped, on_started=None, env=None):
+                nonlocal launch_count
+                with launch_lock:
+                    launch_count += 1
+                if on_started is not None:
+                    on_started(os.getpid())
+                return {"stdout": "ok", "stderr": "", "exit_code": 0, "reason": None}
+
+            req_identical = make_request(
+                request_id="req-race-identical",
+                issue_number=301,
+                write_mode="read_only",
+                allowed_paths=[],
+            )
+            orig_method = ReceiptStore.active_attempts_for
+            ReceiptStore.active_attempts_for = barrier_active_attempts_for
+            try:
+                def run_call(req_obj):
+                    return LocalExecutor(store, runner=gated_runner).execute(req_obj, stub, ws, "race")
+
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    futures = [pool.submit(run_call, copy.deepcopy(req_identical)) for _ in range(2)]
+                    outcomes = []
+                    errors = []
+                    for fut in futures:
+                        try:
+                            outcomes.append(fut.result())
+                        except Conflict as exc:
+                            errors.append(str(exc))
+
+                self.assertEqual(launch_count, 1)
+                self.assertEqual([r["status"] for r in outcomes], ["completed"])
+                self.assertEqual(len(errors), 1)
+                persisted = [r for r in store.list("execution_receipt") if r["request_id"] == "req-race-identical"]
+                self.assertEqual(len(persisted), 1)
+
+                # 2. Different request_ids targeting the SAME issue also serialize -> 1 launch, 1 completed, 1 Conflict.
+                launch_count = 0
+                pre_check_barrier = threading.Barrier(2, timeout=10)
+                req_a = make_request(
+                    request_id="req-race-issue-a", issue_number=302, write_mode="read_only", allowed_paths=[]
+                )
+                req_b = make_request(
+                    request_id="req-race-issue-b", issue_number=302, write_mode="read_only", allowed_paths=[]
+                )
+                with ThreadPoolExecutor(max_workers=2) as pool:
+                    futures = [pool.submit(run_call, req_a), pool.submit(run_call, req_b)]
+                    outcomes2 = []
+                    errors2 = []
+                    for fut in futures:
+                        try:
+                            outcomes2.append(fut.result())
+                        except Conflict as exc:
+                            errors2.append(str(exc))
+
+                self.assertEqual(launch_count, 1)
+                self.assertEqual([r["status"] for r in outcomes2], ["completed"])
+                self.assertEqual(len(errors2), 1)
+            finally:
+                ReceiptStore.active_attempts_for = orig_method
 
 
 if __name__ == "__main__":

@@ -136,8 +136,6 @@ class LocalExecutor:
             if head.returncode != 0 or head.stdout.strip() != wb["base_commit"]:
                 raise Conflict("Workspace HEAD does not match authorized base_commit")
 
-        self.receipts.record_request(validated)
-        before = _snapshot_workspace(workspace_path)
         argv, stdin = invocation(client, prompt, write_mode=wb["write_mode"])
         environment = client_environment(client)
         receipt_id = f"exec-{uuid.uuid4().hex[:16]}"
@@ -168,9 +166,9 @@ class LocalExecutor:
         summary_text = ""
 
         finalized = False
-        self.receipts.register_active_attempt(receipt_id)
+        self.receipts.reserve_attempt(validated, attempt_meta)
         try:
-            self.receipts.begin_attempt(attempt_meta)
+            before = _snapshot_workspace(workspace_path)
             try:
                 params = inspect.signature(self.runner).parameters
                 kwargs = {}
