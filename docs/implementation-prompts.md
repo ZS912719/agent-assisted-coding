@@ -456,6 +456,24 @@ relative-link validation (`broken_links: []`), and absolute-path scan passed. Gl
 `pytest`, so Python `pytest` suites were not run in this environment. No runtime code, `.local/`
 state, client configs, remote branches, or PRs were modified.
 
+Acceptance-review revision (2026-12-07): Addressed all findings from Issue #9 acceptance review
+while leaving `feat/local-execution-plugin` (#10) untouched:
+- Finding 1 (Option 1A): Added conditional required/null rules, a `diagnostic_code` field, an
+  availability-status field matrix, and an unresolved `branch_missing` JSON example to
+  `knowledge-reference` (`1.0`) in `docs/two-plugin-architecture.md` (`32e8a57`).
+- Finding 2 (Option 2A): Added `source_kind` (`execution_receipt` | `progress_intent`) and
+  conditional `execution_receipt_id` / `request_id` / nullable `expected_candidate_ref` bindings
+  plus an in-flight `in_progress` `progress_intent` JSON example to `synchronization-receipt`
+  (`1.0`) in `docs/two-plugin-architecture.md` (`32e8a57`).
+- Finding 3: Added `docs/two-plugin-architecture.md` to `package.json` `files` and verified
+  relative Markdown links from the offline-installed archive in `tests/npm-package.test.cjs`
+  (`d760833`).
+- Minor: Removed the trailing blank line at EOF in `docs/implementation-prompts.md` and corrected the
+  validation record. Rerun checks (`npm.cmd pack --dry-run --json --ignore-scripts --cache .local/npm-cache`
+  with 62 entries, `npm.cmd test` 5/5 passed, `npm.cmd run test:package` 1/1 passed,
+  `context_snapshot('.')` 17,120 chars / `missing: []`) confirmed packaging and link integrity;
+  Python 3.14.10 runs in the sandbox without `pytest`, so `pytest` suites were not run.
+
 ## Isolate the local execution MCP plugin and retain local mailboxes — 2026-12-06
 
 Request (Issue #10): Check Issue #10, verify remote state and duplicate work, clarify open decisions
@@ -495,4 +513,3 @@ blocking, outage scheduler continuity, legacy read-only inspect/migrate, and Tk 
 Global Python lacks `pytest`, so legacy pytest-only test files were not re-run in this environment.
 No branches were pushed, no PR was opened, and no existing `.local/` databases or client configs
 were modified.
-

@@ -264,22 +264,29 @@ Illustrative `execution-receipt` (`1.0`) payload:
 
 ### 5.3 `synchronization-receipt` (`1.0`)
 
-Maintained by `sync-coordinator` to track projection of a local `execution-receipt` (or pending progress intent) onto GitHub via `github-collaboration`.
+Maintained by `sync-coordinator` to track projection of either a completed/uncertain local `execution-receipt` or an authorized in-flight `progress_intent` onto GitHub via `github-collaboration`.
 
 | Field | Type / constraint | Required | Semantics |
 | --- | --- | --- | --- |
 | `contract_type` | Literal `"synchronization-receipt"` | Yes | Discriminator |
 | `contract_version` | Literal `"1.0"` | Yes | Schema version |
 | `sync_id` | Non-empty string | Yes | Unique sync operation ID |
-| `execution_receipt_id` | String | Yes | References `execution-receipt.receipt_id` |
+| `source_kind` | Enum: `"execution_receipt"` \| `"progress_intent"` | Yes | Distinguishes post-execution outcome sync from pre-receipt in-flight progress intent |
+| `execution_receipt_id` | String or `null` | Conditional | Required non-null reference to `execution-receipt.receipt_id` when `source_kind == "execution_receipt"`; MUST be `null` when `source_kind == "progress_intent"` |
+| `request_id` | String or `null` | Conditional | Required non-null reference to `execution-request.request_id` when `source_kind == "progress_intent"`; optional (`null` or matching `execution-request.request_id`) when `source_kind == "execution_receipt"` |
 | `operation_id` | String | Yes | Idempotency marker embedded/matched in remote summary reconciliation |
-| `intended_target` | Object (`repository`, `target_kind`, `target_number`, `expected_task_digest`, `expected_candidate_ref`) | Yes | Prevents stale writes against superseded Issues/PRs |
+| `intended_target` | Object (`repository`, `target_kind`, `target_number`, `expected_task_digest`, `expected_candidate_ref`) | Yes | Prevents stale writes against superseded Issues/PRs; `expected_candidate_ref` is `null` until a candidate commit/PR exists |
 | `intended_state` | Enum: `todo` \| `in_progress` \| `blocked` \| `in_review` \| `done` | Yes | Shared GitHub task vocabulary from [GitHub-first workflow](github-first.md) |
 | `payload_digest` | SHA-256 string | Yes | Canonical digest of intended remote payload |
 | `sync_status` | Enum (see table below) | Yes | Remote synchronization outcome |
 | `remote_evidence` | Object (`observed_comment_id`, `observed_updated_at`, `matched_fields`) or `null` | No | Populated by automatic remote read reconciliation |
 | `requires_human_action` | Boolean | Yes | `true` for `ambiguous_remote`, `conflict_stale_revision`, `auth_or_permission_denied`, or linked `uncertain_execution` |
 | `last_checked_at` | ISO-8601 UTC timestamp | Yes | Timestamp of last sync or remote-read reconciliation attempt |
+
+Conditional binding invariants:
+- **`source_kind == "execution_receipt"`**: `execution_receipt_id` MUST be non-null and `request_id` (if provided) MUST match the referenced receipt's `request_id`.
+- **`source_kind == "progress_intent"`**: `execution_receipt_id` MUST be `null`, `request_id` MUST reference an explicitly authorized local `execution-request`, `intended_state` MUST be a non-terminal in-flight state (`todo`, `in_progress`, or `blocked` — never `done` or result-bearing `in_review` without an `execution-receipt`), and `intended_target.expected_candidate_ref` MUST be `null` until a candidate artifact or commit exists.
+- Sync failures (`unavailable_offline`, `ambiguous_remote`, `conflict_stale_revision`, `auth_or_permission_denied`) never mutate the underlying `execution-receipt` status, cancel authorized local work, or permit automatic agent replay.
 
 `sync_status` state semantics:
 
@@ -293,14 +300,16 @@ Maintained by `sync-coordinator` to track projection of a local `execution-recei
 | `conflict_stale_revision` | Remote task requirements, candidate revision, or PR changed since receipt creation; `requires_human_action: true`, refuse overwrite |
 | `auth_or_permission_denied` | GitHub HTTP 401/403/permission error; `requires_human_action: true`, do not treat as transient outage |
 
-Illustrative `synchronization-receipt` (`1.0`) payload:
+Illustrative `synchronization-receipt` (`1.0`) payload for an `execution_receipt`:
 
 ```json
 {
   "contract_type": "synchronization-receipt",
   "contract_version": "1.0",
   "sync_id": "sync-20261204-0001",
+  "source_kind": "execution_receipt",
   "execution_receipt_id": "exec-20261204-0001",
+  "request_id": "req-20261204-0001",
   "operation_id": "op-9a7c1d2e",
   "intended_target": {
     "repository": "ZS912719/agent-knowledge-management",
@@ -322,11 +331,38 @@ Illustrative `synchronization-receipt` (`1.0`) payload:
 }
 ```
 
+Illustrative `synchronization-receipt` (`1.0`) payload for an initial in-flight `progress_intent` before an `execution-receipt` exists:
+
+```json
+{
+  "contract_type": "synchronization-receipt",
+  "contract_version": "1.0",
+  "sync_id": "sync-20261204-0000",
+  "source_kind": "progress_intent",
+  "execution_receipt_id": null,
+  "request_id": "req-20261204-0001",
+  "operation_id": "op-4f10e8b2",
+  "intended_target": {
+    "repository": "ZS912719/agent-knowledge-management",
+    "target_kind": "issue_comment",
+    "target_number": 10,
+    "expected_task_digest": "sha256:9f2c...a1b0",
+    "expected_candidate_ref": null
+  },
+  "intended_state": "in_progress",
+  "payload_digest": "sha256:2b89...19c4",
+  "sync_status": "pending_sync",
+  "remote_evidence": null,
+  "requires_human_action": false,
+  "last_checked_at": "2026-12-04T16:21:00Z"
+}
+```
+
 ---
 
 ### 5.4 `knowledge-reference` (`1.0`)
 
-Represents an immutable, commit-pinned shared knowledge packet retrieved through `github-collaboration` without local Git subprocesses or a live workstation host.
+Represents an immutable, commit-pinned shared knowledge packet (or an explicit unresolved retrieval result) returned through `github-collaboration` without local Git subprocesses or a live workstation host.
 
 | Field | Type / constraint | Required | Semantics |
 | --- | --- | --- | --- |
@@ -334,14 +370,25 @@ Represents an immutable, commit-pinned shared knowledge packet retrieved through
 | `contract_version` | Literal `"1.0"` | Yes | Schema version |
 | `repository` | `owner/name` string | Yes | Repository hosting the dedicated knowledge branch |
 | `knowledge_branch` | Configured branch name string | Yes | Symbolic branch configured for team knowledge (exact default branch name deferred to #13) |
-| `knowledge_commit` | 40-char Git commit SHA | Yes | Immutable snapshot pinning retrieval; never rely on unpinned branch tip alone |
-| `context_index_path` | Relative POSIX path | Yes | Context index document inside `knowledge_commit` |
+| `knowledge_commit` | 40-char Git commit SHA or `null` | Conditional | Required non-null immutable snapshot SHA for `resolved` and `stale_reference`; `null` for `branch_missing`, `access_denied`, and `unavailable_offline` when no prior resolved commit exists |
+| `context_index_path` | Relative POSIX path or `null` | Conditional | Required non-null context index document inside `knowledge_commit` for `resolved`; `null` for unresolved retrieval failures (`branch_missing`, `access_denied`, `unavailable_offline`); nullable or retained stale path for `stale_reference` |
 | `retrieval_mode` | Literal `"github_api_process_free"` | Yes | Confirms retrieval used process-free GitHub APIs, not local `git` CLI |
-| `documents` | Array of `{path, sha256, byte_length}` | Yes | Exact files included in the packet; empty array only when branch index explicitly lists zero documents |
+| `documents` | Array of `{path, sha256, byte_length}` or `null` | Conditional | Required array for `resolved` (empty array only when an existing resolved index explicitly lists zero documents); `null` for `branch_missing`, `access_denied`, and `unavailable_offline`; nullable or retained stale list for `stale_reference` |
 | `linked_task` | Object (`issue_number`, `pr_number`, `source_commit`) or `null` | No | Cross-reference linking Issue, PR, source code commit, and knowledge commit |
-| `availability_status` | Enum: `resolved` \| `branch_missing` \| `access_denied` \| `unavailable_offline` \| `stale_reference` | Yes | Missing/offline branch must fail explicitly and never synthesize an empty `resolved` packet |
+| `availability_status` | Enum: `resolved` \| `branch_missing` \| `access_denied` \| `unavailable_offline` \| `stale_reference` | Yes | Missing/offline/denied states must surface explicitly and never synthesize a 40-char SHA or empty `resolved` packet |
+| `diagnostic_code` | Safe machine-readable string or `null` | Conditional | MUST be `null` when `availability_status == "resolved"`; required non-empty safe machine-readable code (no raw tokens, headers, or local filesystem paths) for all non-`resolved` states |
 
-Illustrative `knowledge-reference` (`1.0`) payload:
+Conditional field matrix by `availability_status`:
+
+| `availability_status` | `knowledge_commit` | `context_index_path` | `documents` | `diagnostic_code` |
+| --- | --- | --- | --- | --- |
+| `resolved` | Required (40-char SHA) | Required (relative POSIX path) | Required (array) | `null` |
+| `branch_missing` | `null` | `null` | `null` | Required (non-empty string) |
+| `access_denied` | `null` | `null` | `null` | Required (non-empty string) |
+| `unavailable_offline` | `null` | `null` | `null` | Required (non-empty string) |
+| `stale_reference` | Required (stale 40-char SHA) | Optional (`null` or stale path) | Optional (`null` or stale array) | Required (non-empty string) |
+
+Illustrative `knowledge-reference` (`1.0`) payload (`resolved`):
 
 ```json
 {
@@ -369,7 +416,30 @@ Illustrative `knowledge-reference` (`1.0`) payload:
     "pr_number": null,
     "source_commit": "256705817dd790796813c90255dfcab117953549"
   },
-  "availability_status": "resolved"
+  "availability_status": "resolved",
+  "diagnostic_code": null
+}
+```
+
+Illustrative `knowledge-reference` (`1.0`) payload for an unresolved initial retrieval failure (`branch_missing`):
+
+```json
+{
+  "contract_type": "knowledge-reference",
+  "contract_version": "1.0",
+  "repository": "ZS912719/agent-knowledge-management",
+  "knowledge_branch": "<configured-knowledge-branch>",
+  "knowledge_commit": null,
+  "context_index_path": null,
+  "retrieval_mode": "github_api_process_free",
+  "documents": null,
+  "linked_task": {
+    "issue_number": 11,
+    "pr_number": null,
+    "source_commit": "256705817dd790796813c90255dfcab117953549"
+  },
+  "availability_status": "branch_missing",
+  "diagnostic_code": "github_branch_not_found"
 }
 ```
 
