@@ -20,6 +20,7 @@ from agent_knowledge_contracts import (
     serve_client,
     validate_execution_receipt,
     validate_execution_request,
+    validate_knowledge_proposal,
     validate_knowledge_reference,
     validate_synchronization_receipt,
 )
@@ -60,6 +61,7 @@ def sample_knowledge_ref():
         ],
         "linked_task": {"issue_number": 10, "pr_number": None, "source_commit": "a" * 40},
         "availability_status": "resolved",
+        "diagnostic_code": None,
     }
 
 
@@ -148,7 +150,9 @@ class SharedContractsTests(unittest.TestCase):
             "contract_type": "synchronization-receipt",
             "contract_version": "1.0",
             "sync_id": "sync-0001",
+            "source_kind": "execution_receipt",
             "execution_receipt_id": "exec-20261206-0001",
+            "request_id": "req-20261206-0001",
             "operation_id": "op-1234",
             "intended_target": {
                 "repository": "ZS912719/agent-knowledge-management",
@@ -169,6 +173,85 @@ class SharedContractsTests(unittest.TestCase):
             "last_checked_at": "2026-12-06T12:12:01Z",
         }
         self.assertEqual(validate_synchronization_receipt(sync)["sync_status"], "confirmed_remote")
+
+        intent_sync = {
+            "contract_type": "synchronization-receipt",
+            "contract_version": "1.0",
+            "sync_id": "sync-0000",
+            "source_kind": "progress_intent",
+            "execution_receipt_id": None,
+            "request_id": "req-20261206-0001",
+            "operation_id": "op-intent-1",
+            "intended_target": {
+                "repository": "ZS912719/agent-knowledge-management",
+                "target_kind": "issue_comment",
+                "target_number": 10,
+                "expected_task_digest": "sha256:" + "a" * 64,
+                "expected_candidate_ref": None,
+            },
+            "intended_state": "in_progress",
+            "payload_digest": canonical_digest({"summary": "starting"}),
+            "sync_status": "pending_sync",
+            "remote_evidence": None,
+            "requires_human_action": False,
+            "last_checked_at": "2026-12-06T12:05:01Z",
+        }
+        self.assertEqual(validate_synchronization_receipt(intent_sync)["source_kind"], "progress_intent")
+
+        missing_ref = {
+            "contract_type": "knowledge-reference",
+            "contract_version": "1.0",
+            "repository": "ZS912719/agent-knowledge-management",
+            "knowledge_branch": "team-knowledge-vault",
+            "knowledge_commit": None,
+            "context_index_path": None,
+            "retrieval_mode": "github_api_process_free",
+            "documents": None,
+            "linked_task": {"issue_number": 11, "pr_number": None, "source_commit": "a" * 40},
+            "availability_status": "branch_missing",
+            "diagnostic_code": "github_branch_not_found",
+        }
+        self.assertEqual(validate_knowledge_reference(missing_ref)["availability_status"], "branch_missing")
+
+        stale_ref = {
+            "contract_type": "knowledge-reference",
+            "contract_version": "1.0",
+            "repository": "ZS912719/agent-knowledge-management",
+            "knowledge_branch": "team-knowledge-vault",
+            "knowledge_commit": "0" * 40,
+            "context_index_path": "Context-Index.md",
+            "retrieval_mode": "github_api_process_free",
+            "documents": None,
+            "linked_task": None,
+            "availability_status": "stale_reference",
+            "diagnostic_code": "knowledge_branch_advanced",
+        }
+        self.assertEqual(validate_knowledge_reference(stale_ref)["availability_status"], "stale_reference")
+
+        proposal = {
+            "contract_type": "knowledge-proposal",
+            "contract_version": "1.0",
+            "proposal_id": "kp-20261207-01",
+            "repository": "ZS912719/agent-knowledge-management",
+            "knowledge_branch": "team-knowledge-vault",
+            "initial_branch_proposal": False,
+            "base_knowledge_commit": "1" * 40,
+            "linked_task": {"issue_number": 13, "pr_number": 15, "source_commit": "2" * 40},
+            "proposer": {"worker_id": "local-author-1", "device_id": "workstation-primary"},
+            "documents": [
+                {
+                    "path": "topics/Knowledge-Branch.md",
+                    "operation": "update",
+                    "sha256": "sha256:" + "3" * 64,
+                    "byte_length": 512,
+                }
+            ],
+            "evidence_refs": ["commit:" + "2" * 40, "test:test_knowledge_branch"],
+            "summary": "Document approved cross-device knowledge branch layout.",
+            "requires_human_approval": True,
+            "created_at": "2026-12-07T20:00:00Z",
+        }
+        self.assertTrue(validate_knowledge_proposal(proposal)["requires_human_approval"])
 
     def test_contract_validation_rejects_invariants_paths_and_secrets(self):
         with self.assertRaises(ContractValidationError):
@@ -201,6 +284,62 @@ class SharedContractsTests(unittest.TestCase):
         bad_secret["summary"] = "Leaked ghp_1234567890abcdef123456 token"
         with self.assertRaises(ContractValidationError):
             validate_execution_receipt(bad_secret)
+
+        bad_missing_ref = copy.deepcopy(sample_knowledge_ref())
+        bad_missing_ref["availability_status"] = "branch_missing"
+        with self.assertRaises(ContractValidationError):
+            validate_knowledge_reference(bad_missing_ref)
+
+        bad_intent = {
+            "contract_type": "synchronization-receipt",
+            "contract_version": "1.0",
+            "sync_id": "sync-bad-intent",
+            "source_kind": "progress_intent",
+            "execution_receipt_id": None,
+            "request_id": "req-1",
+            "operation_id": "op-1",
+            "intended_target": {
+                "repository": "ZS912719/agent-knowledge-management",
+                "target_kind": "issue_comment",
+                "target_number": 10,
+                "expected_task_digest": "sha256:" + "a" * 64,
+                "expected_candidate_ref": None,
+            },
+            "intended_state": "done",
+            "payload_digest": canonical_digest({"summary": "premature done"}),
+            "sync_status": "pending_sync",
+            "remote_evidence": None,
+            "requires_human_action": False,
+            "last_checked_at": "2026-12-06T12:05:01Z",
+        }
+        with self.assertRaises(ContractValidationError):
+            validate_synchronization_receipt(bad_intent)
+
+        bad_proposal = {
+            "contract_type": "knowledge-proposal",
+            "contract_version": "1.0",
+            "proposal_id": "kp-bad",
+            "repository": "ZS912719/agent-knowledge-management",
+            "knowledge_branch": "team-knowledge-vault",
+            "initial_branch_proposal": False,
+            "base_knowledge_commit": "1" * 40,
+            "linked_task": {"issue_number": 13, "pr_number": None, "source_commit": "2" * 40},
+            "proposer": {"worker_id": "local-author-1", "device_id": "workstation-primary"},
+            "documents": [
+                {
+                    "path": ".local/state.sqlite",
+                    "operation": "add",
+                    "sha256": "sha256:" + "3" * 64,
+                    "byte_length": 100,
+                }
+            ],
+            "evidence_refs": ["commit:" + "2" * 40],
+            "summary": "Should reject sqlite path",
+            "requires_human_approval": True,
+            "created_at": "2026-12-07T20:00:00Z",
+        }
+        with self.assertRaises(ContractValidationError):
+            validate_knowledge_proposal(bad_proposal)
 
     def test_serve_client_framing(self):
         class FakeClient:

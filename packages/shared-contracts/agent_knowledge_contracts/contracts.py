@@ -9,6 +9,7 @@ CONTRACT_VERSION = "1.0"
 CLIENT_KINDS = frozenset({"deepseek", "antigravity", "codex", "claude", "opencode"})
 WRITE_MODES = frozenset({"read_only", "scoped_write"})
 EXECUTION_STATUSES = frozenset({"completed", "failed", "canceled", "uncertain_execution"})
+SYNC_SOURCE_KINDS = frozenset({"execution_receipt", "progress_intent"})
 SYNC_STATUSES = frozenset(
     {
         "pending_sync",
@@ -21,15 +22,18 @@ SYNC_STATUSES = frozenset(
     }
 )
 INTENDED_STATES = frozenset({"todo", "in_progress", "blocked", "in_review", "done"})
+IN_FLIGHT_INTENDED_STATES = frozenset({"todo", "in_progress", "blocked"})
 KNOWLEDGE_AVAILABILITY = frozenset(
     {"resolved", "branch_missing", "access_denied", "unavailable_offline", "stale_reference"}
 )
+KNOWLEDGE_OPERATIONS = frozenset({"add", "update", "delete"})
 RECONCILIATION_DECISIONS = frozenset({"confirmed_failed", "confirmed_abandoned", "superseded_by_human"})
 
 _SHA256_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 _COMMIT_SHA_RE = re.compile(r"^[0-9a-f]{40}$")
 _REPO_RE = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
 _ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
+_FORBIDDEN_KNOWLEDGE_SUFFIXES = (".sqlite", ".sqlite3", ".db", "-wal", "-shm", ".env")
 _SECRET_RE = re.compile(
     r"(gh[pousr]_[A-Za-z0-9_]{12,}|github_pat_[A-Za-z0-9_]{16,}|sk-[A-Za-z0-9_-]{16,}|Bearer\s+[A-Za-z0-9._~+/-]{8,})",
     re.I,
@@ -137,6 +141,17 @@ def _validate_artifacts(value, label="artifacts"):
     return value
 
 
+def _validate_knowledge_documents(docs, label="documents"):
+    if not isinstance(docs, list):
+        raise ContractValidationError(f"{label} must be an array")
+    for index, doc in enumerate(docs):
+        entry = _require_mapping(doc, f"{label}[{index}]")
+        normalize_relative_path(entry.get("path"))
+        _require_sha256_prefixed(entry.get("sha256"), f"{label}[{index}].sha256")
+        _require_nonnegative_int(entry.get("byte_length"), f"{label}[{index}].byte_length")
+    return docs
+
+
 def validate_knowledge_reference(payload):
     """Validate a version 1.0 knowledge-reference contract."""
     data = _require_mapping(payload, "knowledge-reference")
@@ -147,21 +162,45 @@ def validate_knowledge_reference(payload):
     repo = _require_nonempty_str(data.get("repository"), "repository")
     if not _REPO_RE.fullmatch(repo):
         raise ContractValidationError("repository must match owner/name")
-    _require_nonempty_str(data.get("knowledge_branch"), "knowledge_branch")
-    commit = _require_nonempty_str(data.get("knowledge_commit"), "knowledge_commit")
-    if not _COMMIT_SHA_RE.fullmatch(commit):
-        raise ContractValidationError("knowledge_commit must be a 40-char lowercase Git SHA")
-    normalize_relative_path(data.get("context_index_path"))
+    branch = _require_nonempty_str(data.get("knowledge_branch"), "knowledge_branch")
+    _reject_paths_and_secrets(branch, "knowledge_branch")
     if data.get("retrieval_mode") != "github_api_process_free":
         raise ContractValidationError("retrieval_mode must be 'github_api_process_free'")
+    status = data.get("availability_status")
+    if status not in KNOWLEDGE_AVAILABILITY:
+        raise ContractValidationError("Invalid knowledge availability_status")
+
+    commit = data.get("knowledge_commit")
+    index_path = data.get("context_index_path")
     docs = data.get("documents")
-    if not isinstance(docs, list):
-        raise ContractValidationError("documents must be an array")
-    for index, doc in enumerate(docs):
-        entry = _require_mapping(doc, f"documents[{index}]")
-        normalize_relative_path(entry.get("path"))
-        _require_sha256_prefixed(entry.get("sha256"), f"documents[{index}].sha256")
-        _require_nonnegative_int(entry.get("byte_length"), f"documents[{index}].byte_length")
+    diag = data.get("diagnostic_code")
+
+    if status == "resolved":
+        commit_str = _require_nonempty_str(commit, "knowledge_commit")
+        if not _COMMIT_SHA_RE.fullmatch(commit_str):
+            raise ContractValidationError("knowledge_commit must be a 40-char lowercase Git SHA")
+        normalize_relative_path(index_path)
+        _validate_knowledge_documents(docs)
+        if diag is not None:
+            raise ContractValidationError("diagnostic_code must be null when availability_status is 'resolved'")
+    elif status in {"branch_missing", "access_denied", "unavailable_offline"}:
+        if commit is not None:
+            raise ContractValidationError(f"knowledge_commit must be null when availability_status is '{status}'")
+        if index_path is not None:
+            raise ContractValidationError(f"context_index_path must be null when availability_status is '{status}'")
+        if docs is not None:
+            raise ContractValidationError(f"documents must be null when availability_status is '{status}'")
+        _require_safe_id(diag, "diagnostic_code")
+    else:  # stale_reference
+        commit_str = _require_nonempty_str(commit, "knowledge_commit")
+        if not _COMMIT_SHA_RE.fullmatch(commit_str):
+            raise ContractValidationError("knowledge_commit must be a 40-char lowercase Git SHA")
+        if index_path is not None:
+            normalize_relative_path(index_path)
+        if docs is not None:
+            _validate_knowledge_documents(docs)
+        _require_safe_id(diag, "diagnostic_code")
+
     linked = data.get("linked_task")
     if linked is not None:
         linked_obj = _require_mapping(linked, "linked_task")
@@ -171,9 +210,74 @@ def validate_knowledge_reference(payload):
             _require_positive_int(linked_obj["pr_number"], "linked_task.pr_number")
         if linked_obj.get("source_commit") is not None and not _COMMIT_SHA_RE.fullmatch(str(linked_obj["source_commit"])):
             raise ContractValidationError("linked_task.source_commit must be a 40-char lowercase Git SHA")
-    status = data.get("availability_status")
-    if status not in KNOWLEDGE_AVAILABILITY:
-        raise ContractValidationError("Invalid knowledge availability_status")
+    return data
+
+
+def validate_knowledge_proposal(payload):
+    """Validate a version 1.0 knowledge-proposal contract for human-gated branch updates."""
+    data = _require_mapping(payload, "knowledge-proposal")
+    if data.get("contract_type") != "knowledge-proposal":
+        raise ContractValidationError("contract_type must be 'knowledge-proposal'")
+    if data.get("contract_version") != CONTRACT_VERSION:
+        raise ContractValidationError("contract_version must be '1.0'")
+    _require_safe_id(data.get("proposal_id"), "proposal_id")
+    repo = _require_nonempty_str(data.get("repository"), "repository")
+    if not _REPO_RE.fullmatch(repo):
+        raise ContractValidationError("repository must match owner/name")
+    branch = _require_nonempty_str(data.get("knowledge_branch"), "knowledge_branch")
+    _reject_paths_and_secrets(branch, "knowledge_branch")
+    if any(ch.isspace() for ch in branch) or ".." in branch:
+        raise ContractValidationError("knowledge_branch must not contain whitespace or '..'")
+
+    initial = data.get("initial_branch_proposal", False)
+    _require_bool(initial, "initial_branch_proposal")
+    base_commit = data.get("base_knowledge_commit")
+    if base_commit is None:
+        if not initial:
+            raise ContractValidationError("base_knowledge_commit is required unless initial_branch_proposal=True")
+    else:
+        commit_str = _require_nonempty_str(base_commit, "base_knowledge_commit")
+        if not _COMMIT_SHA_RE.fullmatch(commit_str):
+            raise ContractValidationError("base_knowledge_commit must be a 40-char lowercase Git SHA")
+
+    linked = _require_mapping(data.get("linked_task"), "linked_task")
+    _require_positive_int(linked.get("issue_number"), "linked_task.issue_number")
+    if linked.get("pr_number") is not None:
+        _require_positive_int(linked["pr_number"], "linked_task.pr_number")
+    src_commit = _require_nonempty_str(linked.get("source_commit"), "linked_task.source_commit")
+    if not _COMMIT_SHA_RE.fullmatch(src_commit):
+        raise ContractValidationError("linked_task.source_commit must be a 40-char lowercase Git SHA")
+
+    _validate_executor(data.get("proposer"))
+
+    docs = data.get("documents")
+    if not isinstance(docs, list) or not docs:
+        raise ContractValidationError("documents must be a non-empty array")
+    for index, doc in enumerate(docs):
+        entry = _require_mapping(doc, f"documents[{index}]")
+        rel = normalize_relative_path(entry.get("path"))
+        parts = rel.split("/")
+        if parts[0] in {".local", ".git"} or any(rel.lower().endswith(suffix) for suffix in _FORBIDDEN_KNOWLEDGE_SUFFIXES):
+            raise ContractValidationError(f"documents[{index}].path targets forbidden private/runtime file '{rel}'")
+        op = entry.get("operation")
+        if op not in KNOWLEDGE_OPERATIONS:
+            raise ContractValidationError(f"documents[{index}].operation must be add, update, or delete")
+        _require_sha256_prefixed(entry.get("sha256"), f"documents[{index}].sha256")
+        _require_nonnegative_int(entry.get("byte_length"), f"documents[{index}].byte_length")
+
+    evidence_refs = data.get("evidence_refs")
+    if not isinstance(evidence_refs, list) or not evidence_refs:
+        raise ContractValidationError("evidence_refs must be a non-empty array")
+    for index, item in enumerate(evidence_refs):
+        text = _require_nonempty_str(item, f"evidence_refs[{index}]", max_length=500)
+        _reject_paths_and_secrets(text, f"evidence_refs[{index}]")
+
+    summary = _require_nonempty_str(data.get("summary"), "summary", max_length=4000)
+    _reject_paths_and_secrets(summary, "summary")
+    requires_approval = _require_bool(data.get("requires_human_approval"), "requires_human_approval")
+    if not requires_approval:
+        raise ContractValidationError("knowledge-proposal requires requires_human_approval=True")
+    _require_iso_timestamp(data.get("created_at"), "created_at")
     return data
 
 
@@ -277,7 +381,21 @@ def validate_synchronization_receipt(payload):
     if data.get("contract_version") != CONTRACT_VERSION:
         raise ContractValidationError("contract_version must be '1.0'")
     _require_safe_id(data.get("sync_id"), "sync_id")
-    _require_safe_id(data.get("execution_receipt_id"), "execution_receipt_id")
+    source_kind = data.get("source_kind")
+    if source_kind not in SYNC_SOURCE_KINDS:
+        raise ContractValidationError("source_kind must be 'execution_receipt' or 'progress_intent'")
+
+    exec_receipt_id = data.get("execution_receipt_id")
+    request_id = data.get("request_id")
+    if source_kind == "execution_receipt":
+        _require_safe_id(exec_receipt_id, "execution_receipt_id")
+        if request_id is not None:
+            _require_safe_id(request_id, "request_id")
+    else:
+        if exec_receipt_id is not None:
+            raise ContractValidationError("execution_receipt_id must be null when source_kind is 'progress_intent'")
+        _require_safe_id(request_id, "request_id")
+
     _require_safe_id(data.get("operation_id"), "operation_id")
 
     target = _require_mapping(data.get("intended_target"), "intended_target")
@@ -287,10 +405,23 @@ def validate_synchronization_receipt(payload):
     _require_nonempty_str(target.get("target_kind"), "intended_target.target_kind")
     _require_positive_int(target.get("target_number"), "intended_target.target_number")
     _require_sha256_prefixed(target.get("expected_task_digest"), "intended_target.expected_task_digest")
-    _require_nonempty_str(target.get("expected_candidate_ref"), "intended_target.expected_candidate_ref")
+    cand_ref = target.get("expected_candidate_ref")
+    if source_kind == "progress_intent":
+        if cand_ref is not None:
+            raise ContractValidationError(
+                "intended_target.expected_candidate_ref must be null when source_kind is 'progress_intent'"
+            )
+    elif cand_ref is not None:
+        cand_str = _require_nonempty_str(cand_ref, "intended_target.expected_candidate_ref")
+        _reject_paths_and_secrets(cand_str, "intended_target.expected_candidate_ref")
 
-    if data.get("intended_state") not in INTENDED_STATES:
+    intended_state = data.get("intended_state")
+    if intended_state not in INTENDED_STATES:
         raise ContractValidationError("Invalid intended_state")
+    if source_kind == "progress_intent" and intended_state not in IN_FLIGHT_INTENDED_STATES:
+        raise ContractValidationError(
+            "progress_intent intended_state must be an in-flight state ('todo', 'in_progress', or 'blocked')"
+        )
     _require_sha256_prefixed(data.get("payload_digest"), "payload_digest")
     sync_status = data.get("sync_status")
     if sync_status not in SYNC_STATUSES:
