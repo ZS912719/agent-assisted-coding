@@ -230,6 +230,62 @@ class SyncCoordinator:
         superseded = self.queue.supersede_pending_intents(repository, issue_number, sync_id)
         return {"sync_id": sync_id, "operation_id": op_id, "superseded": superseded}
 
+    def _check_repository_match(self, record, now_iso):
+        receipt = record["receipt"]
+        queued_repo = receipt["intended_target"]["repository"]
+        configured_repo = self.github.repository
+        if queued_repo.lower() != configured_repo.lower():
+            receipt["sync_status"] = "conflict_stale_revision"
+            receipt["requires_human_action"] = True
+            receipt["last_checked_at"] = now_iso
+            record["next_retry_at"] = None
+            record["note"] = (
+                f"Target repository mismatch: queued '{queued_repo}' does not match configured '{configured_repo}'"
+            )
+            self.queue.put_record(record)
+            return False
+        return True
+
+    def _record_transient_reconcile_failure(self, record, error, now_dt):
+        receipt = record["receipt"]
+        record["attempt_count"] += 1
+        if record["attempt_count"] >= record["max_attempts"]:
+            receipt["sync_status"] = "ambiguous_remote"
+            receipt["requires_human_action"] = True
+            record["next_retry_at"] = None
+            record["note"] = "Exceeded max reconciliation attempts; inspect connectivity and remote state"
+        else:
+            delay = backoff_delay_seconds(record["attempt_count"])
+            record["next_retry_at"] = _iso(now_dt + timedelta(seconds=delay))
+            record["note"] = str(error)
+
+    def _is_known_earlier_confirmed(self, record, comment):
+        receipt = record["receipt"]
+        target = receipt["intended_target"]
+        comment_op = comment.get("operation_id")
+        comment_sha = comment.get("content_sha256")
+        if not comment_op or not comment_sha:
+            return False
+        for other in self.queue.list_records():
+            other_rcpt = other["receipt"]
+            if other_rcpt["sync_id"] == receipt["sync_id"]:
+                continue
+            if other_rcpt["sync_status"] != "confirmed_remote":
+                continue
+            other_target = other_rcpt["intended_target"]
+            if (
+                other_target["repository"].lower() != target["repository"].lower()
+                or other_target["target_number"] != target["target_number"]
+            ):
+                continue
+            if (
+                other_rcpt["operation_id"] == comment_op
+                and other_rcpt["payload_digest"] == comment_sha
+                and other["created_at"] <= record["created_at"]
+            ):
+                return True
+        return False
+
     def _check_target_freshness(self, receipt, observed_task_digest):
         target = receipt["intended_target"]
         if observed_task_digest != target["expected_task_digest"]:
@@ -248,6 +304,8 @@ class SyncCoordinator:
     def _reconcile_remote(self, record, allow_repost_confirmed_absent, now_dt):
         receipt = record["receipt"]
         now_iso = _iso(now_dt)
+        if not self._check_repository_match(record, now_iso):
+            return "conflict_stale_revision"
         target_number = receipt["intended_target"]["target_number"]
         try:
             remote_info = self.github.inspect_remote_progress(target_number)
@@ -256,16 +314,15 @@ class SyncCoordinator:
             if error.code == "auth_or_permission_denied":
                 receipt["sync_status"] = "auth_or_permission_denied"
                 receipt["requires_human_action"] = True
+                record["next_retry_at"] = None
                 record["note"] = str(error)
             elif error.code == "not_found":
                 receipt["sync_status"] = "conflict_stale_revision"
                 receipt["requires_human_action"] = True
+                record["next_retry_at"] = None
                 record["note"] = str(error)
             else:
-                record["attempt_count"] += 1
-                delay = backoff_delay_seconds(record["attempt_count"])
-                record["next_retry_at"] = _iso(now_dt + timedelta(seconds=delay))
-                record["note"] = str(error)
+                self._record_transient_reconcile_failure(record, error, now_dt)
             self.queue.put_record(record)
             return receipt["sync_status"]
 
@@ -276,9 +333,10 @@ class SyncCoordinator:
             if error.code == "auth_or_permission_denied":
                 receipt["sync_status"] = "auth_or_permission_denied"
                 receipt["requires_human_action"] = True
+                record["next_retry_at"] = None
+                record["note"] = str(error)
             else:
-                record["attempt_count"] += 1
-            record["note"] = str(error)
+                self._record_transient_reconcile_failure(record, error, now_dt)
             self.queue.put_record(record)
             return receipt["sync_status"]
 
@@ -339,17 +397,59 @@ class SyncCoordinator:
     def _attempt_publish(self, record, now_dt):
         receipt = record["receipt"]
         now_iso = _iso(now_dt)
+        if not self._check_repository_match(record, now_iso):
+            return "conflict_stale_revision"
         target_number = receipt["intended_target"]["target_number"]
         try:
-            task_packet = self.github.get_task(target_number)
-            stale_reason = self._check_target_freshness(receipt, task_packet["task_digest"])
+            remote_info = self.github.inspect_remote_progress(target_number)
+            stale_reason = self._check_target_freshness(receipt, remote_info["task_digest"])
             if stale_reason:
                 receipt["sync_status"] = "conflict_stale_revision"
                 receipt["requires_human_action"] = True
                 receipt["last_checked_at"] = now_iso
+                record["next_retry_at"] = None
                 record["note"] = stale_reason
                 self.queue.put_record(record)
                 return "conflict_stale_revision"
+
+            own_comments = remote_info["own_progress_comments"]
+            if len(own_comments) > 1:
+                receipt["sync_status"] = "ambiguous_remote"
+                receipt["requires_human_action"] = True
+                receipt["last_checked_at"] = now_iso
+                record["next_retry_at"] = None
+                record["note"] = "Multiple own-author progress comments found before publish"
+                self.queue.put_record(record)
+                return "ambiguous_remote"
+            if len(own_comments) == 1:
+                existing = own_comments[0]
+                if (
+                    existing.get("operation_id") == receipt["operation_id"]
+                    and existing.get("content_sha256") == receipt["payload_digest"]
+                ):
+                    receipt["sync_status"] = "confirmed_remote"
+                    receipt["requires_human_action"] = False
+                    receipt["remote_evidence"] = {
+                        "observed_comment_id": int(existing.get("comment_id") or 0),
+                        "observed_updated_at": existing.get("updated_at") or now_iso,
+                        "matched_fields": ["operation_id", "payload_digest", "target_number"],
+                    }
+                    receipt["last_checked_at"] = now_iso
+                    record["next_retry_at"] = None
+                    record["note"] = None
+                    self.queue.put_record(record)
+                    return "confirmed_remote"
+                if not self._is_known_earlier_confirmed(record, existing):
+                    receipt["sync_status"] = "conflict_stale_revision"
+                    receipt["requires_human_action"] = True
+                    receipt["last_checked_at"] = now_iso
+                    record["next_retry_at"] = None
+                    record["note"] = (
+                        "Remote Issue has a newer or external own-author progress result; "
+                        "refusing to overwrite with queued content"
+                    )
+                    self.queue.put_record(record)
+                    return "conflict_stale_revision"
 
             payload = record["payload"]
             res = self.github.report_progress(
@@ -379,6 +479,7 @@ class SyncCoordinator:
                 receipt["sync_status"] = "reconciling"
                 receipt["requires_human_action"] = False
                 record["attempt_count"] += 1
+                record["next_retry_at"] = None
                 record["note"] = str(error)
             elif error.code == "auth_or_permission_denied":
                 receipt["sync_status"] = "auth_or_permission_denied"
@@ -430,14 +531,15 @@ class SyncCoordinator:
                 continue
 
             status = receipt["sync_status"]
-            if status == "reconciling":
-                outcome = self._reconcile_remote(record, allow_repost_confirmed_absent, now_dt)
-            elif status in {"pending_sync", "unavailable_offline"}:
+            if status in {"reconciling", "pending_sync", "unavailable_offline"}:
                 next_retry = record.get("next_retry_at")
                 if next_retry is not None and now_dt < _utc_now(next_retry):
                     summary["deferred_backoff"].append(sync_id)
                     continue
-                outcome = self._attempt_publish(record, now_dt)
+                if status == "reconciling":
+                    outcome = self._reconcile_remote(record, allow_repost_confirmed_absent, now_dt)
+                else:
+                    outcome = self._attempt_publish(record, now_dt)
             else:
                 summary["human_action_required"].append(sync_id)
                 continue
@@ -518,7 +620,19 @@ class SyncCoordinator:
         now_iso = _iso(_utc_now(now))
         results = []
         for record in self.queue.list_proposals():
-            outcome = verify_proposal_against_remote(self.github.api, record["proposal"])
+            proposal = record["proposal"]
+            if proposal["repository"].lower() != self.github.repository.lower():
+                outcome = {
+                    "proposal_id": proposal["proposal_id"],
+                    "status": "conflict_stale_revision",
+                    "requires_human_action": True,
+                    "note": (
+                        f"Proposal repository '{proposal['repository']}' does not match configured "
+                        f"'{self.github.repository}'"
+                    ),
+                }
+            else:
+                outcome = verify_proposal_against_remote(self.github.api, proposal)
             record["status"] = outcome["status"]
             record["remote_check"] = outcome
             record["last_checked_at"] = now_iso

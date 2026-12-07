@@ -312,6 +312,126 @@ class SyncCoordinatorTests(unittest.TestCase):
             self.assertTrue(rec_b["receipt"]["requires_human_action"])
             self.assertGreaterEqual(len(coord.status()["human_action_required"]), 2)
 
+    def test_repository_mismatch_is_blocked_without_remote_write(self):
+        api = FakeSyncAPI(repo="other/repo")
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            store = SyncQueueStore(tmp_path / "sync")
+            wrong_tools = CollaborationTools("other/repo", api=api, allow_writes=True)
+            coord = SyncCoordinator(store, wrong_tools)
+
+            queued = coord.enqueue_progress_intent(
+                "req-repo-1",
+                "owner/repo",
+                12,
+                api.task_digest(),
+                "in_progress",
+                "w1",
+                "d1",
+                "Should not publish to other/repo",
+            )
+            res = coord.sync_once()
+            self.assertEqual(res["human_action_required"], [queued["sync_id"]])
+            self.assertEqual(len(api.writes), 0)
+            rec = store.get_record(queued["sync_id"])
+            self.assertEqual(rec["receipt"]["sync_status"], "conflict_stale_revision")
+            self.assertTrue(rec["receipt"]["requires_human_action"])
+
+            # Also blocks reconciling items targeting a different repository
+            rec["receipt"]["sync_status"] = "reconciling"
+            rec["receipt"]["requires_human_action"] = False
+            store.put_record(rec)
+            res2 = coord.sync_once()
+            self.assertEqual(res2["human_action_required"], [queued["sync_id"]])
+            self.assertEqual(store.get_record(queued["sync_id"])["receipt"]["sync_status"], "conflict_stale_revision")
+
+    def test_stale_queued_intent_does_not_overwrite_newer_remote_result(self):
+        api = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            store = SyncQueueStore(tmp_path / "sync")
+            tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+
+            # 1. Queue an older in_progress intent while offline
+            t0 = datetime(2026, 12, 7, 12, 0, 0, tzinfo=timezone.utc)
+            old_intent = coord.enqueue_progress_intent(
+                "req-old-1",
+                "owner/repo",
+                12,
+                api.task_digest(),
+                "in_progress",
+                "w1",
+                "d1",
+                "Old in-progress update",
+                now=t0,
+            )
+
+            # 2. Independently publish a newer 'done' result remotely with another operation_id
+            tools.report_progress(12, "done", "w1", "d1", "Finished externally", operation_id="op-external-done")
+            self.assertEqual(len(api.writes), 1)
+
+            # 3. Processing old_intent must refuse overwriting the newer remote result
+            res = coord.sync_once(now=t0 + timedelta(seconds=5))
+            self.assertEqual(res["human_action_required"], [old_intent["sync_id"]])
+            self.assertEqual(len(api.writes), 1)
+            rec = store.get_record(old_intent["sync_id"])
+            self.assertEqual(rec["receipt"]["sync_status"], "conflict_stale_revision")
+            self.assertTrue(rec["receipt"]["requires_human_action"])
+            self.assertIn("Finished externally", api.comments[0]["body"])
+
+            # 4. Ordered progression within the same queue still PATCHes cleanly
+            api2 = FakeSyncAPI()
+            store2 = SyncQueueStore(tmp_path / "sync2")
+            coord2 = SyncCoordinator(store2, CollaborationTools("owner/repo", api=api2, allow_writes=True))
+            first = coord2.enqueue_progress_intent(
+                "req-seq", "owner/repo", 12, api2.task_digest(), "in_progress", "w1", "d1", "Step 1", now=t0
+            )
+            self.assertEqual(coord2.sync_once(now=t0)["confirmed_remote"], [first["sync_id"]])
+            handoff2 = tmp_path / "handoff2"
+            _write_exec_receipt(handoff2, "exec-seq-2", "req-seq", 12, api2.task_digest())
+            second_id = coord2.ingest_handoff_dir(handoff2, now=t0 + timedelta(seconds=10))["ingested"][0]
+            self.assertEqual(coord2.sync_once(now=t0 + timedelta(seconds=15))["confirmed_remote"], [second_id])
+            self.assertEqual([w[0] for w in api2.writes], ["POST", "PATCH"])
+
+    def test_reconciling_honors_backoff_and_escalates_at_max_attempts(self):
+        api = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            handoff = tmp_path / "handoff"
+            _write_exec_receipt(handoff, "exec-rec-bound", "req-rec-bound", 12, api.task_digest())
+            store = SyncQueueStore(tmp_path / "sync")
+            coord = SyncCoordinator(store, CollaborationTools("owner/repo", api=api, allow_writes=True))
+            sync_id = coord.ingest_handoff_dir(handoff)["ingested"][0]
+
+            t0 = datetime(2026, 12, 7, 13, 0, 0, tzinfo=timezone.utc)
+            api.mode = "timeout_after_write"
+            self.assertEqual(coord.sync_once(now=t0)["reconciling"], [sync_id])
+            self.assertEqual(store.get_record(sync_id)["attempt_count"], 1)
+
+            # Switch offline and repeatedly call sync_once at same t0 -> backoff defers after first read failure
+            api.mode = "offline"
+            res_fail_1 = coord.sync_once(now=t0)
+            self.assertEqual(res_fail_1["reconciling"], [sync_id])
+            self.assertEqual(store.get_record(sync_id)["attempt_count"], 2)
+
+            res_deferred = coord.sync_once(now=t0)
+            self.assertEqual(res_deferred["deferred_backoff"], [sync_id])
+            self.assertEqual(store.get_record(sync_id)["attempt_count"], 2)
+
+            # Advance clock past backoff until max_attempts (10) -> escalates to ambiguous_remote
+            cur = t0
+            for _ in range(20):
+                cur += timedelta(minutes=15)
+                coord.sync_once(now=cur)
+                rec = store.get_record(sync_id)
+                if rec["receipt"]["requires_human_action"]:
+                    break
+            rec = store.get_record(sync_id)
+            self.assertEqual(rec["attempt_count"], rec["max_attempts"])
+            self.assertEqual(rec["receipt"]["sync_status"], "ambiguous_remote")
+            self.assertTrue(rec["receipt"]["requires_human_action"])
+
 
 if __name__ == "__main__":
     unittest.main()
