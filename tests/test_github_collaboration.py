@@ -173,6 +173,14 @@ class SimulatedGitHubAPI:
         raise AssertionError(f"Unexpected {method} path: {path}")
 
 
+def _short_temp_dir():
+    if os.name == "nt" and len(tempfile.gettempdir()) > 55:
+        base = ROOT / ".local" / "t"
+        base.mkdir(parents=True, exist_ok=True)
+        return tempfile.TemporaryDirectory(dir=base)
+    return tempfile.TemporaryDirectory()
+
+
 class GitHubCollaborationTests(unittest.TestCase):
     def test_ast_has_zero_forbidden_imports_or_process_calls(self):
         pkg_dir = GITHUB_SRC / "agent_knowledge_github"
@@ -257,7 +265,7 @@ class GitHubCollaborationTests(unittest.TestCase):
 
     def test_standalone_prefix_install_without_git_or_local_package(self):
         base_python = getattr(sys, "_base_executable", sys.executable)
-        with tempfile.TemporaryDirectory() as tmp:
+        with _short_temp_dir() as tmp:
             tmp_path = Path(tmp)
             prefix = tmp_path / "prefix"
             env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}

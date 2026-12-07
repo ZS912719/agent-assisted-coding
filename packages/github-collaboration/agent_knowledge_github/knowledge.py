@@ -220,9 +220,22 @@ def fetch_knowledge_reference(
             if rel not in selected_paths:
                 selected_paths.append(rel)
     else:
+        missing_indexed = []
         for rel in parse_context_index_paths(index_text):
-            if rel in tree_entries and rel not in selected_paths:
+            if rel not in tree_entries:
+                missing_indexed.append(rel)
+            elif rel not in selected_paths:
                 selected_paths.append(rel)
+        if missing_indexed:
+            return _unresolved_reference(
+                repo,
+                branch,
+                "stale_reference",
+                "missing_indexed_document",
+                linked_task=linked_task,
+                pinned_commit=commit,
+                context_index_path=index_rel,
+            )
 
     if len(selected_paths) > _MAX_DOCUMENTS:
         raise ValueError("Knowledge packet exceeds document limit; pass explicit document_paths")

@@ -204,6 +204,19 @@ class KnowledgeBranchTests(unittest.TestCase):
             self.assertEqual(conflict_res[0]["status"], "conflict_stale_revision")
             self.assertTrue(conflict_res[0]["requires_human_action"])
 
+    def test_missing_indexed_document_surfaces_stale_reference_instead_of_resolved(self):
+        api = KnowledgeBranchAPI()
+        del api.files[api.commit_v1]["topics/Workflow.md"]
+        tools = CollaborationTools("owner/repo", api=api)
+
+        res = tools.get_knowledge_reference("team-knowledge-vault")
+        validate_knowledge_reference(res)
+        self.assertEqual(res["availability_status"], "stale_reference")
+        self.assertEqual(res["knowledge_commit"], api.commit_v1)
+        self.assertEqual(res["context_index_path"], "Context-Index.md")
+        self.assertIsNone(res["documents"])
+        self.assertEqual(res["diagnostic_code"], "missing_indexed_document")
+
 
 if __name__ == "__main__":
     unittest.main()
