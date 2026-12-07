@@ -1,0 +1,54 @@
+# Cross-device shared knowledge branch (`#13`)
+
+Cross-device shared team knowledge uses a dedicated Git branch in the same GitHub repository (alongside GitHub Issues for task assignment and Pull Requests for code delivery). Local SQLite/WAL files, mailboxes, credentials, and unreviewed local drafts are never synchronized through Git.
+
+Authoritative contracts are defined in [the two-plugin architecture specification](two-plugin-architecture.md) and [Decision 0002](decisions/0002-two-plugin-architecture.md).
+
+---
+
+## 1. Branch naming, layout, and commit-pinned references
+
+- **Configured branch convention**: `team-knowledge-vault` is the standard branch name convention (matching the repository's existing local knowledge-vault branch) and remains explicitly configurable via `--knowledge_branch` / `knowledge_branch` so workflows never hardcode or auto-create a remote branch.
+- **Branch layout**:
+  - `Context-Index.md`: top-level navigation index linking topic files with relative Markdown links.
+  - `topics/*.md`: reviewed topic notes indexed by heading.
+  - Optional `evidence/*.json` or supporting Markdown linked from `Context-Index.md`.
+- **Immutable pinning (`knowledge-reference` `1.0`)**:
+  - `CollaborationTools.get_knowledge_reference(knowledge_branch, ...)` resolves the branch commit SHA via process-free GitHub REST APIs (`github_api_process_free`) and computes `{path, sha256, byte_length}` for `Context-Index.md` and referenced topic documents.
+  - `CollaborationTools.read_knowledge_document(knowledge_commit, path, expected_sha256=...)` strictly requires a 40-char lowercase commit SHA and verifies `sha256` integrity when provided.
+  - `linked_task` binds `{issue_number, pr_number, source_commit}` to the exact `knowledge_commit`.
+
+---
+
+## 2. Explicit failure handling & non-fabrication
+
+When the configured branch is missing, inaccessible, unreachable, or has moved past a `pinned_commit`, `get_knowledge_reference` returns a validated `knowledge-reference` (`1.0`) failure packet with a non-empty machine-readable `diagnostic_code` and **never** fabricates an empty `resolved` response:
+
+| `availability_status` | `knowledge_commit` | `documents` | `diagnostic_code` |
+| --- | --- | --- | --- |
+| `branch_missing` | `null` | `null` | `github_branch_not_found` |
+| `access_denied` | `null` | `null` | `github_access_denied` |
+| `unavailable_offline` | `null` | `null` | `github_unavailable_offline` |
+| `stale_reference` | Stale or pinned 40-char SHA | `null` | `knowledge_branch_advanced` or `missing_indexed_document` |
+
+Dangling relative Markdown links inside `Context-Index.md` (referencing files absent from the resolved commit tree) surface explicitly as `availability_status: "stale_reference"` with `diagnostic_code: "missing_indexed_document"` instead of silently returning `resolved`.
+
+---
+
+## 3. Human-gated proposals & conflict policy
+
+Updates to the shared knowledge branch follow `knowledge-proposal` (`1.0`):
+- **Explicit human approval gate**: `requires_human_approval` MUST be `true`; unreviewed local drafts or `.local/` / `.sqlite` / `-wal` / `-shm` / `.env` paths are rejected by schema validation.
+- **No silent branch creation, auto-merge, or force-push**: `initial_branch_proposal` defaults to `false`; `base_knowledge_commit` is required for updates.
+- **Compare-and-swap conflict check**: `verify_proposal_against_remote` (and `ak-sync check-proposals` after an outage) compares `base_knowledge_commit` against the remote branch tip and surfaces `conflict_stale_revision` (`requires_human_action: true`) if the branch moved concurrently.
+- **Coexistence with legacy local knowledge**: `service.py` / `knowledge.py` in `local-execution` remain local-only compatibility modes and are never implicitly uploaded to the remote knowledge branch.
+
+---
+
+## 4. Validation summary
+
+### What this proves
+- Simulated GitHub branch tests with process-call guards confirm two isolated `CollaborationTools` instances without local Git or SQLite retrieve identical `knowledge_commit` SHA-256 document digests, detect digest tampering, surface all four failure modes explicitly, and enforce `knowledge-proposal` (`1.0`) approval and stale-conflict gates across offline queueing and reconnect.
+
+### What this does NOT prove
+- Mocked branch/API tests do not prove live remote branch creation, multi-account GitHub push/PR review permissions, content accuracy, or real two-device retrieval against a hosted GitHub repository (tracked in [two-plugin acceptance](two-plugin-acceptance.md)).

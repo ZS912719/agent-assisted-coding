@@ -4,27 +4,31 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-knowledge"
-version = "0.1.0"
+version = "0.2.0"
 description = "Versioned knowledge and collaboration for humans and agents"
 requires-python = ">=3.12"
 dependencies = []
 
 [project.optional-dependencies]
 postgres = ["psycopg[binary]>=3.2,<4"]
-test = ["pytest>=8,<10", "PyYAML>=6,<7"]
+test = ["pytest>=8,<10", "PyYAML>=6,<7", "setuptools>=68"]
 
 [project.scripts]
 ak = "agent_knowledge.cli:main"
-ak-coordinate = "agent_knowledge.coordinator:main"
-ak-schedule = "agent_knowledge.scheduler:main"
-ak-github = "agent_knowledge.github_tasks:main"
+ak-local = "agent_knowledge_local.cli:main"
+ak-coordinate = "agent_knowledge._compat:coordinate_main"
+ak-schedule = "agent_knowledge._compat:schedule_main"
+ak-github = "agent_knowledge_github.cli:main"
+ak-sync = "agent_knowledge_sync.cli:main"
 ak-overlap = "agent_knowledge.overlap:main"
 
 [tool.setuptools.packages.find]
+where = [".", "packages/shared-contracts", "packages/local-execution", "packages/github-collaboration", "packages/sync-coordinator"]
 include = ["agent_knowledge*"]
 
 [tool.setuptools.package-data]
 agent_knowledge = ["remote_probe.cjs"]
+agent_knowledge_local = ["remote_probe.cjs"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

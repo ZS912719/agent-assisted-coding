@@ -411,3 +411,203 @@ Update `agent_knowledge/github_ci.py`, `.github/workflows/feature-overlap.yml` (
 `.github/workflows/github-first-checks.yml`, `examples/overlap-*.json`, client-agnostic onboarding
 prompt `docs/prompts/github-onboarding.md`, `tests/npm-package.test.cjs`, GitHub-first docs, and
 unit/CI/report tests.
+
+## Define the two-plugin architecture and handoff contracts — 2026-12-04
+
+Request (Issue #9): Inspect Issue #9, verify remote status and open PRs/Issues, clarify open
+boundaries with the user before writing files, and implement the architecture and handoff contract
+documentation on a new local branch without modifying runtime code, local client configs, or
+remote state, then post the user's supplementary decisions and delivery summary on Issue #9.
+
+Confirmed user decisions:
+1. Split into independent repository subpackages (`shared-contracts`, `local-execution`,
+   `github-collaboration`, and decoupled `sync-coordinator`) installable on demand; keep
+   `shared-contracts` strictly limited to pure versioned contracts, validators, error types,
+   canonical digests, and the process/storage-free stdio MCP framing layer (`serve_client`).
+2. Add independent plugin/coordinator entry points (`ak-local`, `ak-github`, `ak-sync`, plus
+   separate MCP servers) and mark merged legacy entry points (`ak`, `ak-coordinate`, `ak-schedule`,
+   `ak-overlap`, legacy `ak github`) as `deprecated` with a phased removal plan finalized in
+   #10/#11; keep existing `.local/` SQLite/mailbox state read-only compatible with manual-only
+   migration.
+3. Host automatic reconnect and remote-state reconciliation in a dedicated third component
+   (`sync-coordinator`) that reads local execution receipts unidirectionally and calls
+   `github-collaboration` APIs unidirectionally without reversing the zero-process boundary.
+4. Keep existing local knowledge approval/publication (`service.py`, `knowledge.py`) and the
+   separate read-only HTTPS endpoint (`remote.py`) in `local-execution` as a compatibility mode
+   alongside the dedicated cross-device knowledge branch (#13); retiring `remote.py` stays deferred.
+5. Express the four `1.0` contracts (`execution-request`, `execution-receipt`,
+   `synchronization-receipt`, `knowledge-reference`) with abstract field specifications and
+   storage-agnostic JSON examples; implement on a local branch without pushing or opening/merging PRs.
+
+Approach: Create branch `docs/two-plugin-architecture` from `main` (`2567058`). Author
+[Decision 0002](decisions/0002-two-plugin-architecture.md) and
+[the two-plugin architecture specification](two-plugin-architecture.md) covering the capability
+matrix, allowed/forbidden dependency audit (flagging `subprocess.run` git calls in
+`agent_knowledge/github_tasks.py` for #11 extraction), outage/reconciliation flow, four `1.0`
+contracts, install/permission boundaries, and open decisions carried forward to #10–#14. Update
+[the capability index](capabilities.md), [GitHub-first workflow](github-first.md), and `README.md`
+with relative links only, preserving Direct DeepSeek API overlap review as a separate concern.
+
+Result: Committed `153a808` (ADR and architecture spec) and `f09820e` (README and indexes) on local
+branch `docs/two-plugin-architecture`. Verification: `npm.cmd test` 5/5 passed; `npm.cmd run
+test:package` 1/1 passed; `context_snapshot('.')` returned revision `f09820e9b902aadfef78e2d57143bb46c94a7bef`
+with all 5 expected context files (17,120 chars, `missing: []`); `git diff --check main`,
+relative-link validation (`broken_links: []`), and absolute-path scan passed. Global Python lacks
+`pytest`, so Python `pytest` suites were not run in this environment. No runtime code, `.local/`
+state, client configs, remote branches, or PRs were modified.
+
+Acceptance-review revision (2026-12-07): Addressed all findings from Issue #9 acceptance review
+while leaving `feat/local-execution-plugin` (#10) untouched:
+- Finding 1 (Option 1A): Added conditional required/null rules, a `diagnostic_code` field, an
+  availability-status field matrix, and an unresolved `branch_missing` JSON example to
+  `knowledge-reference` (`1.0`) in `docs/two-plugin-architecture.md` (`32e8a57`).
+- Finding 2 (Option 2A): Added `source_kind` (`execution_receipt` | `progress_intent`) and
+  conditional `execution_receipt_id` / `request_id` / nullable `expected_candidate_ref` bindings
+  plus an in-flight `in_progress` `progress_intent` JSON example to `synchronization-receipt`
+  (`1.0`) in `docs/two-plugin-architecture.md` (`32e8a57`).
+- Finding 3: Added `docs/two-plugin-architecture.md` to `package.json` `files` and verified
+  relative Markdown links from the offline-installed archive in `tests/npm-package.test.cjs`
+  (`d760833`).
+- Minor: Removed the trailing blank line at EOF in `docs/implementation-prompts.md` and corrected the
+  validation record. Rerun checks (`npm.cmd pack --dry-run --json --ignore-scripts --cache .local/npm-cache`
+  with 62 entries, `npm.cmd test` 5/5 passed, `npm.cmd run test:package` 1/1 passed,
+  `context_snapshot('.')` 17,120 chars / `missing: []`) confirmed packaging and link integrity;
+  Python 3.14.10 runs in the sandbox without `pytest`, so `pytest` suites were not run.
+
+## Isolate the local execution MCP plugin and retain local mailboxes — 2026-12-06
+
+Request (Issue #10): Check Issue #10, verify remote state and duplicate work, clarify open decisions
+with the user before writing code, branch locally from `docs/two-plugin-architecture` (`1a62cab`)
+into `feat/local-execution-plugin` without pushing or opening/merging a PR, post and update an
+execution-assignment/progress comment on Issue #10, retain all five clients (`codex`, `claude`,
+`deepseek`, `antigravity`, `opencode`), extend `settings.py`'s Tk GUI with a Human Reconciliation
+tab alongside CLI reconciliation, keep legacy `.local/` state read-only compatible with explicit
+manual migration, and deprecate legacy merged entry points (`0.2.0` -> `1.0.0`).
+
+Approach:
+1. Extract `packages/shared-contracts` (`agent-knowledge-contracts`) with pure Python 3.12+ stdlib
+   v1 contract schemas/validators (`execution-request`, `execution-receipt`,
+   `synchronization-receipt`, `knowledge-reference`), domain errors, canonical digests, and stdio
+   MCP framing (`serve_client`).
+2. Extract `packages/local-execution` (`agent-knowledge-local`, entry point `ak-local`) retaining
+   mailboxes, foreground adapters, scheduler, legacy knowledge (`service.py`, `knowledge.py`), and
+   read-only HTTPS (`remote.py`), while converting `agent_knowledge/` local modules into live
+   `sys.modules` compatibility shims emitting `DeprecationWarning` on `ak`, `ak-coordinate`,
+   `ak-schedule`, and `ak github`.
+3. Add `adapters.py` `write_mode` (`read_only` / `scoped_write`) invocation contracts,
+   `receipts.py` (`ReceiptStore`), and `executor.py` (`LocalExecutor`) enforcing `base_commit`,
+   `allowed_paths`, pre-launch uncertain-execution replay locks, and offline `execution-receipt`
+   (`1.0`) persistence/export.
+4. Add `legacy.py` (strict `?mode=ro` inspection and verbatim manual migration), `reconcile.py`
+   (`ReconcileService`), extended `settings.py` Tk GUI (`Unattended Scheduling` + `Human
+   Reconciliation` tabs), `LocalExecutionMcpClient` (30 tools), `ak-local` CLI (`cli.py`), and
+   `bin/ak-local.cjs`.
+
+Result: Implemented across focused commits on local branch `feat/local-execution-plugin`. AST
+audits confirm zero forbidden imports in `packages/shared-contracts/` and zero collaboration/root
+imports in `packages/local-execution/`. Offline prefix installation activates `ak-local` without
+`agent_knowledge` or `GH_TOKEN`. Verification: `test_shared_contracts.py` (4/4),
+`test_local_execution.py` (9/9, including stub-agent scoped-write/out-of-bounds/timeout/replay
+blocking, outage scheduler continuity, legacy read-only inspect/migrate, and Tk GUI reconciliation),
+`test_client_schema.py` (2/2), `npm.cmd test` (5/5), and `npm.cmd run test:package` (1/1) passed.
+Global Python lacks `pytest`, so legacy pytest-only test files were not re-run in this environment.
+No branches were pushed, no PR was opened, and no existing `.local/` databases or client configs
+were modified.
+
+## Complete the two-plugin split, sync-coordinator, knowledge branch, and acceptance (#11–#14) — 2026-12-07
+
+Request (Issues #11–#14): Implement `github-collaboration` (`ak-github`) without local process
+control, `sync-coordinator` (`ak-sync`) for offline queueing and reconnect reconciliation, dedicated
+knowledge-branch retrieval/proposal contracts, and two-plugin acceptance verification on a local
+branch without pushing or merging PRs, and document every self-decided code boundary and build
+direction on Issues #11–#14.
+
+Approach:
+1. Merge #9 review fixes (`cdd37e1`) with #10 (`2b1a89f`) on `feat/two-plugin-completion` and align
+   `shared-contracts` (`validate_knowledge_reference` conditional matrix, `validate_synchronization_receipt`
+   `source_kind`, and `validate_knowledge_proposal`).
+2. Relocate local Git helpers to `agent_knowledge/_git_local.py` and extract `packages/github-collaboration`
+   (`agent-knowledge-github`, `ak-github`, `bin/ak-github.cjs`) using pure Python stdlib HTTPS,
+   zero local process calls, stateless defaults (`--receipts-dir` opt-in), 7/8 MCP tools, and
+   `agent_knowledge.github_tasks` compat wrapping (`4/5` legacy tools, `0.2.0 -> 1.0.0` deprecation).
+3. Extract `packages/sync-coordinator` (`agent-knowledge-sync`, `ak-sync`, `bin/ak-sync.cjs`) with
+   atomic `temp + fsync + os.replace` JSON queues, `[30, 60, 120, 300, 600]`s backoff,
+   `progress_intent` coalescing, automatic GET reconciliation (`0` duplicate writes on confirmed
+   match), conservative `confirmed-absent` parking, stale revision/PR drift detection, `401/403` vs.
+   outage/rate-limit handling, and `uncertain_execution` replay locks.
+4. Verify commit-pinned knowledge-branch retrieval (`team-knowledge-vault` convention, explicit
+   non-`resolved` failures, `knowledge-proposal` `1.0` approval & compare-and-swap conflict gates)
+   and end-to-end two-plugin acceptance (`tests/test_two_plugin_acceptance.py`), plus docs, local
+   knowledge vault updates, and structured Issue #11–#14 comments.
+
+Result: Verified via `.venv` (`119 passed in 155.62s` across contracts, local execution, GitHub
+collaboration, sync coordinator, knowledge branch, two-plugin acceptance, schemas, CI, overlap, and
+adapters), `npm.cmd test` (`5/5 passed`), and `npm.cmd run test:package` (`1/1 passed`). Real
+two-device multi-account runs, paid provider calls, and remote branch pushes were not performed.
+
+## Fix acceptance-review findings across #10, #12, #13, and #14 — 2026-12-07
+
+Request (#10, #12, #13, #14): Fix all acceptance-review defects from the 2026-12-07 review:
+materialize interrupted `execution_attempt` records to block replay and surface them for
+reconciliation (#10); enforce target repository matching, pre-publish own-author remote conflict
+detection, and `reconciling` backoff/retry ceiling (#12); surface dangling `Context-Index.md`
+links as `stale_reference` (`missing_indexed_document`) instead of `resolved` (#13); add
+short-temp Windows prefix guards and end-to-end acceptance regressions (#14); update docs, local
+progress, local vault, Issue #10/#12/#13/#14 comments, and push `feat/two-plugin-completion`.
+
+Approach & Result: Implemented in `7411ef3` (#10), `a522d67` (#12), `6076c8d` (#13), and
+`e4d8b7b` (#14). Verified via `.venv`: `#9–#14` two-plugin suites **34 passed in 75.36s**, legacy
+compatibility suites **91 passed in 65.26s**, `npm.cmd test` **5/5 passed**, and
+`npm.cmd run test:package` **1/1 passed**. Live two-device runs across physical hosts remain unrun.
+
+## Fix acceptance re-review findings for #10, #12, and #14 — 2026-12-07
+
+Request (#10, #12, #14): Inspect the second-round acceptance-review comments on GitHub Issues `#10`,
+`#12`, and `#14` and fix the remaining blocking issues: preserve live `execution_attempt` runs
+against concurrent reconciliation/export/task startup (#10); enforce monotonic queue causal
+ordering and forbid same-second `progress_intent` overwrites of confirmed completions (#12); and
+isolate `pip install` build `TEMP`/`TMP` inside short directories on Windows plus add end-to-end
+regressions (#14). Re-run all tests, update documentation, local progress, and local knowledge vault,
+push `feat/two-plugin-completion`, and post English follow-up comments on `#10`, `#12`, and `#14`.
+
+Approach & Result: Implemented in `26c5409` (#10), `337bbf2` (#12), and `5e810c7` (#14). Verified via
+`.venv` (`Python 3.14.10`): `#9–#14` suites **37 passed, 2 subtests passed in 106.16s**, simulated
+deep (>120-char) Windows `TEMP`/`TMP` prefix-install suite **3 passed in 84.52s**, legacy
+compatibility suite **91 passed in 91.31s**, `npm.cmd test` **5/5 passed**, and `npm.cmd run
+test:package` **1/1 passed**. Live physical two-device runs remain unrun.
+
+## Serialize simultaneous local attempt reservation and stage clean prefix installs (#10, #14) — 2026-12-07
+
+Request (#10, #14): Inspect the remaining acceptance re-review comments on `#10` and `#14` (after
+`#12` closure): eliminate the simultaneous check-before-reservation race in `LocalExecutor.execute()`
+by combining duplicate/replay checks and `execution_attempt` reservation into one serialized lock
+(#10), stage clean package copies for isolated `pip install` prefix tests so existing `build/`
+artifacts cannot collide (`WinError 5` / `183`) and no `build/` folders are left in `packages/`
+(#14), add two-thread barrier regressions, re-verify in one clean combined run, update docs and
+local vault, push `feat/two-plugin-completion`, and comment on `#10` and `#14`.
+
+Approach & Result: Implemented in `2779cce` (#10) and `e19af7a` (#14). Verified in a single clean
+default-environment run via `.venv`: `#9–#14` combined suites **38 passed, 2 subtests passed in
+133.33s** (zero `packages/*/build` artifacts produced), legacy suites **91 passed in 105.66s**,
+`npm.cmd test` **5/5 passed (14.42s)**, and `npm.cmd run test:package` **1/1 passed (76.16s)**. Live
+physical two-device acceptance remains unrun.
+
+## Refresh the implemented plugin overview and repository description — 2026-12-08
+
+Request: Commit and push authorized changes, update the English README and GitHub repository description, and bring installation, startup, architecture and technology guidance in line with the accepted two-plugin implementation. Work on `feat/two-plugin-completion`, leave `.specstory/` untracked, retain the pending real two-device acceptance boundary in #14, update task logs, and do not modify runtime code or merge main.
+
+Approach: Fetch and compare origin before editing; confirm the existing implementation at `dba556d` is already pushed. Trace package dependencies, CLI parsers, launchers and acceptance evidence. Replace planned-extraction wording, add independent installation/startup examples, show receipt-file handoff separately from implementation dependencies, and synchronize the concise GitHub repository description. Record validation and publication outcomes in `AI_LOG.md`.
+
+Result: Updated the README and verified the new remote description. README link/path checks, three CLI discovery/status smoke checks, `git diff --check`, npm launcher tests (5/5) and the offline installed-archive test (1/1, including documentation links) passed. Added the English task log `AI_LOG.md` and updated ignored Chinese local progress. No runtime code, model calls, knowledge publication, `.specstory/` staging or main merge was included.
+
+## Fix clean CI build prerequisites and merge after checks pass — 2026-12-08
+
+Request: Merge `feat/two-plugin-completion` into `main`. After PR #15 exposed three offline installation failures on both hosted operating systems, the user explicitly authorized a minimal CI dependency fix, a push to the same PR, and merging only after Linux/Windows checks pass. Preserve the independent commits and the outstanding #14 real two-device acceptance limitation.
+
+Approach: Trace the workflow's `pip install -e ".[test]"` and the three subprocess prefix-install tests using `--no-build-isolation`. Add the existing build-backend requirement `setuptools>=68` to the optional test extra so fresh Python 3.12 runners have it outside pip's isolated root-build environment. Keep runtime dependencies, test assertions, permissions and model-call behavior unchanged; update README prerequisites and task logs, run focused local checks, then record hosted outcomes in PR #15 before merging.
+
+Local result: Added the backend to the test extra; metadata inspection, `git diff --check`, the three independent installation tests and `tests/test_github_ci.py` passed (11 tests). Hosted Linux/Windows results are tracked in PR #15; merge remains conditional on their success and #14 remains open for real two-device acceptance.
+
+Follow-up: Hosted rerun `47942704424` installed setuptools but showed the aggregate editable package leaking through the base interpreter into three negative-import probes. Create a dedicated test virtual environment in the cross-platform workflow and export its script path through `GITHUB_PATH` before installing the test extra. Keep the existing probes and all assertions unchanged; verify the embedded setup step locally and require both hosted jobs to pass before merging.
+
+Follow-up local result: Executed the workflow's setup script in a temporary workspace; verified virtual-environment creation, the `GITHUB_PATH` entry and absence of the aggregate application. All 8 CI configuration tests and the diff check passed. Hosted rerun results are recorded in PR #15.

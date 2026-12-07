@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-knowledge-sync"
+version = "0.2.0"
+description = "Decoupled offline receipt queue and reconnect reconciliation coordinator for Agent Knowledge"
+requires-python = ">=3.12"
+dependencies = [
+  "agent-knowledge-contracts>=0.2.0,<0.3.0",
+  "agent-knowledge-github>=0.2.0,<0.3.0",
+]
+
+[project.scripts]
+ak-sync = "agent_knowledge_sync.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["agent_knowledge_sync*"]

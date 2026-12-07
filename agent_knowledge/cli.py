@@ -6,6 +6,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
+from ._compat import warn_deprecated
 from .backup import backup, restore
 from .client import Client, OPERATOR_METHODS
 from .errors import KnowledgeError
@@ -20,8 +21,10 @@ def main(argv=None):
             stream.reconfigure(encoding="utf-8")
     values = list(sys.argv[1:] if argv is None else argv)
     if values[:1] == ["github"]:
+        warn_deprecated("ak github", "ak-github")
         from .github_tasks import main as github_main
         return github_main(values[1:])
+    warn_deprecated("ak", "ak-local")
     parser = argparse.ArgumentParser(prog="ak")
     parser.add_argument("--state", default=".local/state.sqlite", help="SQLite file or PostgreSQL DSN (prefer AK_DATABASE_URL environment variable for secrets)")
     parser.add_argument("--agent-id", help="Stable local agent routing ID; defaults to AK_AGENT_ID (not authentication)")

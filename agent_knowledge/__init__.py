@@ -1,3 +1,7 @@
-"""Shared knowledge application services."""
+"""Shared knowledge application services and compatibility facade."""
 
-__version__ = "0.1.0"
+from ._compat import bootstrap_subpackages
+
+bootstrap_subpackages()
+
+__version__ = "0.2.0"

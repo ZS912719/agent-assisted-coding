@@ -9,6 +9,9 @@ const { findPython, invocation } = require("../bin/runtime.cjs");
 
 const root = path.resolve(__dirname, "..");
 const launcher = path.join(root, "bin", "ak.cjs");
+const localLauncher = path.join(root, "bin", "ak-local.cjs");
+const githubLauncher = path.join(root, "bin", "ak-github.cjs");
+const syncLauncher = path.join(root, "bin", "ak-sync.cjs");
 
 test("discovery rejects old versions and falls back after unavailable launchers", () => {
   const calls = [];
@@ -89,6 +92,47 @@ test("real CLI and MCP work outside the source directory with inherited stdio", 
     assert.ok(fs.existsSync(path.join(workspace, "state.sqlite")));
     const bad = spawnSync(process.execPath, [launcher, "unknown-command"], options);
     assert.equal(bad.status, 2, bad.stderr);
+
+    const localHelp = spawnSync(process.execPath, [localLauncher, "--help"], options);
+    assert.equal(localHelp.status, 0, localHelp.stderr);
+    assert.match(localHelp.stdout, /usage: ak-local/);
+    const localMcp = spawnSync(process.execPath, [localLauncher, "--state", "local.sqlite", "mcp"], {
+      ...options, input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
+    });
+    assert.equal(localMcp.status, 0, localMcp.stderr);
+    assert.equal(localMcp.stderr, "");
+    const localReplies = localMcp.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(localReplies[0].result.serverInfo.name, "agent-knowledge-local");
+    const localNames = localReplies[1].result.tools.map((tool) => tool.name);
+    assert.ok(localNames.includes("list_execution_receipts"));
+    assert.ok(localNames.includes("get_execution_receipt"));
+    assert.ok(!localNames.includes("report_progress"));
+
+    const ghCheck = spawnSync(process.execPath, [githubLauncher, "--check-runtime"], options);
+    assert.equal(ghCheck.status, 0, ghCheck.stderr);
+    assert.match(ghCheck.stderr, /GitHub collaboration runtime ready/);
+    const ghHelp = spawnSync(process.execPath, [githubLauncher, "--help"], options);
+    assert.equal(ghHelp.status, 0, ghHelp.stderr);
+    assert.match(ghHelp.stdout, /usage: ak-github/);
+    const ghMcp = spawnSync(process.execPath, [githubLauncher, "--repo", "owner/repo", "mcp"], {
+      ...options, input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
+    });
+    assert.equal(ghMcp.status, 0, ghMcp.stderr);
+    assert.equal(ghMcp.stderr, "");
+    const ghReplies = ghMcp.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
+    assert.equal(ghReplies[0].result.serverInfo.name, "agent-knowledge-github");
+    const ghNames = ghReplies[1].result.tools.map((tool) => tool.name);
+    assert.equal(ghNames.length, 7);
+    assert.ok(ghNames.includes("get_knowledge_reference"));
+    assert.ok(!ghNames.includes("report_progress"));
+    assert.ok(!fs.existsSync(path.join(workspace, ".local")));
+
+    const syncCheck = spawnSync(process.execPath, [syncLauncher, "--check-runtime"], options);
+    assert.equal(syncCheck.status, 0, syncCheck.stderr);
+    assert.match(syncCheck.stderr, /Sync coordinator runtime ready/);
+    const syncHelp = spawnSync(process.execPath, [syncLauncher, "--help"], options);
+    assert.equal(syncHelp.status, 0, syncHelp.stderr);
+    assert.match(syncHelp.stdout, /usage: ak-sync/);
   } finally {
     fs.rmSync(workspace, { recursive: true, force: true });
   }

@@ -31,10 +31,22 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      - name: Create isolated test environment
+        shell: python
+        run: |
+          import os
+          from pathlib import Path
+          import venv
+
+          environment = Path(".venv")
+          venv.EnvBuilder(with_pip=True).create(environment)
+          scripts = environment / ("Scripts" if os.name == "nt" else "bin")
+          with open(os.environ["GITHUB_PATH"], "a", encoding="utf-8") as path_file:
+              path_file.write(str(scripts.resolve()) + "\n")
       - name: Install test dependencies
         run: python -m pip install -e ".[test]"
       - name: Check GitHub, overlap review, and adapter boundaries without model calls
-        run: python -m pytest -q tests/test_github_tasks.py tests/test_github_ci.py tests/test_overlap.py tests/test_overlap_report.py tests/test_adapters.py
+        run: python -m pytest -q tests/test_shared_contracts.py tests/test_local_execution.py tests/test_github_collaboration.py tests/test_sync_coordinator.py tests/test_knowledge_branch.py tests/test_two_plugin_acceptance.py tests/test_github_tasks.py tests/test_github_ci.py tests/test_overlap.py tests/test_overlap_report.py tests/test_adapters.py
       - name: Verify npm launcher
         run: npm test
       - name: Verify offline package installation
