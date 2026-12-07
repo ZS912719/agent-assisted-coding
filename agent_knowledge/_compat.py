@@ -9,7 +9,12 @@ import warnings
 def bootstrap_subpackages():
     """Make workspace subpackages importable in editable/source-checkout runs."""
     repo_root = Path(__file__).resolve().parents[1]
-    for relative in ("packages/shared-contracts", "packages/local-execution"):
+    for relative in (
+        "packages/shared-contracts",
+        "packages/local-execution",
+        "packages/github-collaboration",
+        "packages/sync-coordinator",
+    ):
         candidate = repo_root / relative
         if candidate.is_dir():
             text = str(candidate)

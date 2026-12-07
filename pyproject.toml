@@ -18,11 +18,11 @@ ak = "agent_knowledge.cli:main"
 ak-local = "agent_knowledge_local.cli:main"
 ak-coordinate = "agent_knowledge._compat:coordinate_main"
 ak-schedule = "agent_knowledge._compat:schedule_main"
-ak-github = "agent_knowledge.github_tasks:main"
+ak-github = "agent_knowledge_github.cli:main"
 ak-overlap = "agent_knowledge.overlap:main"
 
 [tool.setuptools.packages.find]
-where = [".", "packages/shared-contracts", "packages/local-execution"]
+where = [".", "packages/shared-contracts", "packages/local-execution", "packages/github-collaboration"]
 include = ["agent_knowledge*"]
 
 [tool.setuptools.package-data]
