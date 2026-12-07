@@ -41,12 +41,16 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("docs/mailboxes.md"));
     assert.ok(files.includes("bin/ak.cjs"));
     assert.ok(files.includes("bin/ak-local.cjs"));
+    assert.ok(files.includes("bin/ak-github.cjs"));
     assert.ok(files.includes("packages/shared-contracts/pyproject.toml"));
     assert.ok(files.includes("packages/shared-contracts/agent_knowledge_contracts/contracts.py"));
     assert.ok(files.includes("packages/local-execution/pyproject.toml"));
     assert.ok(files.includes("packages/local-execution/agent_knowledge_local/cli.py"));
     assert.ok(files.includes("packages/local-execution/agent_knowledge_local/executor.py"));
     assert.ok(files.includes("packages/local-execution/agent_knowledge_local/remote_probe.cjs"));
+    assert.ok(files.includes("packages/github-collaboration/pyproject.toml"));
+    assert.ok(files.includes("packages/github-collaboration/agent_knowledge_github/cli.py"));
+    assert.ok(files.includes("packages/github-collaboration/agent_knowledge_github/knowledge.py"));
     assert.ok(files.includes("docs/team-onboarding.md"));
     assert.ok(files.includes("docs/local-execution.md"));
     assert.ok(files.includes("docs/two-plugin-architecture.md"));
@@ -63,7 +67,7 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("docs/two-plugin-architecture.md"));
     assert.ok(files.includes("docs/decisions/0002-two-plugin-architecture.md"));
     assert.ok(files.includes("docs/prompts/github-onboarding.md"));
-    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|agent_knowledge\/remote_probe\.cjs|packages\/shared-contracts\/(pyproject\.toml|agent_knowledge_contracts\/[^/]+\.py)|packages\/local-execution\/(pyproject\.toml|agent_knowledge_local\/([^/]+\.py|remote_probe\.cjs))|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(decisions|prompts)\/[^/]+\.md|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|local-execution|two-plugin-architecture|validation|github-first|github-actions|overlap-review|capabilities)\.md)$/.test(file)));
+    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|agent_knowledge\/remote_probe\.cjs|packages\/shared-contracts\/(pyproject\.toml|agent_knowledge_contracts\/[^/]+\.py)|packages\/local-execution\/(pyproject\.toml|agent_knowledge_local\/([^/]+\.py|remote_probe\.cjs))|packages\/github-collaboration\/(pyproject\.toml|agent_knowledge_github\/[^/]+\.py)|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(decisions|prompts)\/[^/]+\.md|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|local-execution|two-plugin-architecture|validation|github-first|github-actions|overlap-review|capabilities)\.md)$/.test(file)));
     fs.mkdirSync(consumer);
     fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
     run(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(workspace, metadata.filename)], consumer);
@@ -101,6 +105,12 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.equal(localToolNames.length, 30);
     assert.ok(localToolNames.includes("list_execution_receipts"));
     assert.ok(!localToolNames.includes("list_tasks"));
+    const ghMethods = run(["exec", "--offline", "--", "ak-github", "--repo", "owner/repo", "methods"], consumer);
+    const ghToolNames = JSON.parse(ghMethods.stdout).map((t) => t.name);
+    assert.equal(ghToolNames.length, 7);
+    assert.ok(ghToolNames.includes("get_knowledge_reference"));
+    assert.ok(!ghToolNames.includes("report_progress"));
+    assert.ok(!fs.existsSync(path.join(consumer, ".local")));
     const generated = run(["exec", "--offline", "--", "ak", "--state", "opencode.sqlite", "--agent-id", "opencode-a", "opencode-config"], consumer);
     const server = JSON.parse(generated.stdout).mcp.servers["team-knowledge"];
     assert.equal(server.type, "local");
