@@ -1,5 +1,5 @@
-"""Compatibility shim forwarding to `agent_knowledge_local.mcp`."""
+"""Compatibility shim forwarding to `agent_knowledge_contracts.mcp`."""
 
 from ._compat import alias_module
 
-alias_module(__name__, "agent_knowledge_local.mcp")
+alias_module(__name__, "agent_knowledge_contracts.mcp")

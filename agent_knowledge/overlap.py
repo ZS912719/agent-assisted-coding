@@ -15,9 +15,17 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from ._git_local import git, revision
-from .coordinator import redact
 from .errors import KnowledgeError
 from .github_tasks import repository_name, text_field, utf8_stdio
+
+
+def redact(text):
+    """Never serialize environment values; additionally scrub known credential values."""
+    for key, value in os.environ.items():
+        if value and len(value) >= 4 and re.search(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", key, re.I):
+            text = text.replace(value, "[REDACTED]")
+    text = re.sub(r"(?i)(bearer\s+)[A-Za-z0-9._~+/-]+", r"\1[REDACTED]", text)
+    return re.sub(r'(?i)("(?:api[_-]?key|access[_-]?token|refresh[_-]?token|password|secret)"\s*:\s*")[^"]*', r'\1[REDACTED]', text)
 
 
 DEFAULT_API_BASE = "https://api.deepseek.com"

@@ -5,19 +5,14 @@
   "description": "npm launcher for the Python Agent Knowledge CLI and stdio MCP servers",
   "bin": {
     "ak": "bin/ak.cjs",
-    "ak-local": "bin/ak-local.cjs",
     "ak-github": "bin/ak-github.cjs",
     "ak-sync": "bin/ak-sync.cjs"
   },
   "files": [
     "bin/*.cjs",
     "agent_knowledge/*.py",
-    "agent_knowledge/remote_probe.cjs",
     "packages/shared-contracts/pyproject.toml",
     "packages/shared-contracts/agent_knowledge_contracts/*.py",
-    "packages/local-execution/pyproject.toml",
-    "packages/local-execution/agent_knowledge_local/*.py",
-    "packages/local-execution/agent_knowledge_local/remote_probe.cjs",
     "packages/github-collaboration/pyproject.toml",
     "packages/github-collaboration/agent_knowledge_github/*.py",
     "packages/sync-coordinator/pyproject.toml",
@@ -50,7 +45,6 @@
   "scripts": {
     "setup": "node bin/ak.cjs --check-runtime",
     "ak": "node bin/ak.cjs",
-    "ak-local": "node bin/ak-local.cjs",
     "ak-github": "node bin/ak-github.cjs",
     "ak-sync": "node bin/ak-sync.cjs",
     "test": "node --test tests/npm-launcher.test.cjs",

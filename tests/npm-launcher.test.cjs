@@ -9,7 +9,6 @@ const { findPython, invocation } = require("../bin/runtime.cjs");
 
 const root = path.resolve(__dirname, "..");
 const launcher = path.join(root, "bin", "ak.cjs");
-const localLauncher = path.join(root, "bin", "ak-local.cjs");
 const githubLauncher = path.join(root, "bin", "ak-github.cjs");
 const syncLauncher = path.join(root, "bin", "ak-sync.cjs");
 
@@ -72,41 +71,10 @@ test("real CLI and MCP work outside the source directory with inherited stdio", 
     const options = { encoding: "utf8", cwd: workspace, timeout: 30000 };
     const help = spawnSync(process.execPath, [launcher, "--help"], options);
     assert.equal(help.status, 0, help.stderr);
-    assert.match(help.stdout, /Run the guidance-mode stdio MCP server/);
-    const messages = [
-      { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
-      { jsonrpc: "2.0", method: "notifications/initialized" },
-      { jsonrpc: "2.0", id: 2, method: "tools/list" },
-    ];
-    const mcp = spawnSync(process.execPath, [launcher, "--state", "state.sqlite", "mcp"], {
-      ...options, input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
-    });
-    assert.equal(mcp.status, 0, mcp.stderr);
-    assert.equal(mcp.stderr, "");
-    const replies = mcp.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
-    assert.equal(replies.length, 2);
-    assert.equal(replies[0].result.protocolVersion, "2025-06-18");
-    const names = replies[1].result.tools.map((tool) => tool.name);
-    assert.ok(names.includes("search"));
-    assert.ok(!names.includes("review"));
-    assert.ok(fs.existsSync(path.join(workspace, "state.sqlite")));
-    const bad = spawnSync(process.execPath, [launcher, "unknown-command"], options);
-    assert.equal(bad.status, 2, bad.stderr);
-
-    const localHelp = spawnSync(process.execPath, [localLauncher, "--help"], options);
-    assert.equal(localHelp.status, 0, localHelp.stderr);
-    assert.match(localHelp.stdout, /usage: ak-local/);
-    const localMcp = spawnSync(process.execPath, [localLauncher, "--state", "local.sqlite", "mcp"], {
-      ...options, input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
-    });
-    assert.equal(localMcp.status, 0, localMcp.stderr);
-    assert.equal(localMcp.stderr, "");
-    const localReplies = localMcp.stdout.trim().split(/\r?\n/).map((line) => JSON.parse(line));
-    assert.equal(localReplies[0].result.serverInfo.name, "agent-knowledge-local");
-    const localNames = localReplies[1].result.tools.map((tool) => tool.name);
-    assert.ok(localNames.includes("list_execution_receipts"));
-    assert.ok(localNames.includes("get_execution_receipt"));
-    assert.ok(!localNames.includes("report_progress"));
+    assert.match(help.stdout, /Run lightweight GitHub task CLI\/MCP/);
+    const extracted = spawnSync(process.execPath, [launcher, "methods"], options);
+    assert.equal(extracted.status, 1);
+    assert.match(extracted.stderr, /stop-being-a-humain-api/);
 
     const ghCheck = spawnSync(process.execPath, [githubLauncher, "--check-runtime"], options);
     assert.equal(ghCheck.status, 0, ghCheck.stderr);
@@ -114,6 +82,11 @@ test("real CLI and MCP work outside the source directory with inherited stdio", 
     const ghHelp = spawnSync(process.execPath, [githubLauncher, "--help"], options);
     assert.equal(ghHelp.status, 0, ghHelp.stderr);
     assert.match(ghHelp.stdout, /usage: ak-github/);
+    const messages = [
+      { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18" } },
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      { jsonrpc: "2.0", id: 2, method: "tools/list" },
+    ];
     const ghMcp = spawnSync(process.execPath, [githubLauncher, "--repo", "owner/repo", "mcp"], {
       ...options, input: messages.map((message) => JSON.stringify(message)).join("\n") + "\n",
     });

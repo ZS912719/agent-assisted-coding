@@ -4,8 +4,6 @@ const { spawnSync } = require("node:child_process");
 const path = require("node:path");
 
 const bootstrap = "import runpy,sys;sys.path.insert(0,sys.argv.pop(1));runpy.run_module('agent_knowledge',run_name='__main__')";
-const localBootstrap =
-  "import json,runpy,sys;sys.path[:0]=json.loads(sys.argv.pop(1));runpy.run_module('agent_knowledge_local',run_name='__main__')";
 const githubBootstrap =
   "import json,runpy,sys;sys.path[:0]=json.loads(sys.argv.pop(1));runpy.run_module('agent_knowledge_github',run_name='__main__')";
 const syncBootstrap =
@@ -30,13 +28,6 @@ function findPython(env = process.env, platform = process.platform, probe = spaw
 }
 
 function invocation(python, args, root = path.resolve(__dirname, ".."), moduleName = "agent_knowledge") {
-  if (moduleName === "agent_knowledge_local") {
-    const paths = [
-      path.join(root, "packages", "local-execution"),
-      path.join(root, "packages", "shared-contracts"),
-    ];
-    return [python.command, [...python.prefix, "-I", "-c", localBootstrap, JSON.stringify(paths), ...args]];
-  }
   if (moduleName === "agent_knowledge_github") {
     const paths = [
       path.join(root, "packages", "github-collaboration"),

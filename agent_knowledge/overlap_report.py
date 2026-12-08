@@ -5,9 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
-from .coordinator import redact
 from .mcp import serve_client
-from .overlap import validate_report
+from .overlap import redact, validate_report
 
 
 def report_schema():

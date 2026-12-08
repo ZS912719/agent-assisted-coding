@@ -11,7 +11,6 @@ def bootstrap_subpackages():
     repo_root = Path(__file__).resolve().parents[1]
     for relative in (
         "packages/shared-contracts",
-        "packages/local-execution",
         "packages/github-collaboration",
         "packages/sync-coordinator",
     ):
@@ -33,26 +32,10 @@ def alias_module(alias_name, target_name):
     return target
 
 
-def warn_deprecated(entry_point, replacement="ak-local"):
+def warn_deprecated(entry_point, replacement="ak-github"):
     """Emit a DeprecationWarning for merged legacy CLI entry points (0.2.0 -> 1.0.0 removal)."""
     warnings.warn(
         f"'{entry_point}' is deprecated since 0.2.0 and scheduled for removal in 1.0.0; use '{replacement}' instead.",
         DeprecationWarning,
         stacklevel=2,
     )
-
-
-def coordinate_main(argv=None):
-    bootstrap_subpackages()
-    warn_deprecated("ak-coordinate", "ak-local")
-    from agent_knowledge_local.coordinator import main
-
-    return main(argv)
-
-
-def schedule_main(argv=None):
-    bootstrap_subpackages()
-    warn_deprecated("ak-schedule", "ak-local")
-    from agent_knowledge_local.scheduler import main
-
-    return main(argv)
