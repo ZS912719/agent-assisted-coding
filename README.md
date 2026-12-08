@@ -1,6 +1,6 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents share versioned project context, avoid repeated implementation, and coordinate development across sessions and devices. It provides two independently installable CLI/MCP plugins: `ak-local` runs explicitly authorized local agents and manages mailboxes, while `ak-github` accesses GitHub Issues, PRs and commit-pinned shared knowledge without controlling local processes. A separate `ak-sync` component queues execution receipts during GitHub outages and reconciles remote updates after reconnection. Direct DeepSeek API overlap review, local knowledge approval and the read-only HTTPS endpoint remain available; knowledge publication stays under operator control.
+Agent Knowledge helps humans and AI agents share versioned project context, avoid repeated implementation, and coordinate development across sessions and devices via GitHub. This repository hosts `ak-github` (process-free GitHub Issues, PRs, and commit-pinned shared knowledge access), `ak-sync` (outage queue and remote-read reconciliation for execution receipts), `shared-contracts`, and direct DeepSeek API overlap review/CI. The local multi-agent execution plugin (`ak-local`) has been extracted to [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api).
 
 The architecture and implementation in Issues #9–#13 have passed their stated local and simulated-API acceptance checks. Real two-device end-to-end acceptance remains open in [Issue #14](https://github.com/ZS912719/agent-knowledge-management/issues/14); passing fixture tests does not establish live provider or multi-account behavior. See the [acceptance matrix](docs/two-plugin-acceptance.md), [architecture specification](docs/two-plugin-architecture.md) and [Decision 0002](docs/decisions/0002-two-plugin-architecture.md) for the tested boundaries.
 
@@ -12,7 +12,7 @@ Run the following commands from a source checkout with Python 3.12+ and pip. The
 
 | Component | Additional prerequisites | Local state |
 | --- | --- | --- |
-| `ak-local` | Git for knowledge/workspace operations; the selected agent CLI and its credentials for real agent runs | Local SQLite, mailboxes and execution receipts |
+| `ak-local` | Extracted to [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api) | Local SQLite, mailboxes and execution receipts |
 | `ak-github` | GitHub credentials for authenticated API operations; no Git CLI or local agent required | Stateless by default; optional explicit write receipts |
 | `ak-sync` | GitHub credentials for remote reconciliation; no Git CLI or local agent required | A private local JSON queue |
 
@@ -24,10 +24,10 @@ ak-github --repo OWNER/REPO methods
 ak-github --repo OWNER/REPO mcp
 ```
 
-For local-only installation and a local stdio MCP server:
+For local-only multi-agent execution (`ak-local`), install from the extracted repository (`https://github.com/ZS912719/stop-being-a-humain-api.git`):
 
 ```powershell
-python -m pip install ./packages/shared-contracts ./packages/local-execution
+python -m pip install "git+https://github.com/ZS912719/stop-being-a-humain-api.git"
 ak-local --help
 ak-local --state .local/local.sqlite mcp
 ```
@@ -168,17 +168,15 @@ python -m agent_knowledge.coordinator stop --run-dir .local/loop-run
 
 ### npm installation
 
-Node.js 22+ and Python 3.12+ are required for the npm entry points (`ak-github` and `ak-sync` do not require Git; `ak-local` and `ak` require Git for local knowledge/workspace operations). The npm package bundles the Python subpackages and starts them directly; SQLite mode needs no pip installation. Python remains the runtime, and optional Python dependencies such as psycopg must still be installed into the selected interpreter.
+Node.js 22+ and Python 3.12+ are required for the npm entry points (`ak-github` and `ak-sync` do not require Git; `ak` requires Git only when invoked for legacy checks). The npm package bundles the Python subpackages and starts them directly; no pip installation is needed for SQLite-free GitHub collaboration. Python remains the runtime.
 
 From a source checkout:
 
 ```powershell
 npm install
 npm run setup
-npm run ak-local -- --help
 npm run ak-github -- --repo OWNER/REPO methods
 npm run ak-sync -- --help
-npm run ak -- --state .local/state.sqlite call create_space --input examples/create-space.json
 npm test
 npm run test:package
 ```
@@ -191,38 +189,23 @@ Build a portable source archive for team installation:
 npm pack
 npm install --global ./agent-knowledge-0.2.0.tgz
 ak-github --check-runtime
-ak-local --check-runtime
 ak-sync --check-runtime
 ```
 
 Transfer the archive to each member before running the installation command there. The package is private and is not published to the npm registry. The archive contains source, not a bundled Python runtime or team state. `npm install` has no lifecycle setup scripts; runtime checks happen through `setup` or when `ak` starts.
 
-After installing the archive, configure a stdio MCP host to execute `ak` with arguments `--state`, an explicit state database path, and `mcp`. The caller's working directory determines relative data paths. Keep state outside the installed package so upgrades do not remove it. All existing OS identity, review and host-local mutation boundaries still apply. Installation does not start a network listener or synchronize team state; remote discovery requires the separate explicit setup above.
-
 ## Structure
 
 - `packages/shared-contracts/agent_knowledge_contracts/`: pure v1 contract schemas/validators, error hierarchy, canonical digests, and stdio MCP framing (`serve_client`).
-- `packages/local-execution/agent_knowledge_local/`: isolated local-execution plugin (`ak-local`), scoped code-writing executor, v1 receipt persistence/export, human reconciliation CLI/Tk GUI, legacy read-only inspection/migration, mailboxes, scheduler, legacy knowledge, and read-only HTTPS (`remote.py`).
 - `packages/github-collaboration/agent_knowledge_github/`: process-free GitHub collaboration plugin (`ak-github`) for Issues, PRs, repository context, and commit-pinned knowledge-branch retrieval.
 - `packages/sync-coordinator/agent_knowledge_sync/`: decoupled outage queue and reconnect-reconciliation coordinator (`ak-sync`).
-- `agent_knowledge/github_tasks.py`, `_git_local.py`, `_compat.py`: compatibility wrappers forwarding legacy `ak` / `ak github` imports and isolating local Git snapshot helpers for review/CI.
-- `agent_knowledge/overlap.py`: pinned snapshots, direct DeepSeek API review and evidence validation.
+- `agent_knowledge/github_tasks.py`, `_git_local.py`, `_compat.py`, `mcp.py`, `cli.py`: compatibility wrappers forwarding `ak github` imports and isolating local Git snapshot helpers for review/CI.
+- `agent_knowledge/overlap.py`, `overlap_report.py`: pinned snapshots, direct DeepSeek API review and evidence validation.
 - `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
-- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`, `docs/local-execution.md`, `docs/github-collaboration.md`, `docs/sync-coordinator.md`, `docs/knowledge-branch.md`, `docs/two-plugin-acceptance.md`: portable shared context, architecture decisions, v1 handoff contracts, usage guides, and acceptance matrix.
-
-- `agent_knowledge/service.py`: shared application workflows and access checks.
-- `agent_knowledge/feedback.py`: structured advisory issue validation and schema.
-- `agent_knowledge/coordinator.py`: bounded CLI author/reviewer runs and recovery.
-- `agent_knowledge/store.py`: versioned SQLite/PostgreSQL storage and event history.
-- `agent_knowledge/knowledge.py`: Markdown schema, immutable snapshots and Git publication.
-- `agent_knowledge/client.py`, `cli.py`, `mcp.py`: shared client, operator CLI and stdio MCP.
-- `agent_knowledge/remote.py`, `remote_probe.cjs`: read-only HTTPS MCP, isolated setup and client probe.
-- `agent_knowledge/host.py`: instrumented local Ollama request host.
-- `agent_knowledge/backup.py`, `locking.py`: backup/restore and workstation serialization.
-- `scripts/`: isolated demonstration and retrieval evaluation.
-- `bin/`, `package.json`: npm packaging, runtime checks and CLI/MCP launcher.
-- `tests/`: synthetic repository, workflow, transport and backend contract tests.
-- `docs/`: design, workflow and validation status.
+- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`, `docs/github-collaboration.md`, `docs/sync-coordinator.md`, `docs/knowledge-branch.md`, `docs/two-plugin-acceptance.md`: portable shared context, architecture decisions, v1 handoff contracts, usage guides, and acceptance matrix.
+- `bin/`, `package.json`: npm packaging, runtime checks and CLI/MCP launcher (`ak`, `ak-github`, `ak-sync`).
+- `tests/`: contract, GitHub collaboration, sync coordinator, knowledge branch, overlap review, and npm packaging tests.
+- `docs/`: design, workflow and historical reference docs. (`local-execution` / `ak-local` now lives in [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api).)
 
 Application data defaults to ignored `.local/`. Each knowledge space uses its own Git repository, separate from this application repository.
 
