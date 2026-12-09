@@ -259,17 +259,21 @@ class CollaborationTools:
 
         digest = progress_payload_digest(status, worker, device, summary, artifacts)
         stamp = f"<!-- content-sha256:{digest} -->"
-        if matches and stamp in matches[0]["body"]:
-            return {
-                "repository": self.repository,
-                "issue": issue,
-                "changed": False,
-                "comment_id": matches[0].get("id"),
-                "comment_url": matches[0].get("html_url"),
-                "updated_at": matches[0].get("updated_at"),
-                "digest": digest,
-                "operation_id": operation_id,
-            }
+        if matches:
+            parsed_existing = parse_progress_comment(matches[0], self.repository, issue)
+            remote_op_id = parsed_existing["operation_id"] if parsed_existing is not None else None
+            remote_digest_hex = parsed_existing["content_digest_hex"] if parsed_existing is not None else None
+            if remote_digest_hex == digest and (operation_id is None or remote_op_id == operation_id):
+                return {
+                    "repository": self.repository,
+                    "issue": issue,
+                    "changed": False,
+                    "comment_id": matches[0].get("id"),
+                    "comment_url": matches[0].get("html_url"),
+                    "updated_at": matches[0].get("updated_at"),
+                    "digest": digest,
+                    "operation_id": remote_op_id,
+                }
 
         header_lines = [marker, stamp]
         if operation_id is not None:
@@ -288,11 +292,17 @@ class CollaborationTools:
             else f"{self.root}/issues/{issue}/comments"
         )
         result = self.api.request("PATCH" if matches else "POST", path, {"body": body})
+        observed_op_id = operation_id
+        observed_digest = digest
+        if isinstance(result, dict) and isinstance(result.get("body"), str):
+            parsed_result = parse_progress_comment(result, self.repository, issue)
+            observed_op_id = parsed_result["operation_id"] if parsed_result is not None else None
+            observed_digest = parsed_result["content_digest_hex"] if parsed_result is not None else None
         receipt = {
             "repository": self.repository,
             "issue": issue,
-            "digest": digest,
-            "operation_id": operation_id,
+            "digest": observed_digest,
+            "operation_id": observed_op_id,
             "comment_id": result.get("id"),
             "comment_url": result.get("html_url"),
             "updated_at": result.get("updated_at"),

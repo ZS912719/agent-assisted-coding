@@ -24,7 +24,7 @@ for path in (str(GITHUB_SRC), str(CONTRACTS_SRC)):
 
 from agent_knowledge_contracts import validate_knowledge_reference
 from agent_knowledge_contracts.mcp import serve_client
-from agent_knowledge_github import CollaborationTools, GitHubAPI, GitHubError
+from agent_knowledge_github import CollaborationTools, GitHubAPI, GitHubError, parse_progress_comment
 
 FORBIDDEN_TOP_IMPORTS = {
     "subprocess",
@@ -467,6 +467,54 @@ class GitHubCollaborationTests(unittest.TestCase):
         self.assertEqual(rc, 0)
         self.assertEqual(len(json.loads(out.getvalue())), 4)
         self.assertTrue(any("ak-github" in str(item.message) for item in caught))
+
+    def test_report_progress_operation_id_truthfulness_and_refresh(self):
+        api = SimulatedGitHubAPI()
+        tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+
+        # 1. Initial publish records op-A remotely
+        first = tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working", operation_id="op-A")
+        self.assertTrue(first["changed"])
+        self.assertEqual(first["operation_id"], "op-A")
+        self.assertEqual(len(api.writes), 1)
+
+        # 2. Same payload + same operation_id -> zero-write no-op returning op-A
+        same = tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working", operation_id="op-A")
+        self.assertFalse(same["changed"])
+        self.assertEqual(same["operation_id"], "op-A")
+        self.assertEqual(len(api.writes), 1)
+
+        # 3. Same payload + operation_id=None -> zero-write no-op reporting remote op-A (not None)
+        no_op_id = tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working")
+        self.assertFalse(no_op_id["changed"])
+        self.assertEqual(no_op_id["operation_id"], "op-A")
+        self.assertEqual(len(api.writes), 1)
+        self.assertEqual(parse_progress_comment(api.comments[1][0], "owner/repo", 1)["operation_id"], "op-A")
+
+        # 4. Same payload + distinct operation_id -> PATCHes remote comment to op-B
+        refreshed = tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working", operation_id="op-B")
+        self.assertTrue(refreshed["changed"])
+        self.assertEqual(refreshed["operation_id"], "op-B")
+        self.assertEqual([w[0] for w in api.writes], ["POST", "PATCH"])
+        parsed_remote = parse_progress_comment(api.comments[1][0], "owner/repo", 1)
+        self.assertEqual(parsed_remote["operation_id"], "op-B")
+
+        # 5. Legacy comment without operation-id marker followed by identical payload with op-C -> PATCHes op-C
+        api_legacy = SimulatedGitHubAPI()
+        legacy_tools = CollaborationTools("owner/repo", api=api_legacy, allow_writes=True)
+        legacy_first = legacy_tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working")
+        self.assertTrue(legacy_first["changed"])
+        self.assertIsNone(legacy_first["operation_id"])
+        legacy_noop = legacy_tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working")
+        self.assertFalse(legacy_noop["changed"])
+        self.assertIsNone(legacy_noop["operation_id"])
+        self.assertEqual(len(api_legacy.writes), 1)
+
+        upgraded = legacy_tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working", operation_id="op-C")
+        self.assertTrue(upgraded["changed"])
+        self.assertEqual(upgraded["operation_id"], "op-C")
+        self.assertEqual([w[0] for w in api_legacy.writes], ["POST", "PATCH"])
+        self.assertEqual(parse_progress_comment(api_legacy.comments[1][0], "owner/repo", 1)["operation_id"], "op-C")
 
 
 if __name__ == "__main__":
