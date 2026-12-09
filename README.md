@@ -1,8 +1,10 @@
-# Agent Knowledge
+# GitHub Agent Collab
 
-Agent Knowledge is a GitHub collaboration MCP plugin for developers and AI agents working across devices. Use it to retrieve shared tasks, read the same versioned project knowledge, publish task progress, and check proposed work for overlap with existing code. The companion `ak-sync` CLI queues progress and execution receipts during GitHub outages and reconciles uncertain writes when connectivity returns. These tools reduce repeated context setup, duplicated implementation, and lost handoff information between sessions.
+GitHub Agent Collab is a GitHub collaboration MCP plugin for developers and AI agents working across devices. Use it to retrieve shared tasks, read the same versioned project knowledge, publish task progress, and check proposed work for overlap with existing code. The companion `ak-sync` CLI queues progress and execution receipts during GitHub outages and reconciles uncertain writes when connectivity returns. These tools reduce repeated context setup, duplicated implementation, and lost handoff information between sessions.
 
 Local agent execution, mailboxes, and scheduling live in the separate [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api) project. You can use this repository's collaboration plugin on its own.
+
+The repository name is `github-agent-collab`. Python distribution names, imports, and the `ak-github` / `ak-sync` commands retain their existing names.
 
 ## What you can do
 
@@ -184,6 +186,6 @@ npm run test:package
 
 The test extra supplies pytest, PyYAML, and setuptools for isolated package checks. The secret-free GitHub-first workflow runs regression and packaging checks on Linux and Windows; model review has separate configuration and triggers.
 
-Tests cover process-call isolation, API fixtures, knowledge digests, and injected outage/reconciliation cases. Live checks have exercised one-account GitHub reads, progress writes, and same-workstation independent-client knowledge retrieval. Physical two-device and independent-account end-to-end acceptance remains tracked in [Issue #14](https://github.com/ZS912719/agent-knowledge-management/issues/14).
+Tests cover process-call isolation, API fixtures, knowledge digests, and injected outage/reconciliation cases. Live checks have exercised one-account GitHub reads, progress writes, and same-workstation independent-client knowledge retrieval. Physical two-device and independent-account end-to-end acceptance remains tracked in [Issue #14](https://github.com/ZS912719/github-agent-collab/issues/14).
 
-Known repair tasks cover [operation confirmation evidence](https://github.com/ZS912719/agent-knowledge-management/issues/18), [CI error diagnostics](https://github.com/ZS912719/agent-knowledge-management/issues/19), [nested knowledge indexes](https://github.com/ZS912719/agent-knowledge-management/issues/20), and [mid-download availability results](https://github.com/ZS912719/agent-knowledge-management/issues/21). These limits matter when interpreting synchronization receipts and failure responses; a passing fixture suite alone does not establish a complete live deployment.
+Known repair tasks cover [operation confirmation evidence](https://github.com/ZS912719/github-agent-collab/issues/18), [CI error diagnostics](https://github.com/ZS912719/github-agent-collab/issues/19), [nested knowledge indexes](https://github.com/ZS912719/github-agent-collab/issues/20), and [mid-download availability results](https://github.com/ZS912719/github-agent-collab/issues/21). These limits matter when interpreting synchronization receipts and failure responses; a passing fixture suite alone does not establish a complete live deployment.

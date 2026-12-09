@@ -8,7 +8,7 @@ Each device supplies its own GitHub credential privately. The server needs Pytho
 
 ```text
 Set up the lightweight GitHub-first MCP connection for this repository:
-https://github.com/ZS912719/agent-knowledge-management
+https://github.com/ZS912719/github-agent-collab
 
 Use the existing checkout on main (or the active feature branch). Inspect git status and
 fetch the remote first. Do not reset, discard, stash, rebase or switch away from uncommitted
@@ -38,7 +38,7 @@ MCP servers and permissions unrelated to this server.
    configuration. Preserve unrelated fields and existing servers; inspect an existing
    same-named server before replacing it. Use this command argv:
    [REAL_PYTHON_EXECUTABLE, -m, agent_knowledge_github, --repo,
-    ZS912719/agent-knowledge-management, mcp]
+    ZS912719/github-agent-collab, mcp]
    Use literal argument strings. Do not use a shell, a Windows .cmd shim, or token values in
    argv/configuration. Inherit authentication from the launching process. Add --allow-writes
    only if I explicitly authorize progress publishing from this device.

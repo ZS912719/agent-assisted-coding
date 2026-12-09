@@ -59,3 +59,17 @@ This log records reproducible prompts and outcomes for work from this task onwar
 - Relative-link, path and obsolete-command checks passed. Seven-tool discovery, Node runtime checks, sync status and overlap CLI help passed. npm launcher tests: 5 passed; offline archive installation and document checks: 1 passed. git diff --check passed.
 - Full Python regression was not repeated for prose-only changes. No runtime source, secrets, GitHub progress data or provider settings changed. Paid models and physical two-device/multi-account acceptance were not run. Issue #14 and runtime repair Issues remain separate work.
 - Publication uses one focused English Conventional Commit on main. The remote description and exact branch heads are read back after publication. The local knowledge topic/index update stays on the private local vault branch.
+
+## Rename repository and public README identity — 2026-12-10
+
+### Reproducible prompt
+
+> Adopt github-agent-collab as the repository name. Rename the GitHub repository and update README. Publish the focused metadata/documentation change on main, preserve existing package/import/CLI identities, keep Issue #18 independent, and retain private knowledge locally.
+
+### Results
+
+- Created Issue #23 and assigned ZS912719 using the user's default assignment preference. No duplicate rename task or open PR was found; target repository lookup returned 404 before rename.
+- Renamed ZS912719/agent-knowledge-management to ZS912719/github-agent-collab through gh and updated local origin to the new HTTPS URL. Read-back confirmed the new remote identity and the existing functional description.
+- Changed README title/opening to GitHub Agent Collab, updated its Issue links, and documented retained package/command identities. Updated package.json repository metadata, active capability links and MCP onboarding target.
+- README/current-link and metadata assertions passed, git diff --check passed, npm launcher 5/5 passed, and offline package installation/document checks 1/1 passed. Full Python regression was not repeated for this name/link-only change.
+- Historical records and fixture repository strings remain as historical/test data. The local checkout directory and runtime behavior are unchanged. Existing branches and the independent Issue #18 fix are preserved; no merge or private-knowledge publication was performed.
