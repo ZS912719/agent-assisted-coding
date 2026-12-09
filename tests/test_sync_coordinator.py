@@ -605,6 +605,196 @@ class SyncCoordinatorTests(unittest.TestCase):
                     self.assertEqual([w[0] for w in api_seq.writes], ["POST", "PATCH"])
                     self.assertIn("in_review", api_seq.comments[0]["body"])
 
+    def test_sequential_identical_payloads_with_distinct_operation_ids_preserve_truthful_evidence(self):
+        t0 = datetime(2026, 12, 9, 10, 0, 0, tzinfo=timezone.utc)
+
+        # 1. Core Issue #18 scenario: two sequential identical payloads (op-A then op-B)
+        api = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SyncQueueStore(Path(tmp) / "sync")
+            tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+
+            first = coord.enqueue_progress_intent(
+                "req-18-a",
+                "owner/repo",
+                12,
+                api.task_digest(),
+                "in_progress",
+                "w1",
+                "d1",
+                "Identical progress update",
+                now=t0,
+            )
+            res1 = coord.sync_once(now=t0)
+            self.assertEqual(res1["confirmed_remote"], [first["sync_id"]])
+            self.assertEqual([w[0] for w in api.writes], ["POST"])
+
+            second = coord.enqueue_progress_intent(
+                "req-18-b",
+                "owner/repo",
+                12,
+                api.task_digest(),
+                "in_progress",
+                "w1",
+                "d1",
+                "Identical progress update",
+                now=t0 + timedelta(seconds=5),
+            )
+            self.assertNotEqual(first["operation_id"], second["operation_id"])
+            res2 = coord.sync_once(now=t0 + timedelta(seconds=6))
+            self.assertEqual(res2["confirmed_remote"], [second["sync_id"]])
+            self.assertEqual([w[0] for w in api.writes], ["POST", "PATCH"])
+
+            rec2 = store.get_record(second["sync_id"])
+            self.assertEqual(rec2["receipt"]["sync_status"], "confirmed_remote")
+            self.assertEqual(
+                rec2["receipt"]["remote_evidence"]["matched_fields"],
+                ["operation_id", "payload_digest", "target_number"],
+            )
+            remote_after = tools.inspect_remote_progress(12)
+            self.assertEqual(len(remote_after["own_progress_comments"]), 1)
+            self.assertEqual(remote_after["own_progress_comments"][0]["operation_id"], second["operation_id"])
+
+        # 2a. Timeout after PATCH when op-B landed remotely reconciles cleanly with zero extra writes
+        api_to_landed = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SyncQueueStore(Path(tmp) / "sync-to-landed")
+            tools = CollaborationTools("owner/repo", api=api_to_landed, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+
+            first = coord.enqueue_progress_intent(
+                "req-18-to1-a", "owner/repo", 12, api_to_landed.task_digest(), "in_progress", "w1", "d1", "Same", now=t0
+            )
+            self.assertEqual(coord.sync_once(now=t0)["confirmed_remote"], [first["sync_id"]])
+
+            second = coord.enqueue_progress_intent(
+                "req-18-to1-b", "owner/repo", 12, api_to_landed.task_digest(), "in_progress", "w1", "d1", "Same", now=t0 + timedelta(seconds=5)
+            )
+            api_to_landed.mode = "timeout_after_write"
+            res_timeout = coord.sync_once(now=t0 + timedelta(seconds=6))
+            self.assertEqual(res_timeout["reconciling"], [second["sync_id"]])
+            self.assertEqual([w[0] for w in api_to_landed.writes], ["POST", "PATCH"])
+
+            api_to_landed.mode = "online"
+            res_rec = coord.sync_once(now=t0 + timedelta(seconds=7))
+            self.assertEqual(res_rec["confirmed_remote"], [second["sync_id"]])
+            self.assertEqual(len(api_to_landed.writes), 2)
+            self.assertEqual(
+                tools.inspect_remote_progress(12)["own_progress_comments"][0]["operation_id"],
+                second["operation_id"],
+            )
+
+        # 2b. Timeout during PATCH when remote comment still holds op-A parks as ambiguous_remote (never falsely confirms op-B)
+        api_to_missed = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SyncQueueStore(Path(tmp) / "sync-to-missed")
+            tools = CollaborationTools("owner/repo", api=api_to_missed, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+
+            first = coord.enqueue_progress_intent(
+                "req-18-to2-a", "owner/repo", 12, api_to_missed.task_digest(), "in_progress", "w1", "d1", "Same", now=t0
+            )
+            self.assertEqual(coord.sync_once(now=t0)["confirmed_remote"], [first["sync_id"]])
+
+            second = coord.enqueue_progress_intent(
+                "req-18-to2-b", "owner/repo", 12, api_to_missed.task_digest(), "in_progress", "w1", "d1", "Same", now=t0 + timedelta(seconds=5)
+            )
+            api_to_missed.mode = "offline"
+            rec_b = store.get_record(second["sync_id"])
+            rec_b["receipt"]["sync_status"] = "reconciling"
+            store.put_record(rec_b)
+
+            api_to_missed.mode = "online"
+            res_ambig = coord.sync_once(now=t0 + timedelta(seconds=7))
+            self.assertEqual(res_ambig["human_action_required"], [second["sync_id"]])
+            saved_b = store.get_record(second["sync_id"])
+            self.assertEqual(saved_b["receipt"]["sync_status"], "ambiguous_remote")
+            self.assertTrue(saved_b["receipt"]["requires_human_action"])
+            self.assertEqual(
+                tools.inspect_remote_progress(12)["own_progress_comments"][0]["operation_id"],
+                first["operation_id"],
+            )
+
+        # 3. External identical-payload comment outside queue still triggers conflict_stale_revision with 0 writes
+        api_ext = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SyncQueueStore(Path(tmp) / "sync-ext")
+            tools = CollaborationTools("owner/repo", api=api_ext, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+
+            tools.report_progress(12, "in_progress", "w1", "d1", "Identical progress update", operation_id="op-external")
+            self.assertEqual(len(api_ext.writes), 1)
+            queued = coord.enqueue_progress_intent(
+                "req-18-ext",
+                "owner/repo",
+                12,
+                api_ext.task_digest(),
+                "in_progress",
+                "w1",
+                "d1",
+                "Identical progress update",
+                now=t0,
+            )
+            res_ext = coord.sync_once(now=t0 + timedelta(seconds=5))
+            self.assertEqual(res_ext["human_action_required"], [queued["sync_id"]])
+            self.assertEqual(len(api_ext.writes), 1)
+            saved_ext = store.get_record(queued["sync_id"])
+            self.assertEqual(saved_ext["receipt"]["sync_status"], "conflict_stale_revision")
+            self.assertTrue(saved_ext["receipt"]["requires_human_action"])
+
+        # 4. Defensive guard: if report_progress returns stale operation_id, SyncCoordinator never marks operation_id matched
+        api_guard = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SyncQueueStore(Path(tmp) / "sync-guard")
+            tools = CollaborationTools("owner/repo", api=api_guard, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+
+            first = coord.enqueue_progress_intent(
+                "req-18-g1", "owner/repo", 12, api_guard.task_digest(), "in_progress", "w1", "d1", "Same", now=t0
+            )
+            self.assertEqual(coord.sync_once(now=t0)["confirmed_remote"], [first["sync_id"]])
+
+            second = coord.enqueue_progress_intent(
+                "req-18-g2", "owner/repo", 12, api_guard.task_digest(), "in_progress", "w1", "d1", "Same", now=t0 + timedelta(seconds=5)
+            )
+
+            class StaleReturningTools:
+                def __init__(self, inner, stale_op):
+                    self._inner = inner
+                    self._stale_op = stale_op
+                    self.repository = inner.repository
+
+                def inspect_remote_progress(self, issue):
+                    return self._inner.inspect_remote_progress(issue)
+
+                def get_pull_request(self, pr_number):
+                    return self._inner.get_pull_request(pr_number)
+
+                def report_progress(self, issue, status, worker, device, summary, artifacts=None, operation_id=None):
+                    return {
+                        "repository": self.repository,
+                        "issue": issue,
+                        "changed": False,
+                        "comment_id": 500,
+                        "comment_url": "https://github.com/owner/repo/issues/12#issuecomment-500",
+                        "updated_at": "2026-12-09T10:00:05Z",
+                        "digest": self._inner.inspect_remote_progress(issue)["own_progress_comments"][0]["content_digest_hex"],
+                        "operation_id": self._stale_op,
+                    }
+
+            coord_guard = SyncCoordinator(store, StaleReturningTools(tools, first["operation_id"]))
+            res_guard = coord_guard.sync_once(now=t0 + timedelta(seconds=6))
+            self.assertEqual(res_guard["human_action_required"], [second["sync_id"]])
+            saved_guard = store.get_record(second["sync_id"])
+            self.assertEqual(saved_guard["receipt"]["sync_status"], "ambiguous_remote")
+            self.assertTrue(saved_guard["receipt"]["requires_human_action"])
+            self.assertNotIn("operation_id", saved_guard["receipt"]["remote_evidence"]["matched_fields"])
+            self.assertEqual(
+                saved_guard["receipt"]["remote_evidence"]["matched_fields"],
+                ["payload_digest", "target_number"],
+            )
+
 
 if __name__ == "__main__":
     unittest.main()

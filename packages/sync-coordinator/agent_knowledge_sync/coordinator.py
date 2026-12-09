@@ -478,18 +478,42 @@ class SyncCoordinator:
                 artifacts=payload.get("artifacts"),
                 operation_id=receipt["operation_id"],
             )
-            receipt["sync_status"] = "confirmed_remote"
-            receipt["requires_human_action"] = False
+            observed_op = res.get("operation_id") if isinstance(res, dict) else None
+            observed_digest = res.get("digest") if isinstance(res, dict) else None
+            observed_issue = res.get("issue") if isinstance(res, dict) else None
+            op_matched = observed_op == receipt["operation_id"]
+            digest_matched = (
+                isinstance(observed_digest, str)
+                and f"sha256:{observed_digest}" == receipt["payload_digest"]
+            )
+            issue_matched = observed_issue == target_number
+            matched_fields = []
+            if op_matched:
+                matched_fields.append("operation_id")
+            if digest_matched:
+                matched_fields.append("payload_digest")
+            if issue_matched:
+                matched_fields.append("target_number")
             receipt["remote_evidence"] = {
-                "observed_comment_id": int(res.get("comment_id") or 0),
-                "observed_updated_at": res.get("updated_at") or now_iso,
-                "matched_fields": ["operation_id", "payload_digest", "target_number"],
+                "observed_comment_id": int(res.get("comment_id") or 0) if isinstance(res, dict) else 0,
+                "observed_updated_at": (res.get("updated_at") if isinstance(res, dict) else None) or now_iso,
+                "matched_fields": matched_fields,
             }
             receipt["last_checked_at"] = now_iso
             record["next_retry_at"] = None
-            record["note"] = None
+            if op_matched and digest_matched and issue_matched:
+                receipt["sync_status"] = "confirmed_remote"
+                receipt["requires_human_action"] = False
+                record["note"] = None
+            else:
+                receipt["sync_status"] = "ambiguous_remote"
+                receipt["requires_human_action"] = True
+                record["note"] = (
+                    f"Remote progress result did not verify expected operation_id '{receipt['operation_id']}' "
+                    f"and payload_digest (observed operation_id={observed_op!r})"
+                )
             self.queue.put_record(record)
-            return "confirmed_remote"
+            return receipt["sync_status"]
         except GitHubError as error:
             receipt["last_checked_at"] = now_iso
             if error.code == "uncertain_write":
