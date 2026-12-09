@@ -1,22 +1,42 @@
 # Agent Knowledge
 
-Agent Knowledge helps humans and AI agents share versioned project context, avoid repeated implementation, and coordinate development across sessions and devices via GitHub. This repository hosts `ak-github` (process-free GitHub Issues, PRs, and commit-pinned shared knowledge access), `ak-sync` (outage queue and remote-read reconciliation for execution receipts), `shared-contracts`, and direct DeepSeek API overlap review/CI. The local multi-agent execution plugin (`ak-local`) has been extracted to [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api).
+Agent Knowledge is a GitHub collaboration MCP plugin for developers and AI agents working across devices. Use it to retrieve shared tasks, read the same versioned project knowledge, publish task progress, and check proposed work for overlap with existing code. The companion `ak-sync` CLI queues progress and execution receipts during GitHub outages and reconciles uncertain writes when connectivity returns. These tools reduce repeated context setup, duplicated implementation, and lost handoff information between sessions.
 
-The architecture and implementation in Issues #9–#13 have passed their stated local and simulated-API acceptance checks. Real two-device end-to-end acceptance remains open in [Issue #14](https://github.com/ZS912719/agent-knowledge-management/issues/14); passing fixture tests does not establish live provider or multi-account behavior. See the [acceptance matrix](docs/two-plugin-acceptance.md), [architecture specification](docs/two-plugin-architecture.md) and [Decision 0002](docs/decisions/0002-two-plugin-architecture.md) for the tested boundaries.
+Local agent execution, mailboxes, and scheduling live in the separate [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api) project. You can use this repository's collaboration plugin on its own.
 
-## Dependencies and deployment
+## What you can do
 
-### Install and start only the components you need
+| Collaboration problem | Available functionality |
+| --- | --- |
+| A new device or session lacks the current task and delivery context | Read Issues, assignees, comments, related open work, and PR metadata through `ak-github`. Retrieve committed repository instructions before starting work. |
+| Teammates use different copies of project knowledge | Resolve a dedicated knowledge branch to an immutable commit, then retrieve indexed documents with SHA-256 verification. Record the knowledge revision alongside the task and source revision. |
+| Progress stays in one agent's chat or a GitHub write times out | Publish an own-author progress summary; use `ak-sync` to queue updates, read back uncertain remote effects, and surface conflicts for human reconciliation. |
+| A proposed task or PR may duplicate existing functionality | Run the optional DeepSeek overlap reviewer against pinned source snapshots. Inspect its source references and advisory findings before deciding whether to reuse or extend existing code. |
 
-Run the following commands from a source checkout with Python 3.12+ and pip. These commands install repository subpackages; they do not depend on a published PyPI release. Node.js is needed only for the [npm launchers](#npm-installation).
+### GitHub MCP tools
 
-| Component | Additional prerequisites | Local state |
-| --- | --- | --- |
-| `ak-local` | Extracted to [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api) | Local SQLite, mailboxes and execution receipts |
-| `ak-github` | GitHub credentials for authenticated API operations; no Git CLI or local agent required | Stateless by default; optional explicit write receipts |
-| `ak-sync` | GitHub credentials for remote reconciliation; no Git CLI or local agent required | A private local JSON queue |
+`ak-github` exposes seven read tools. Add `--allow-writes` to expose `report_progress` as the eighth tool.
 
-For collaboration-only installation and discovery:
+| Tool | Purpose |
+| --- | --- |
+| `list_tasks` | List open Issues, optionally filtered by assignee. |
+| `get_task` | Read one Issue, its comments, and a digest of its requirements. |
+| `related_work` | List open Issues and PRs for overlap inspection. |
+| `get_pull_request` | Read PR metadata, base/head revisions, and linked Issue numbers. |
+| `get_context` | Retrieve committed repository instructions, capability index, and decision records. |
+| `get_knowledge_reference` | Resolve a knowledge branch and its indexed document digests to one commit. |
+| `read_knowledge_document` | Read a document at a fixed knowledge commit and optionally verify its digest. |
+| `report_progress` | Create or update the authenticated author's task summary after write opt-in. |
+
+Create and assign Issues, publish branches, and open PRs through GitHub or `gh`. The plugin supplies task/context access and progress reporting; it does not create execution ownership or launch local agents. See the [collaboration guide](docs/github-collaboration.md) for tool behavior and error handling.
+
+## Install and run
+
+### Python installation
+
+Requirements: Python 3.12+ and pip. Run these commands from a source checkout. Collaboration and synchronization use the Python standard library at runtime. Git is needed to obtain a checkout, but their API operations do not invoke Git.
+
+Install the collaboration plugin and its contracts:
 
 ```powershell
 python -m pip install ./packages/shared-contracts ./packages/github-collaboration
@@ -24,166 +44,61 @@ ak-github --repo OWNER/REPO methods
 ak-github --repo OWNER/REPO mcp
 ```
 
-For local-only multi-agent execution (`ak-local`), install from the extracted repository (`https://github.com/ZS912719/stop-being-a-humain-api.git`):
+`methods` lists tool schemas without accessing GitHub. `mcp` starts a stdio server for your MCP host. These commands install the checked-out source packages; they do not depend on a public PyPI release.
 
-```powershell
-python -m pip install "git+https://github.com/ZS912719/stop-being-a-humain-api.git"
-ak-local --help
-ak-local --state .local/local.sqlite mcp
-```
-
-For receipt synchronization without the local execution plugin:
+To add the synchronization CLI:
 
 ```powershell
 python -m pip install ./packages/shared-contracts ./packages/github-collaboration ./packages/sync-coordinator
 ak-sync --repo OWNER/REPO --sync-dir .local/sync status
 ```
 
-Configure your MCP host to launch the corresponding command and arguments. Starting a server or reading an Issue does not grant permission to execute agents or publish progress. See [local execution](docs/local-execution.md) for explicit execution requests and [synchronization](docs/sync-coordinator.md) for receipt ingestion, authorized publication and human reconciliation.
-
-### GitHub-first collaboration (`ak-github`, `ak-sync`, and knowledge branch)
-
-Run `ak-github --repo OWNER/REPO methods` or start the process-free collaboration server with
-`ak-github --repo OWNER/REPO mcp`. Configure a private `GH_TOKEN` for API access;
-add `--allow-writes` before `mcp` only for authorized progress updates. No Git CLI, SQLite setup, or
-external agent CLI harness is needed (see [the GitHub collaboration guide](docs/github-collaboration.md)).
-Use [the sync coordinator](docs/sync-coordinator.md) (`ak-sync`) to bridge `ak-local` execution
-receipts to `ak-github` across GitHub outages, and [the shared knowledge branch guide](docs/knowledge-branch.md)
-for commit-pinned cross-device Markdown retrieval.
-Use [the overlap checker](docs/overlap-review.md) for task preflight and pinned PR
-analysis. It calls the official DeepSeek API (`deepseek-flash`, `DEEPSEEK_API_KEY`) directly
-from Python, returns evidence-backed advisory reports, and reports incomplete checks explicitly.
-Configure [GitHub Actions](docs/github-actions.md) to run checks on task readiness and PR updates.
-The separate Linux/Windows `GitHub-first checks` workflow validates boundaries and packaging
-without model credentials. Use [the GitHub onboarding prompt](docs/prompts/github-onboarding.md)
-to connect another device with any stdio MCP client.
-Hosted execution and a real two-device acceptance test require separate configured credentials (see [two-plugin acceptance](docs/two-plugin-acceptance.md)).
-Start with [the workflow and agent instructions](docs/github-first.md),
-[capability index](docs/capabilities.md), and architecture decisions
-([Decision 0001](docs/decisions/0001-github-first.md), [Decision 0002](docs/decisions/0002-two-plugin-architecture.md)).
-GitHub supplies authenticated shared task storage and a human interface; Markdown keeps team
-context portable and reviewable. Local adapters avoid requiring a permanently available host.
-
-### Two-plugin architecture (`ak-local`, `ak-github`, `ak-sync`)
-
-The repository contains four subpackages (`shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator`) implementing two MCP plugins and a separate synchronization component. Each declares its own dependencies and installation boundary; direct DeepSeek API overlap review/CI remains a separate concern:
-- **`shared-contracts` (`agent-knowledge-contracts`)**: Pure Python 3.12+ stdlib v1 schemas/validators, error types, canonical digests, and stdio MCP framing (`serve_client`).
-- **`local-execution` (`agent-knowledge-local`, `ak-local`)**: Isolated local execution plugin owning code-writing workspace boundaries, all five client adapters (`codex`, `claude`, `deepseek`, `antigravity`, `opencode`), local mailboxes, scheduler, legacy knowledge (`service.py`, `knowledge.py`), read-only HTTPS (`remote.py`), read-only `.local/` inspection/migration, and CLI + Tk GUI human reconciliation ([guide](docs/local-execution.md)).
-- **`github-collaboration` (`agent-knowledge-github`, `ak-github`)**: Process-free GitHub Issue, PR, repository context, and commit-pinned knowledge-branch collaboration plugin ([guide](docs/github-collaboration.md)).
-- **`sync-coordinator` (`agent-knowledge-sync`, `ak-sync`)**: Decoupled outage queue and remote-read reconciliation bridging `local-execution` receipts to `github-collaboration` ([guide](docs/sync-coordinator.md)).
-- **Deprecated compatibility wrappers**: Merged legacy entry points (`ak`, `ak-coordinate`, `ak-schedule`, `ak github`) remain functional in `0.2.0` emitting `DeprecationWarning` (planned removal `1.0.0`).
-
-```mermaid
-flowchart LR
-    SC["shared-contracts<br/>(v1 contracts, validators, errors, stdio MCP framing)"]
-    LE["local-execution (ak-local)<br/>(agents, mailboxes, scheduler, legacy knowledge & remote.py)"]
-    SYNC["sync-coordinator (ak-sync)<br/>(offline receipt queue, reconnect & reconciliation)"]
-    GC["github-collaboration (ak-github)<br/>(GitHub Issues/PRs & process-free knowledge refs)"]
-    REV["Review / CI<br/>(overlap.py, github_ci.py, DeepSeek API)"]
-    HANDOFF["Exported execution receipts<br/>(local files, no shared live database)"]
-
-    LE --> SC
-    GC --> SC
-    SYNC --> SC
-    LE -->|"exports"| HANDOFF
-    SYNC -->|"reads"| HANDOFF
-    SYNC -->|"calls process-free APIs"| GC
-    REV --> SC
-```
-
-Technology choices and rationale:
-- **Independent repository subpackages**: Separating `shared-contracts`, `local-execution`, `github-collaboration`, and `sync-coordinator` lets collaboration-only hosts install with Python 3.12+ stdlib only, without provisioning SQLite, schedulers, or process-control dependencies.
-- **Zero-process-control collaboration**: `github-collaboration` forbids `subprocess`, local Git CLI calls, shells, and agent adapters so remote task/knowledge discovery cannot bypass execution boundaries.
-- **Decoupled `sync-coordinator`**: Hosting outage queuing and remote-read reconciliation in a separate unidirectional component keeps `local-execution` offline-capable without adding local process duties to `github-collaboration`.
-- **Local execution and synchronization facts**: Atomic local attempt reservation blocks duplicate simultaneous launches in the tested same-store paths. Execution outcomes are recorded separately from GitHub progress; uncertain execution requires human reconciliation, while uncertain GitHub writes are read back before being acknowledged or handed to an operator.
-- **Entry-point and state compatibility**: The independent entry points (`ak-local`, `ak-github`, `ak-sync`) coexist with the legacy aggregate CLI. `ak`, `ak-coordinate`, `ak-schedule` and legacy `ak github` have a documented deprecation lifecycle; `ak-overlap` remains the separate review entry point. Existing `.local/` SQLite and mailbox state supports read-only inspection and explicit human migration.
-- **Legacy local knowledge & read-only HTTPS**: `service.py`, `knowledge.py`, and `remote.py` remain under `local-execution` as a compatibility mode alongside the dedicated knowledge branch (#13).
-
-```mermaid
-flowchart LR
-    H[People and development agents] --> M[Local MCP / CLI]
-    M --> G[GitHub Issues and PRs]
-    M --> C[Versioned Markdown context]
-    A[GitHub Actions] --> L[Shared CLI]
-    L --> O[Direct DeepSeek API overlap review]
-    O --> V[Validated report sink]
-    V --> R[Evidence report]
-    R --> G
-```
-
-For the full development installation below, Python 3.12+ and Git are required. The local SQLite/FTS5 implementation has no third-party runtime dependencies. PostgreSQL requires the optional psycopg extra and a separately administered database. Ollama is optional and required only for the instrumented local model host.
+For overlap review and development tools, install the root package:
 
 ```powershell
 python -m pip install -e ".[test]"
-python -m pytest -q
-python -m agent_knowledge --help
+ak-overlap --help
 ```
 
-The `test` extra includes `setuptools` so the offline prefix-install checks can build the subpackages with build isolation disabled. It is a test dependency, not an additional runtime dependency. Use a virtual environment for development; CI creates one before installing the extra so isolation probes use a clean base interpreter.
+Overlap review also needs Git, a configured DeepSeek API key, and a concrete task or PR target. Follow the [review guide](docs/overlap-review.md) and [Actions setup](docs/github-actions.md).
 
-In host-managed mode, run the host in a trusted OS account with private filesystem permissions. State, Git operations and scheduling remain host-local. The optional remote endpoint is limited to read-only discovery/retrieval; it does not provide remote collaborative writes or distributed scheduling.
+### Authentication and MCP connection
 
-### Two-device discovery test
+Configure `GH_TOKEN` or `GITHUB_TOKEN` in the launching environment. Each device uses its own credentials. Repository access needs Contents read, Issues read, and Pull requests read; progress publishing also needs Issues write. Keep credentials and device-specific host configuration private.
 
-Use [the two-device setup guide](docs/two-device-test.md) to prepare an isolated host space, a
-14-day TLS test certificate and a Harness client handoff. OpenSSL is required for preparation;
-the listener uses Python's standard library. The second device only needs Harness and its MCP
-client plugin; Node.js 22+ additionally runs the supplied no-model probe.
+Configure your stdio MCP host with these command and argument values, adapting the surrounding configuration format to your host:
+
+```json
+{
+  "command": "python",
+  "args": ["-m", "agent_knowledge_github", "--repo", "OWNER/REPO", "mcp"]
+}
+```
+
+Select the Python interpreter where you installed the packages. Enable progress publishing by inserting `--allow-writes` before `mcp` after authorizing writes. On Windows, use the Python executable rather than a `.cmd` shim. The [onboarding prompt](docs/prompts/github-onboarding.md) guides an agent through configuration and read-only verification.
+
+For CLI calls, edit the example JSON files for your repository and task:
 
 ```powershell
-python -m agent_knowledge.remote prepare --destination .local/two-device-test --host HOST_IPV4
-python -m agent_knowledge.remote serve --config .local/two-device-test/host.json
+ak-github --repo OWNER/REPO call list_tasks --input examples/github-list.json
+ak-github --repo OWNER/REPO call get_task --input examples/github-task.json
+ak-github --repo OWNER/REPO call get_context --input examples/github-context.json
+ak-github --repo OWNER/REPO call get_knowledge_reference --input examples/github-knowledge-ref.json
+ak-github --repo OWNER/REPO --allow-writes call report_progress --input examples/github-progress.json
 ```
 
-Transfer only the generated `client/` directory privately, trust its certificate in the Harness
-process and merge its MCP profile entry. The first milestone is actual remote Harness discovery
-of `server_info`, `search` and `impact`; it is separate from automatic worker collaboration.
+### npm launchers
 
-```mermaid
-flowchart LR
-    H[Second device: Harness MCP client] -->|TLS + bearer token| R[Host: read-only HTTP MCP]
-    R --> A[Server-bound identity + space ACL]
-    A --> S[Shared application service]
-    L[Host CLI / stdio MCP / scheduler] --> S
-    S --> D[(Host-local SQLite)]
-    S --> G[Separate knowledge Git repository]
-```
-
-SQLite keeps the initial host deployment dependency-free; Git preserves immutable knowledge
-history; stdio serves local clients and authenticated HTTPS reaches remote clients. Centralizing
-execution preserves the existing workstation locks. PostgreSQL alone does not distribute them.
-
-### Local revision CLI
-
-The optional revision coordinator requires the standalone DeepSeek Harness and Antigravity CLIs,
-each configured with the same local stdio MCP state. See [configuration and usage](docs/revision-loop.md).
+Node.js 22+ and Python 3.12+ are required. The npm archive includes the Python sources, so these launchers need no pip installation:
 
 ```powershell
-python -m agent_knowledge.coordinator preflight --config .local/loop.json
-python -m agent_knowledge.coordinator start --config .local/loop.json --run-dir .local/loop-run
-python -m agent_knowledge.coordinator resume --run-dir .local/loop-run
-python -m agent_knowledge.coordinator status --run-dir .local/loop-run
-python -m agent_knowledge.coordinator stop --run-dir .local/loop-run
+node bin/ak-github.cjs --check-runtime
+node bin/ak-github.cjs --repo OWNER/REPO methods
+node bin/ak-github.cjs --repo OWNER/REPO mcp
+node bin/ak-sync.cjs --repo OWNER/REPO status
 ```
 
-### npm installation
-
-Node.js 22+ and Python 3.12+ are required for the npm entry points (`ak-github` and `ak-sync` do not require Git; `ak` requires Git only when invoked for legacy checks). The npm package bundles the Python subpackages and starts them directly; no pip installation is needed for SQLite-free GitHub collaboration. Python remains the runtime.
-
-From a source checkout:
-
-```powershell
-npm install
-npm run setup
-npm run ak-github -- --repo OWNER/REPO methods
-npm run ak-sync -- --help
-npm test
-npm run test:package
-```
-
-`setup` checks Python and Git without downloading or installing either. Python discovery tries `py -3`, `python3`, then `python` on Windows; other platforms try `python3`, then `python`. Set `AK_PYTHON` to an executable path to select an interpreter explicitly. Its value must not contain command-line arguments or surrounding quotes.
-
-Build a portable source archive for team installation:
+To distribute the checked-out version to another device:
 
 ```powershell
 npm pack
@@ -192,106 +107,83 @@ ak-github --check-runtime
 ak-sync --check-runtime
 ```
 
-Transfer the archive to each member before running the installation command there. The package is private and is not published to the npm registry. The archive contains source, not a bundled Python runtime or team state. `npm install` has no lifecycle setup scripts; runtime checks happen through `setup` or when `ak` starts.
+The package is private and is not published to the npm registry. It contains source rather than a Python runtime, credentials, or team state. Set `AK_PYTHON` to an interpreter executable if automatic discovery selects the wrong Python; its value must contain no arguments or surrounding quotes. `--check-runtime` belongs to the Node launchers, not the pip-installed Python entry points.
 
-## Structure
+## Work across devices
 
-- `packages/shared-contracts/agent_knowledge_contracts/`: pure v1 contract schemas/validators, error hierarchy, canonical digests, and stdio MCP framing (`serve_client`).
-- `packages/github-collaboration/agent_knowledge_github/`: process-free GitHub collaboration plugin (`ak-github`) for Issues, PRs, repository context, and commit-pinned knowledge-branch retrieval.
-- `packages/sync-coordinator/agent_knowledge_sync/`: decoupled outage queue and reconnect-reconciliation coordinator (`ak-sync`).
-- `agent_knowledge/github_tasks.py`, `_git_local.py`, `_compat.py`, `mcp.py`, `cli.py`: compatibility wrappers forwarding `ak github` imports and isolating local Git snapshot helpers for review/CI.
-- `agent_knowledge/overlap.py`, `overlap_report.py`: pinned snapshots, direct DeepSeek API review and evidence validation.
-- `agent_knowledge/github_ci.py`, `.github/workflows/`: trusted CI input and report publication.
-- `docs/capabilities.md`, `docs/decisions/`, `docs/two-plugin-architecture.md`, `docs/github-collaboration.md`, `docs/sync-coordinator.md`, `docs/knowledge-branch.md`, `docs/two-plugin-acceptance.md`: portable shared context, architecture decisions, v1 handoff contracts, usage guides, and acceptance matrix.
-- `bin/`, `package.json`: npm packaging, runtime checks and CLI/MCP launcher (`ak`, `ak-github`, `ak-sync`).
-- `tests/`: contract, GitHub collaboration, sync coordinator, knowledge branch, overlap review, and npm packaging tests.
-- `docs/`: design, workflow and historical reference docs. (`local-execution` / `ak-local` now lives in [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api).)
+1. Create a GitHub Issue with requirements, acceptance criteria, an accountable person, and an explicit worker/device assignment.
+2. On the assigned device, read the Issue, related work, committed instructions, and the selected knowledge revision. Inspect the implementation before trusting capability claims.
+3. Perform authorized development with your chosen tools. Deliver code through a branch and linked PR; record source revisions and validation results in progress updates.
+4. On handoff, name the next executor and reconcile unfinished work. The next device reads GitHub and the same pinned knowledge instead of copying a live database or agent session.
 
-Application data defaults to ignored `.local/`. Each knowledge space uses its own Git repository, separate from this application repository.
+Use the [GitHub-first workflow](docs/github-first.md) for the full process. GitHub assignees identify accountable people; worker/device names and progress comments do not provide a distributed lease.
 
-For a pinned source snapshot, shared local MCP configuration, and two independent audit tasks, see [local team test setup](docs/local-team-test.md).
+### Queue progress during an outage
 
-## Invocation
-
-Create a complete synthetic local workspace; this uses a clearly identified automated demo review policy and does not call a model:
+`ak-sync` reads exported v1 execution-receipt files from the external local plugin, or queues authorized in-flight progress intents. Keep receipt files and the JSON queue private:
 
 ```powershell
-python scripts/demo.py --destination .local/demo
-python scripts/evaluate.py .local/demo
+ak-sync --repo OWNER/REPO --sync-dir .local/sync ingest --handoff-dir .local/handoff
+ak-sync --repo OWNER/REPO --sync-dir .local/sync --allow-writes run
+ak-sync --repo OWNER/REPO --sync-dir .local/sync status
 ```
 
-To exercise the actual installed Ollama model host, use a new destination and an already installed model:
+`run` performs one synchronization pass; invoke it again when reconnecting. It reads remote state to reconcile uncertain writes and reports permission failures, changed requirements, and unresolved ambiguity. Uncertain local execution requires human reconciliation in the execution component. See [synchronization policies](docs/sync-coordinator.md) for backoff, repost authorization, and operator resolution.
+
+### Share knowledge and review overlap
+
+Maintain reviewed Markdown on a configured knowledge branch, conventionally `team-knowledge-vault`, with `Context-Index.md` linking its topic documents. Retrieval records the commit and document digests. Knowledge proposals can be queued and checked against the branch tip for human review; publication remains an explicit GitHub/Git workflow. See [knowledge sharing](docs/knowledge-branch.md).
+
+The optional `ak-overlap` reviewer calls DeepSeek through HTTPS and produces commit-bound reports with source-line evidence. GitHub Actions supports manual runs, Issue preflight through the `ready` label, and PR review through `overlap-review`. Configure `DEEPSEEK_API_KEY` separately from GitHub credentials. Model calls consume provider quota, and their findings remain advisory. See [review usage](docs/overlap-review.md) and [Actions configuration](docs/github-actions.md).
+
+## Architecture and technology
+
+```mermaid
+flowchart LR
+    A[Device A: developer or MCP host] --> C[ak-github: stdio MCP / CLI]
+    B[Device B: developer or MCP host] --> D[ak-github: stdio MCP / CLI]
+    C --> G[GitHub: Issues, PRs, knowledge branch]
+    D --> G
+    E[External local execution plugin] --> F[Exported receipt files]
+    F --> S[ak-sync: private JSON queue]
+    S --> C
+    W[GitHub Actions / ak-overlap] --> R[DeepSeek snapshot review]
+    R --> P[Validated advisory report]
+    P --> G
+```
+
+- **GitHub Issues, PRs, and Markdown** give collaborators a shared task history, delivery workflow, and reviewable knowledge without an always-on developer workstation.
+- **Python standard-library HTTPS and stdio MCP** keep collaboration installs small. The collaboration package reads GitHub directly and does not import local agent runners, start subprocesses, or initialize SQLite.
+- **Commit references and SHA-256 digests** identify the context used by a task or review. They establish revision identity, not knowledge correctness or approval.
+- **A separate JSON queue** keeps delayed synchronization apart from execution. The queue uses atomic file replacement and assumes a single operator; it does not provide distributed transactions or exactly-once delivery.
+- **Separate review and publication steps** keep model analysis advisory and validate report targets and revisions before posting feedback.
+
+### Repository structure
+
+| Location | Responsibility |
+| --- | --- |
+| `packages/github-collaboration/` | `ak-github` API client, MCP tools, context and knowledge retrieval. |
+| `packages/sync-coordinator/` | `ak-sync` receipt ingestion, queue, reconciliation, and proposal checks. |
+| `packages/shared-contracts/` | v1 schemas, validators, digests, errors, and stdio MCP framing. |
+| `agent_knowledge/` | Overlap review, Actions helpers, and retained `ak` / deprecated `ak github` compatibility entry points. |
+| `bin/` | npm launchers and Python runtime discovery. |
+| `.github/`, `tests/`, `examples/`, `docs/` | Workflows, verification, request examples, and usage/design records. |
+
+The external local-execution repository owns `ak-local`, scheduling, mailboxes, GUI reconciliation, and the former local knowledge/HTTPS host. Historical two-plugin design and acceptance documents describe the earlier combined repository; use this README and the [capability index](docs/capabilities.md) for current ownership and entry points.
+
+## Validation and current limits
+
+Run the maintained regression and packaging checks in a virtual environment:
 
 ```powershell
-python scripts/demo.py --destination .local/model-demo --model YOUR_INSTALLED_MODEL
+python -m pip install -e ".[test]"
+python -m pytest -q
+npm test
+npm run test:package
 ```
 
-Call a shared application operation with a UTF-8 JSON input file:
+The test extra supplies pytest, PyYAML, and setuptools for isolated package checks. The secret-free GitHub-first workflow runs regression and packaging checks on Linux and Windows; model review has separate configuration and triggers.
 
-```powershell
-python -m agent_knowledge --state .local/state.sqlite call create_space --input examples/create-space.json
-python -m agent_knowledge --state .local/state.sqlite call start_task --input examples/start-task.json
-python -m agent_knowledge --state .local/state.sqlite methods
-```
+Tests cover process-call isolation, API fixtures, knowledge digests, and injected outage/reconciliation cases. Live checks have exercised one-account GitHub reads, progress writes, and same-workstation independent-client knowledge retrieval. Physical two-device and independent-account end-to-end acceptance remains tracked in [Issue #14](https://github.com/ZS912719/agent-knowledge-management/issues/14).
 
-Edit example team/project values before use. `repository` is resolved relative to the invoking directory. Identity defaults to the OS account; caller-supplied reviewer/owner fields are not supported. See [workflow](docs/workflow.md) for proposal, review, publication, context and editor instructions.
-
-Run the guidance-mode MCP server by configuring a host to launch the following command in this project directory:
-
-```powershell
-python -m agent_knowledge --state .local/state.sqlite mcp
-```
-
-The server supports the pinned MCP `2025-06-18` stdio protocol. It exposes task, retrieval, proposal, structured feedback and offer tools; review, publication grants and model-load acknowledgements are excluded. Installing MCP does not automatically instrument the host.
-
-For agent mutations, first [enable team collaboration and confirm each agent's role](docs/team-onboarding.md).
-Configure a unique `--agent-id` or `AK_AGENT_ID` for each MCP client. Before developing, use
-`preflight_work`, obtain an exact operator decision, and call `begin_work`. Complete work with
-`finish_work` to persist progress and broadcast reported results. The generated
-`team-records/<space-digest>/TEAM_KNOWLEDGE.md` lives beside the SQLite database. Check
-`record.current` and call `team_status` to retry a failed Markdown update.
-Existing legacy MCP reads remain available; unmanaged MCP writes now require this setup.
-
-Open the local plugin settings window with Python/Tk to enable optional unattended scheduling:
-
-```powershell
-python -m agent_knowledge --state .local/state.sqlite configure --space-id demo
-```
-
-The option defaults to off. See [unattended configuration and usage](docs/unattended-settings.md)
-for exact run approval, participant roles, budgets and revocation. The host's MCP connection
-settings remain separate.
-
-Back up and restore into a new destination:
-
-```powershell
-python -m agent_knowledge --state .local/demo/state.sqlite backup .local/backups/demo
-python -m agent_knowledge restore .local/restored --source .local/backups/demo
-```
-
-For PostgreSQL, install `.[postgres,test]`, set `AK_DATABASE_URL` for application use, and `AK_TEST_POSTGRES` to an isolated test database for backend contract tests. Do not commit DSNs. PostgreSQL does not enable multi-host operation; its backup requires a separate `pg_dump` workflow.
-
-See [workflow](docs/workflow.md) for operator calls, [revision CLI usage](docs/revision-loop.md)
-for client configuration and recovery, and [design](docs/design.md) for the application structure.
-
-For SQLite role mailboxes and the resident local scheduler, configure compatible standalone
-clients using [mailbox deployment and usage](docs/mailboxes.md):
-
-```powershell
-python -m agent_knowledge.scheduler create --config .local/mailbox-config.json --run-dir .local/mailbox-run
-python -m agent_knowledge.scheduler step --run-dir .local/mailbox-run --dry-run
-python -m agent_knowledge.scheduler run --run-dir .local/mailbox-run
-python -m agent_knowledge.scheduler status --run-dir .local/mailbox-run
-```
-
-DeepSeek Harness, Antigravity CLI, Codex CLI, Claude Code and OpenCode 2 can serve as author or reviewer.
-See [client setup](docs/mailboxes.md#codex-and-claude-code-clients) and the
-[Codex/Claude example](examples/mailbox-codex-claude.json). MCP clients discover their runs using
-`list_mailbox_runs` before using the mailbox tools.
-
-For OpenCode connection configuration and team inbox setup, see [OpenCode usage](docs/opencode.md).
-Generate a configuration fragment without editing existing client settings:
-
-```powershell
-ak --state .local/team/state.sqlite --agent-id opencode-author opencode-config
-```
+Known repair tasks cover [operation confirmation evidence](https://github.com/ZS912719/agent-knowledge-management/issues/18), [CI error diagnostics](https://github.com/ZS912719/agent-knowledge-management/issues/19), [nested knowledge indexes](https://github.com/ZS912719/agent-knowledge-management/issues/20), and [mid-download availability results](https://github.com/ZS912719/agent-knowledge-management/issues/21). These limits matter when interpreting synchronization receipts and failure responses; a passing fixture suite alone does not establish a complete live deployment.

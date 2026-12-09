@@ -43,3 +43,19 @@ This log records reproducible prompts and outcomes for work from this task onwar
 - Added a cross-platform Python workflow step that creates `.venv` and exports its script directory through `GITHUB_PATH` before test dependency installation. Root application and test dependencies now live in that virtual environment; the base interpreter used by the existing isolated probes remains clean. Test assertions and product code are unchanged.
 - This follow-up stays within the user's explicit CI-fix-and-merge authorization. Hosted results remain recorded in PR #15; no failing check is bypassed.
 - Local self-check executed the exact workflow setup script in a temporary directory, verified the virtual environment and exported interpreter path, and confirmed the aggregate application was absent there. `tests/test_github_ci.py` passed (8 tests); `git diff --check` passed.
+
+## Publish the post-extraction GitHub collaboration overview — 2026-12-10
+
+### Reproducible prompt
+
+> Push the existing local commits. Rewrite the remote repository description and README to explain the current plugin functionality and the problems it solves now that local multi-agent execution is separate. Push fix/issue-18-truthful-op-evidence independently, and update README on main without merging that fix. Reuse Issue #22, preserve .specstory/ and private state, and keep physical two-device acceptance explicitly pending.
+
+### Changes and results
+
+- Pushed the existing Issue #18 commits ce7df93, 3931bea and 8433002 to their own remote branch. Main remains independent of that runtime repair.
+- Rewrote README around cross-device task/context handoff, commit-pinned knowledge, offline receipt synchronization and optional advisory overlap review. Added the current tool table, supported installation and MCP configuration, usage, architecture, technology choices and repository layout.
+- Replaced removed local module/test references in the capability index with current component ownership. Updated the MCP onboarding prompt to agent_knowledge_github and seven/eight-tool discovery.
+- Prepared the concise remote description: GitHub collaboration MCP plugin for cross-device task handoffs, commit-pinned team knowledge, offline progress synchronization, and advisory feature-overlap review.
+- Relative-link, path and obsolete-command checks passed. Seven-tool discovery, Node runtime checks, sync status and overlap CLI help passed. npm launcher tests: 5 passed; offline archive installation and document checks: 1 passed. git diff --check passed.
+- Full Python regression was not repeated for prose-only changes. No runtime source, secrets, GitHub progress data or provider settings changed. Paid models and physical two-device/multi-account acceptance were not run. Issue #14 and runtime repair Issues remain separate work.
+- Publication uses one focused English Conventional Commit on main. The remote description and exact branch heads are read back after publication. The local knowledge topic/index update stays on the private local vault branch.
