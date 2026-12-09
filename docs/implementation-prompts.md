@@ -1,5 +1,31 @@
 # Implementation prompts
 
+## Preserve truthful operation evidence for identical progress payloads (Issue #18) — 2026-12-09
+
+> Inspect Issue #18 and implement the fix on a new branch without modifying `shared-contracts`.
+> Tighten `CollaborationTools.report_progress()` so identical `content-sha256` payloads only
+> short-circuit as a no-op when `operation_id` is `None` (returning the actual remote
+> `operation_id`) or matches the remote comment; when a distinct explicit `operation_id` is
+> supplied, execute `PATCH` so the remote comment stores the new `operation_id`, and verify
+> write responses with `parse_progress_comment()`. In `SyncCoordinator._attempt_publish()`,
+> verify returned `operation_id`, `digest`, and `issue` before adding them to `matched_fields`
+> or marking `confirmed_remote`, parking any mismatch as `ambiguous_remote`. Preserve external
+> comment conflict protection, timeout reconciliation, own-author isolation, and ambiguity
+> refusal. Add offline fake-API regressions with remote read-back assertions, update docs and
+> prompt records, update ignored `LOCAL_PROGRESS.md` and local `team-knowledge-vault`, and
+> commit with focused English Conventional Commits without pushing.
+
+Approach: reuse `parse_progress_comment()` inside `report_progress()` for both pre-write no-op
+checks and post-write response read-back (`ce7df93`), and verify `report_progress()` return
+fields inside `SyncCoordinator._attempt_publish()` instead of hardcoding `matched_fields`
+(`3931bea`), leaving `packages/shared-contracts/` untouched. See [the Issue #18 prompt record](prompts/2026-12-09-issue-18-truthful-operation-evidence.md).
+
+Result: offline regression suite (`tests/test_shared_contracts.py`,
+`tests/test_github_collaboration.py`, `tests/test_sync_coordinator.py`,
+`tests/test_github_tasks.py`, `tests/test_knowledge_branch.py`) passed (**38 passed, 2 subtests
+passed**), including AST isolation and standalone `--prefix` install checks. Live GitHub Issue
+checks were not run.
+
 ## Prepare host-managed two-device MCP discovery — 2026-11-30
 
 > Use this workstation as the authoritative state and knowledge Git host for a two-device test.

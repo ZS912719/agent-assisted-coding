@@ -62,7 +62,7 @@ Error classification (`GitHubError.code`):
 | `get_context` | Read-only | Process-free GitHub REST tree/blob read of committed Markdown (`AGENTS.md`, `docs/capabilities.md`, `docs/github-first.md`, `docs/decisions/*.md`) |
 | `get_knowledge_reference` | Read-only | Process-free `knowledge-reference` (`1.0`) resolution pinned to a 40-char `knowledge_commit` (explicit `branch_missing`, `access_denied`, `unavailable_offline`, `stale_reference` on failure) |
 | `read_knowledge_document` | Read-only | Read one UTF-8 file pinned to a 40-char `knowledge_commit` with optional `expected_sha256` verification |
-| `report_progress` | `--allow-writes` | Single own-author marker (`<!-- agent-knowledge:progress:OWNER/REPO:N -->`), `content-sha256` idempotency, optional `operation_id`, ambiguity refusal, never edits other authors' comments |
+| `report_progress` | `--allow-writes` | Single own-author marker (`<!-- agent-knowledge:progress:OWNER/REPO:N -->`), `content-sha256` + `operation_id` no-op check (truthful remote `operation_id` return; `PATCH` when explicit `operation_id` changes), ambiguity refusal, never edits other authors' comments |
 
 Legacy compatibility:
 - `agent_knowledge/github_tasks.py` delegates to `agent_knowledge_github` while preserving the 4/5-tool `TaskTools` compatibility signature for existing callers (`github_ci.py` and legacy `ak github`).
@@ -76,7 +76,7 @@ Legacy compatibility:
 ### What this proves
 - Static AST audits and runtime process-call guards (`subprocess.Popen`, `subprocess.run`, `os.system`, `os.popen`) confirm `packages/github-collaboration` never invokes process-control APIs or local Git/SQLite dependencies.
 - Isolated `--prefix` installs with `git` removed from `PATH` confirm `ak-github` activates independently with `agent_knowledge` and `agent_knowledge_local` absent, exposes 7/8 tools cleanly over stdio MCP, and creates zero `.local/` artifacts.
-- Simulated GitHub API tests verify full pagination, PR reading, process-free context/knowledge retrieval, truncated-tree rejection, own-author progress idempotency/ambiguity refusal, error classification, and token/path redaction.
+- Simulated GitHub API tests verify full pagination, PR reading, process-free context/knowledge retrieval, truncated-tree rejection, own-author progress idempotency/ambiguity refusal, truthful `operation_id` read-back and `PATCH` refresh on distinct `operation_id`s, error classification, and token/path redaction.
 
 ### What this does NOT prove
 - A clean dependency graph and mocked API suite do not constitute an OS sandbox, verify arbitrary third-party plugins, or prove live GitHub permission combinations, rate-limit behavior, or multi-device network reliability (tracked in [two-plugin acceptance](two-plugin-acceptance.md)).
