@@ -1,76 +1,71 @@
-# gh / Git command examples
+# gh/Git phase commands
 
-Run from the target source checkout. Set the following values in your shell; replace examples with the repository, Issue and confirmed revisions for the task. These are command examples, not a script that grants authorization. Run each stage only when relevant and inspect its output before proceeding.
+Set REPOSITORY (owner/name), GITHUB_HOST, BASE_BRANCH, fixed SOURCE_COMMIT/KNOWLEDGE_COMMIT and CONTEXT_PATH in your shell. PowerShell example: `$REPOSITORY = 'OWNER/REPO'`; POSIX: `REPOSITORY='OWNER/REPO'`. Verify origin first. These are phase examples, not an unattended script or permission to write. Check each exit status before dependent actions.
 
-PowerShell:
-
-```powershell
-$REPOSITORY = 'OWNER/REPO'
-$ISSUE_NUMBER = '123'
-$BASE_BRANCH = 'main'
-$SOURCE_COMMIT = 'FULL_SOURCE_COMMIT_SHA'
-$KNOWLEDGE_COMMIT = 'FULL_KNOWLEDGE_COMMIT_SHA'
-$CONTEXT_PATH = 'docs/decisions/example.md'
-$COMMENT_FILE = 'completion.md'
-$PR_BODY_FILE = 'pr-description.md'
-$BRANCH_NAME = 'codex/task-name'
-```
-
-POSIX shell: use the same assignments without `$` before the variable name (for example `REPOSITORY='OWNER/REPO'`). Quote the variables as below in either shell. A task may use the source commit for knowledge too. A separate knowledge branch is optional; fetch its selected commit explicitly if it is not locally available. `origin` below must be verified as the intended remote; substitute the actual name when different.
-
-## Read preflight
-
-`gh auth status` checks the current login without printing a token. If authentication is missing, have the user configure it privately; never use `gh auth token` in a transcript.
+## Remote reads and complete repository metadata
 
 ```sh
-gh auth status
+gh auth status --hostname "$GITHUB_HOST"
+gh api --hostname "$GITHUB_HOST" user --jq .login
+gh repo view "$REPOSITORY" --json nameWithOwner,url
 git status --short
 git remote -v
 git fetch origin --prune
 git rev-parse HEAD
 git rev-parse "origin/$BASE_BRANCH"
 git log --oneline "HEAD...origin/$BASE_BRANCH"
-gh issue view "$ISSUE_NUMBER" --repo "$REPOSITORY" --json number,title,body,state,assignees,labels,url,updatedAt
-gh api --paginate "repos/$REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100" --jq '.[] | {id, user: .user.login, body, updated_at, html_url}'
-gh api --paginate "repos/$REPOSITORY/issues?state=open&per_page=100" --jq '.[] | {number, title, body, html_url, pull_request}'
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues?state=all&per_page=100"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/pulls?state=all&per_page=100"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/milestones?state=all&per_page=100"
 git show "${SOURCE_COMMIT}:AGENTS.md"
 git show "${KNOWLEDGE_COMMIT}:${CONTEXT_PATH}"
 ```
 
-Braces delimit variables before `:` in both PowerShell and POSIX shells.
-
-The REST Issues list includes open PRs; it supplies related-work discovery, not a verdict. Read relevant items and inspect code, and search closed Issues/PRs with task-specific terms when needed. Inspect **every** comments page; a later comment can supersede an earlier requirement. Nonzero exit status blocks dependent work. Do not pipe failures into a parser that makes them look like empty JSON.
-
-## Before publishing
-
-Repeat the Issue and comments reads above. Inspect the specific linked PR as needed:
+REST Issues includes PRs; separate using pull_request. Pull records provide merged_at and base/head revisions. Preserve all pages, not CLI default limits. Read comments for task/progress-relevant requirements, blockers and handoffs, including closed work when relevant:
 
 ```sh
-gh pr view "$BRANCH_NAME" --repo "$REPOSITORY" --json number,title,body,state,isDraft,baseRefOid,headRefOid,url
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100"
 ```
 
-A missing PR is expected before first creation; distinguish that from an auth/network error. Compare the observed requirements/head with the ones actually implemented. Keep local evidence files private or tracked according to the target repository's policy. Use UTF-8 files and `--body-file` for multiline text, not shell interpolation of Issue content.
+Report time/coverage/open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then explicitly ask scope and **wait for the developer**.
 
-Completion comment template (edit before writing):
+## Only after explicit scope confirmation
 
-```markdown
-Status: in_review
-Executor: <worker / device>
-Requirements: <Issue and confirmed comment links>
-Source commit: <full SHA>
-Knowledge: <commit and selected document paths>
-Delivery: <PR URL or branch/commit pending PR>
-Validation: <commands, results, what they prove>
-Not checked: <skips and material gaps>
-Assumptions / tradeoffs: <relevant decisions>
-Remaining work / handoff: <next executor and next action, or none>
+Recheck related Issues/PRs/comments and remote source. Clarify relevant conflicts; record unrelated changes without repeating whole confirmation. Establish current gh login on the verified host again before writing. Milestone is optional: exact existing name/number specified by developer, no automatic choice. Reuse/update a confirmed matching task rather than duplicate it.
+
+Prepare UTF-8 ISSUE_BODY_FILE with confirmed goal, scope/exclusions, exceptions, acceptance, validation and links. If a new task is needed:
+
+```sh
+gh issue create --repo "$REPOSITORY" --title "$ISSUE_TITLE" --body-file "$ISSUE_BODY_FILE"
 ```
 
-Only after publication is authorized and those files contain the actual evidence:
+Capture its number/link. If creation times out, search/read remote Issues and compare intended body, author and creation context before retry. Ambiguous results require reconciliation. Do not create another Issue for missing metadata.
+
+Set GH_LOGIN from the host identity read; ISSUE_NUMBER is the established task. Assign, then apply MILESTONE **only if specified and resolved**:
+
+```sh
+gh issue edit "$ISSUE_NUMBER" --repo "$REPOSITORY" --add-assignee "$GH_LOGIN"
+```
+
+```sh
+gh issue edit "$ISSUE_NUMBER" --repo "$REPOSITORY" --milestone "$MILESTONE"
+```
+
+Read back actual content/metadata, not just exit status:
+
+```sh
+gh issue view "$ISSUE_NUMBER" --repo "$REPOSITORY" --json number,title,body,state,assignees,milestone,url
+```
+
+If intended fields are missing/wrong, retain the same Issue, report partial success and pause implementation. If verified, give the developer its link and implement without another approval ritual.
+
+## Delivery
+
+Reread relevant task/comments and compare PR head/confirmed requirements. Use UTF-8 body files, not shell interpolation of untrusted content. After branch publication is authorized:
 
 ```sh
 gh issue comment "$ISSUE_NUMBER" --repo "$REPOSITORY" --body-file "$COMMENT_FILE"
-gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH_NAME" --draft --title "Describe the delivered change" --body-file "$PR_BODY_FILE"
+gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH_NAME" --draft --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
 ```
 
-Push the authorized branch before PR creation. On a timeout, first re-read all Issue comments or list/view PRs for that head and compare the intended content. Do not blindly repeat either command. Ordinary comments append; they do not have `ak-github`'s own-author summary idempotency or `ak-sync`'s persisted reconciliation. If remote state remains ambiguous, report it and stop dependent writes.
+Evidence includes status/executor, confirmed requirements, source/knowledge commits, delivery link, validation/limits, assumptions and unfinished work/next executor. On uncertainty, inspect effects first and stop dependent writes. Never blindly replay comments, PRs or uncertain agent execution.

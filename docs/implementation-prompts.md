@@ -729,3 +729,10 @@ The unchanged optional Feature overlap review workflow [run 48657046410](https:/
 The corresponding local knowledge topics/index were updated on the private local branch without pushing or switching the source checkout. Remote repository description is deferred until merge as recorded in #27. The following documentation-only delivery record does not change the tested implementation; its final-head hosted check is attached to PR #30.
 
 Integrated branch diff verification caught one trailing blank line in the moved optional guide; removed it. Earlier working-diff checks did not cover that already committed addition. `git diff --check origin/main` is the final integrated check, with no runtime change.
+
+
+## Confirmed breaking revision: Skill gates (#26) — 2026-12-10
+
+Prompt: Revise PR #30 for one repository only, replace old command names with focused agent-collab and remove MCP. Preserve useful functions/v1 data, Python CLI and Skill-only npm distribution, REST auth with identity checks. Apply AC1–AC12: whole-project feedback, explicit scope confirmation, related recheck, confirmed task and metadata verification precede coding. Default assignee is current target-host gh login; milestone only when specified. Actual Codex validation uses isolated repositories and simulated GitHub with existing ChatGPT login, no extra paid API or real test writes. No merge/release.
+
+Approach: Remote PR/Issues compared; existing #26–#29 revised without duplicate tasks. Rewrote Skill, phase commands and full acceptance reference. Actual agent checks follow; text and command mocks are not compliance evidence.
