@@ -696,3 +696,25 @@ Approach: Fetch and compare origin, inspect duplicate Issues/PRs/releases, track
 - Expanded docs/optional-tools.md with per-capability package selection and direct CLI examples; linked it from collaboration, sync and knowledge references. Base Skill use stays gh/Git-only. Aggregate and component installs remain alternatives.
 - Documented direct progress versus persisted sync guarantees, actual operation IDs, uncertain-write read-back, stale-result refusal, explicit auth failure, bounded retries and incomplete knowledge results. No backend implementation or new CLI was added.
 - Offline source-launcher smoke checks: both runtime checks passed; ak-github exposes 7 read / 8 opt-in methods, legacy ak github exposes 4 read methods; empty private sync status passed. No live progress or provider request was made. Existing regression suites run in #29.
+
+
+## Skill-first migration verification — Issue #29 — 2026-12-10
+
+### Reproducible prompt
+
+> Execute tasks #26–#29 sequentially in this chat with ZS912719 accountable. Preserve old CLI/MCP interfaces and data, keep #20 separate, close #14 as not planned pending a later replacement task, verify the Skill-first migration and open a draft PR after tests. Do not merge or publish a release.
+
+### Implementation and evidence
+
+- Added tests/test_skill_workflow.py and an offline gh boundary at tests/fixtures/skill_gh.py. Execute the actual reference command blocks in PowerShell on Windows or POSIX sh on Linux, using a local bare Git remote, fixed context commits, spaced body-file paths and a shell-local mock gh. Exercise full comments, publication evidence/draft flag, read failures and accepted-write timeout/read-back without repost. These are command/fixture checks, not model compliance tests or real gh API acceptance.
+- Include the Skill/resources and optional-tools guide in npm archives. Extend installed-archive link checks, retain the private-state allowlist and old CLI tests, and separate Skill walkthrough from optional CLI/MCP regression steps in secret-free Linux/Windows CI. Runtime Python packages, command parsers, protocols, schemas, versions, queues and user settings are unchanged.
+- Skill quick_validate passed. Active document links/fences and README local-path checks passed. Full local Python regression: 81 passed, 25 subtests passed in 57.57s; npm launcher: 5/5; offline archive install and links: 1/1. After strengthening mock target-parameter checks, focused walkthrough rerun: 3/3 in 7.70s. Hosted results are pending until the draft PR runs.
+- Initial walkthrough attempts failed on the sandbox's long Windows temp path; moved only the test workspace under ignored .local. The local Git transport then encountered the sandbox MSYS named-object restriction; unchanged test commands passed with normal permissions. No real API test comments or model calls were used. The existing .specstory directory was not staged.
+
+### Assumptions and implicit tradeoffs
+
+- Coding agents can execute gh/Git; the Skill guides behavior and cannot enforce compliance, consensus, exclusive execution or permissions. Mock gh does not validate live gh/GitHub compatibility or account policies.
+- This first pass simplifies setup and default workflow, retaining maintenance cost for compatibility rather than deleting shared code. CI still imports the legacy github_tasks wrapper and MCP framing remains in shared contracts.
+- Python wheels remain optional utility packages; the portable Skill ships from source and in npm archives. Existing v0.1.0 release assets are not replaced. No global installation is performed.
+- Plain gh comments need manual read-back on uncertainty; durable queues remain opt-in, single-operator and not exactly-once. Existing Actions labels/triggers remain intact and model runs remain separately authorized.
+- #14 closure retires its scope and is not acceptance; future physical two-device/account validation awaits a separately created task. #20 remains open. Private knowledge branch and remote description are not published as part of this draft proposal; a description aligned with the new default is recorded under #27 for merge-time use.

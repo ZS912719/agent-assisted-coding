@@ -27,6 +27,10 @@ test("packed archive installs offline and exposes a working npm executable", () 
     const packed = JSON.parse(run(["pack", "--json", "--pack-destination", workspace, "--ignore-scripts"]).stdout);
     const metadata = Array.isArray(packed) ? packed[0] : Object.values(packed)[0];
     const files = metadata.files.map((file) => file.path);
+    assert.ok(files.includes("skills/github-agent-collab/SKILL.md"));
+    assert.ok(files.includes("skills/github-agent-collab/references/commands.md"));
+    assert.ok(files.includes("docs/optional-tools.md"));
+    assert.ok(files.includes("docs/prompts/github-mcp-onboarding.md"));
     assert.ok(files.includes("docs/two-device-test.md"));
     assert.ok(files.includes("examples/mailbox-opencode.json"));
     assert.ok(files.includes("docs/opencode.md"));
@@ -57,13 +61,19 @@ test("packed archive installs offline and exposes a working npm executable", () 
     assert.ok(files.includes("docs/two-plugin-architecture.md"));
     assert.ok(files.includes("docs/decisions/0002-two-plugin-architecture.md"));
     assert.ok(files.includes("docs/prompts/github-onboarding.md"));
-    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|packages\/shared-contracts\/(pyproject\.toml|agent_knowledge_contracts\/[^/]+\.py)|packages\/github-collaboration\/(pyproject\.toml|agent_knowledge_github\/[^/]+\.py)|packages\/sync-coordinator\/(pyproject\.toml|agent_knowledge_sync\/[^/]+\.py)|bin\/[^/]+\.cjs|examples\/[^/]+\.json|docs\/(decisions|prompts)\/[^/]+\.md|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|local-execution|github-collaboration|sync-coordinator|knowledge-branch|two-plugin-acceptance|two-plugin-architecture|validation|github-first|github-actions|overlap-review|capabilities)\.md)$/.test(file)));
+    assert.ok(files.every((file) => /^(README\.md|package\.json|pyproject\.toml|agent_knowledge\/[^/]+\.py|packages\/shared-contracts\/(pyproject\.toml|agent_knowledge_contracts\/[^/]+\.py)|packages\/github-collaboration\/(pyproject\.toml|agent_knowledge_github\/[^/]+\.py)|packages\/sync-coordinator\/(pyproject\.toml|agent_knowledge_sync\/[^/]+\.py)|bin\/[^/]+\.cjs|examples\/[^/]+\.json|skills\/github-agent-collab\/(SKILL\.md|references\/[^/]+\.md)|docs\/(decisions|prompts)\/[^/]+\.md|docs\/(design|workflow|local-team-test|revision-loop|mailboxes|opencode|two-device-test|team-onboarding|unattended-settings|local-execution|github-collaboration|sync-coordinator|knowledge-branch|two-plugin-acceptance|two-plugin-architecture|validation|github-first|github-actions|overlap-review|capabilities|optional-tools)\.md)$/.test(file)));
     fs.mkdirSync(consumer);
     fs.writeFileSync(path.join(consumer, "package.json"), JSON.stringify({ name: "archive-consumer", private: true }));
     run(["install", "--offline", "--ignore-scripts", "--no-audit", "--no-fund", path.join(workspace, metadata.filename)], consumer);
     const pkgRoot = path.join(consumer, "node_modules", "agent-knowledge");
     for (const docRel of [
       "README.md",
+      "skills/github-agent-collab/SKILL.md",
+      "skills/github-agent-collab/references/commands.md",
+      "docs/optional-tools.md",
+      "docs/prompts/github-onboarding.md",
+      "docs/prompts/github-mcp-onboarding.md",
+      "docs/decisions/0003-skill-first-collaboration.md",
       "docs/capabilities.md",
       "docs/github-first.md",
       "docs/decisions/0002-two-plugin-architecture.md",

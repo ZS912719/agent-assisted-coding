@@ -9,6 +9,8 @@
     "ak-sync": "bin/ak-sync.cjs"
   },
   "files": [
+    "skills/github-agent-collab/SKILL.md",
+    "skills/github-agent-collab/references/*.md",
     "bin/*.cjs",
     "agent_knowledge/*.py",
     "packages/shared-contracts/pyproject.toml",
@@ -35,6 +37,7 @@
     "docs/two-plugin-architecture.md",
     "docs/validation.md",
     "docs/github-first.md",
+    "docs/optional-tools.md",
     "docs/github-actions.md",
     "docs/overlap-review.md",
     "docs/capabilities.md",
