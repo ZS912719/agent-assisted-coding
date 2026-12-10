@@ -139,27 +139,33 @@ def dispatch(args, api):
     if args.domain == "knowledge":
         if args.proposal_action == "queue":
             return coordinator.enqueue_knowledge_proposal(payload)
-        return coordinator.check_knowledge_proposals()
+        return {"proposals": coordinator.check_knowledge_proposals()}
     if args.action == "enqueue":
         if payload.get("repository", service.repository).casefold() != service.repository.casefold():
             raise ValueError("Queued repository differs from selected repository")
         payload = dict(payload, repository=service.repository)
         return coordinator.enqueue_progress_intent(**payload)
     if args.action == "ingest":
-        return coordinator.ingest_handoff_dir(args.handoff_dir, intended_state=args.intended_state,
-                                             expected_candidate_ref=args.candidate_ref,
-                                             expected_task_digest=args.task_digest)
+        result = coordinator.ingest_handoff_dir(args.handoff_dir, intended_state=args.intended_state,
+                                               expected_candidate_ref=args.candidate_ref,
+                                               expected_task_digest=args.task_digest)
+        result["human_action_required"] = coordinator.status()["human_action_required"]
+        return result
     if args.action == "resolve":
         return coordinator.resolve_human(args.sync_id, args.decision, args.note, args.actor)
     return coordinator.sync_once()
 
 
 def outcome_exit_code(value):
-    if value.get("requires_human_action") or value.get("status") == "incomplete":
+    if isinstance(value, list):
+        return 3 if any(outcome_exit_code(item) for item in value if isinstance(item, dict)) else 0
+    if value.get("requires_human_action") or value.get("status") == "incomplete" or value.get("receipt_warning"):
         return 3
     if value.get("availability_status", "resolved") != "resolved":
         return 3
     if any(value.get(key) for key in ("human_action_required", "reconciling", "unavailable_offline", "deferred_backoff")):
+        return 3
+    if any(outcome_exit_code(value[key]) for key in ("proposals", "receipt", "remote_check") if isinstance(value.get(key), (dict, list))):
         return 3
     return 0
 

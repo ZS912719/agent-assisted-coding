@@ -757,3 +757,8 @@ Rewrote README, optional interface guide, workflow, onboarding, capabilities and
 ## Trusted review caller installation after bootstrap removal — 2026-12-10
 
 Trace showed Actions previously ran source modules relying on the removed import bootstrap. Install only the trusted tools checkout in both analyze and publication jobs before internal CI calls. Preserve trusted ref selection, model isolation, opt-in triggers and publication permissions. This is a caller migration, not an expansion into the pre-existing startup failure. Add a focused workflow regression requiring the trusted installation step. No model run is requested.
+
+
+## Focused CLI batch outcomes — 2026-12-11
+
+Additional dispatch review found that knowledge proposal checks return a list internally, while the new public CLI promises JSON objects and needs nested human-action exit codes. Wrap proposal results, propagate nested receipt/proposal reconciliation and incomplete receipt persistence as exit 3, and expose uncertain imported executions through ingest status. Focused CLI/CI tests passed 26 cases before adding the last dispatch scenario; final full regression follows. Source/API algorithms and v1 packet formats remain unchanged.

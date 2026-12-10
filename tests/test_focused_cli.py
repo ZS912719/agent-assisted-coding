@@ -151,3 +151,12 @@ def test_exit_codes_distinguish_terminal_duplicate_and_incomplete():
     assert commands.outcome_exit_code({"outcome": "rejected_duplicate", "changed": False}) == 0
     assert commands.outcome_exit_code({"status": "incomplete"}) == 3
     assert commands.outcome_exit_code({"human_action_required": ["old-sync"]}) == 3
+    assert commands.outcome_exit_code({"proposals": [{"requires_human_action": True}]}) == 3
+    assert commands.outcome_exit_code({"receipt_warning": "Remote write succeeded; local receipt failed"}) == 3
+
+
+def test_empty_proposal_check_returns_json_object_without_network(tmp_path, capsys):
+    api = SimpleNamespace(token="", request=lambda *a: pytest.fail("empty proposals need no remote request"))
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(tmp_path / "empty"),
+                          "knowledge", "proposal", "check"], api=api) == 0
+    assert json.loads(capsys.readouterr().out) == {"proposals": []}
