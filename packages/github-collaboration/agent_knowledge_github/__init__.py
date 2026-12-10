@@ -23,6 +23,7 @@ from .progress import (
     parse_progress_comment,
     progress_payload_digest,
     task_view,
+    validate_progress_payload,
 )
 
 __version__ = "0.1.0"
@@ -45,5 +46,6 @@ __all__ = [
     "task_view",
     "text_field",
     "utf8_stdio",
+    "validate_progress_payload",
     "verify_proposal_against_remote",
 ]

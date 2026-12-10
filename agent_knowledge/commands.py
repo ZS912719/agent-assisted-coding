@@ -10,7 +10,14 @@ import shutil
 import uuid
 
 from agent_knowledge_contracts import KnowledgeError
-from agent_knowledge_github import GitHubAPI, GitHubError, ProgressService, sanitize_error_text, utf8_stdio
+from agent_knowledge_github import (
+    GitHubAPI,
+    GitHubError,
+    ProgressService,
+    sanitize_error_text,
+    utf8_stdio,
+    validate_progress_payload,
+)
 from agent_knowledge_github.knowledge import fetch_knowledge_reference, read_knowledge_document
 from agent_knowledge_sync import SyncCoordinator, SyncQueueStore
 from agent_knowledge_sync.coordinator import HUMAN_SYNC_DECISIONS
@@ -113,6 +120,7 @@ def dispatch(args, api):
         if not args.allow_writes:
             raise ValueError("Progress publishing requires --allow-writes")
         payload = load_json(args.input)
+        validate_progress_payload(**payload)
         verify_write_identity(api, service.repository)
         if args.receipts_dir:
             backup_receipts(args.receipts_dir)
@@ -164,7 +172,7 @@ def dispatch(args, api):
 def outcome_exit_code(value):
     if isinstance(value, list):
         return 3 if any(outcome_exit_code(item) for item in value if isinstance(item, dict)) else 0
-    if value.get("requires_human_action") or value.get("status") == "incomplete" or value.get("receipt_warning"):
+    if value.get("requires_human_action") or value.get("status") in {"incomplete", "unavailable_offline"} or value.get("receipt_warning"):
         return 3
     if value.get("availability_status", "resolved") != "resolved":
         return 3

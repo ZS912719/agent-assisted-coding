@@ -187,3 +187,44 @@ def test_state_lookup_rejects_traversal_and_mismatched_file_identity(tmp_path):
     with pytest.raises(ValueError, match="filename and identity"):
         store.validate_existing()
     assert snapshot(store.sync_dir) == before
+
+
+def test_offline_proposal_check_returns_exit_code_3(tmp_path, capsys):
+    assert commands.outcome_exit_code({"proposals": [{"proposal_id": "p-1", "status": "unavailable_offline", "requires_human_action": False}]}) == 3
+    sync_dir = tmp_path / "sync"
+    proposal = {
+        "contract_type": "knowledge-proposal",
+        "contract_version": "1.0",
+        "proposal_id": "prop-offline-1",
+        "repository": "owner/repo",
+        "knowledge_branch": "team-knowledge-vault",
+        "base_knowledge_commit": "a" * 40,
+        "linked_task": {"issue_number": 1, "pr_number": None, "source_commit": "b" * 40},
+        "proposer": {"worker_id": "worker-1", "device_id": "dev-1"},
+        "documents": [{"path": "topics/note.md", "operation": "add", "sha256": "sha256:" + "c" * 64, "byte_length": 10}],
+        "evidence_refs": ["commit:" + "b" * 40],
+        "summary": "Offline check test",
+        "requires_human_approval": True,
+        "created_at": "2026-12-10T00:00:00Z",
+    }
+    proposal_file = tmp_path / "proposal.json"
+    proposal_file.write_text(json.dumps(proposal), encoding="utf-8")
+    offline_api = SimpleNamespace(token="", request=lambda *a, **k: (_ for _ in ()).throw(GitHubError("offline", code="unavailable_offline")))
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(sync_dir), "knowledge", "proposal", "queue", "--input", str(proposal_file)], api=offline_api) == 0
+    capsys.readouterr()
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(sync_dir), "knowledge", "proposal", "check"], api=offline_api) == 3
+    out = json.loads(capsys.readouterr().out)
+    assert out["proposals"][0]["status"] == "unavailable_offline"
+
+
+def test_invalid_publish_payload_stops_before_identity_check_and_backup(tmp_path, monkeypatch):
+    receipts = tmp_path / "receipts"
+    receipts.mkdir()
+    (receipts / "owner--repo-1.json").write_text(json.dumps({"repository": "owner/repo", "issue": 1, "digest": "old"}))
+    bad_payload = tmp_path / "bad.json"
+    bad_payload.write_text(json.dumps({"issue": 1, "status": "bogus_status", "worker": "w1", "device": "d1", "summary": "Bad"}))
+    monkeypatch.setattr(commands, "verify_write_identity", lambda *a: pytest.fail("invalid payload must stop before identity check"))
+    api = SimpleNamespace(token="", request=lambda *a, **k: pytest.fail("invalid payload must stop before REST access"))
+    assert commands.main(["--repo", "owner/repo", "--allow-writes", "--receipts-dir", str(receipts),
+                          "progress", "publish", "--input", str(bad_payload)], api=api) == 2
+    assert not (tmp_path / "receipts.backups").exists()

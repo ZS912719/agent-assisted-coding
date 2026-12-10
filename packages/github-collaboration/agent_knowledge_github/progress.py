@@ -105,6 +105,26 @@ def parse_progress_comment(comment, repository, issue):
     }
 
 
+def validate_progress_payload(issue, status, worker, device, summary, artifacts=None, operation_id=None):
+    issue_number(issue)
+    if status not in INTENDED_STATES:
+        raise ValueError("Unsupported progress status")
+    for value, name in ((worker, "worker"), (device, "device"), (summary, "summary")):
+        text_field(value, name, 4000 if name == "summary" else 100)
+        reject_secrets_and_paths(value, name)
+    if operation_id is not None:
+        if not isinstance(operation_id, str) or not _SAFE_ID_RE.fullmatch(operation_id):
+            raise ValueError("Invalid operation_id")
+        reject_secrets_and_paths(operation_id, "operation_id")
+    normalized_artifacts = [] if artifacts is None else artifacts
+    if not isinstance(normalized_artifacts, list) or len(normalized_artifacts) > 20:
+        raise ValueError("Artifacts must be a list of at most 20 HTTPS URLs")
+    for link in normalized_artifacts:
+        if not isinstance(link, str) or not re.fullmatch(r"https://[^\s<>]+", link):
+            raise ValueError("Artifacts must be HTTPS URLs")
+    return normalized_artifacts
+
+
 def progress_payload_digest(status, worker, device, summary, artifacts=None):
     payload = {
         "status": status,
@@ -211,22 +231,15 @@ class ProgressService:
     def report_progress(self, issue, status, worker, device, summary, artifacts=None, operation_id=None):
         if not self.allow_writes:
             raise ValueError("Progress writes disabled; start with --allow-writes after explicit authorization")
-        issue_number(issue)
-        if status not in INTENDED_STATES:
-            raise ValueError("Unsupported progress status")
-        for value, name in ((worker, "worker"), (device, "device"), (summary, "summary")):
-            text_field(value, name, 4000 if name == "summary" else 100)
-            reject_secrets_and_paths(value, name)
-        if operation_id is not None:
-            if not isinstance(operation_id, str) or not _SAFE_ID_RE.fullmatch(operation_id):
-                raise ValueError("Invalid operation_id")
-            reject_secrets_and_paths(operation_id, "operation_id")
-        artifacts = [] if artifacts is None else artifacts
-        if not isinstance(artifacts, list) or len(artifacts) > 20:
-            raise ValueError("Artifacts must be a list of at most 20 HTTPS URLs")
-        for link in artifacts:
-            if not isinstance(link, str) or not re.fullmatch(r"https://[^\s<>]+", link):
-                raise ValueError("Artifacts must be HTTPS URLs")
+        artifacts = validate_progress_payload(
+            issue,
+            status,
+            worker,
+            device,
+            summary,
+            artifacts=artifacts,
+            operation_id=operation_id,
+        )
 
         self.get_task(issue)
         login = (self.api.request("GET", "/user") or {}).get("login")
