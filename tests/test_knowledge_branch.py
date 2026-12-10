@@ -35,7 +35,10 @@ class KnowledgeBranchAPI:
         self.commit_v1 = "1" * 40
         self.commit_v2 = "2" * 40
         self.branches = {branch: self.commit_v1}
-        self.mode = "online"  # online | branch_missing | access_denied | offline
+        self.mode = "online"  # online | branch_missing | access_denied | offline | rate_limited
+        self.requests = []
+        self.blob_failures = {}
+        self.blob_overrides = {}
         self.files = {
             self.commit_v1: {
                 "Context-Index.md": "# Team Context\n- [Architecture](topics/Architecture.md)\n- [Workflow](topics/Workflow.md)\n",
@@ -49,8 +52,11 @@ class KnowledgeBranchAPI:
         }
 
     def request(self, method, path, data=None):
+        self.requests.append((method, path))
         if self.mode == "offline":
             raise GitHubError("GitHub request failed; remote service unavailable", code="unavailable_offline")
+        if self.mode == "rate_limited":
+            raise GitHubError("GitHub HTTP 429 rate limit exceeded; retry later", code="rate_limited", status_code=429)
         if self.mode == "access_denied":
             raise GitHubError("GitHub HTTP 403 permission denied", code="auth_or_permission_denied", status_code=403)
         if method != "GET":
@@ -71,6 +77,10 @@ class KnowledgeBranchAPI:
         if "/git/blobs/" in path:
             blob_id = path.split("/git/blobs/", 1)[1]
             commit, rel = blob_id.split(":", 1)
+            if rel in self.blob_failures:
+                raise self.blob_failures[rel]
+            if rel in self.blob_overrides:
+                return self.blob_overrides[rel]
             return {"encoding": "base64", "content": _b64(self.files[commit][rel])}
         raise AssertionError(f"Unexpected GET: {path}")
 
@@ -216,6 +226,148 @@ class KnowledgeBranchTests(unittest.TestCase):
         self.assertEqual(res["context_index_path"], "Context-Index.md")
         self.assertIsNone(res["documents"])
         self.assertEqual(res["diagnostic_code"], "missing_indexed_document")
+
+    def test_rate_limited_distinguished_from_offline_diagnostic(self):
+        api = KnowledgeBranchAPI()
+        tools = CollaborationTools("owner/repo", api=api)
+        linked = {"issue_number": 21, "pr_number": None, "source_commit": "b" * 40}
+
+        api.mode = "offline"
+        offline_res = tools.get_knowledge_reference("team-knowledge-vault", linked_task=linked)
+        validate_knowledge_reference(offline_res)
+        self.assertEqual(offline_res["availability_status"], "unavailable_offline")
+        self.assertEqual(offline_res["diagnostic_code"], "github_unavailable_offline")
+        self.assertIsNone(offline_res["knowledge_commit"])
+        self.assertIsNone(offline_res["context_index_path"])
+        self.assertIsNone(offline_res["documents"])
+        self.assertEqual(offline_res["linked_task"], linked)
+
+        api.mode = "rate_limited"
+        rate_res = tools.get_knowledge_reference("team-knowledge-vault", linked_task=linked)
+        validate_knowledge_reference(rate_res)
+        self.assertEqual(rate_res["availability_status"], "unavailable_offline")
+        self.assertEqual(rate_res["diagnostic_code"], "github_rate_limited")
+        self.assertIsNone(rate_res["knowledge_commit"])
+        self.assertIsNone(rate_res["context_index_path"])
+        self.assertIsNone(rate_res["documents"])
+        self.assertEqual(rate_res["linked_task"], linked)
+
+    def test_index_blob_download_failures_return_structured_availability(self):
+        linked = {"issue_number": 21, "pr_number": None, "source_commit": "c" * 40}
+        cases = (
+            (
+                GitHubError("GitHub request failed; remote service unavailable", code="unavailable_offline"),
+                "unavailable_offline",
+                "github_unavailable_offline",
+            ),
+            (
+                GitHubError("GitHub HTTP 429 rate limit exceeded; retry later", code="rate_limited", status_code=429),
+                "unavailable_offline",
+                "github_rate_limited",
+            ),
+            (
+                GitHubError("GitHub HTTP 403 permission denied", code="auth_or_permission_denied", status_code=403),
+                "access_denied",
+                "github_access_denied",
+            ),
+        )
+        for pinned in (None, "1" * 40):
+            for error, expected_status, expected_diag in cases:
+                with self.subTest(pinned=pinned, code=error.code):
+                    api = KnowledgeBranchAPI()
+                    api.blob_failures["Context-Index.md"] = error
+                    tools = CollaborationTools("owner/repo", api=api)
+
+                    res = tools.get_knowledge_reference(
+                        "team-knowledge-vault",
+                        pinned_commit=pinned,
+                        linked_task=linked,
+                    )
+                    validate_knowledge_reference(res)
+                    self.assertEqual(res["availability_status"], expected_status)
+                    self.assertEqual(res["diagnostic_code"], expected_diag)
+                    self.assertIsNone(res["knowledge_commit"])
+                    self.assertIsNone(res["context_index_path"])
+                    self.assertIsNone(res["documents"])
+                    self.assertEqual(res["linked_task"], linked)
+                    paths = [path for _, path in api.requests]
+                    self.assertTrue(any("/commits/team-knowledge-vault" in p for p in paths))
+                    self.assertTrue(any("/git/trees/" in p for p in paths))
+                    self.assertTrue(any(p.endswith(f"/git/blobs/{api.commit_v1}:Context-Index.md") for p in paths))
+
+    def test_subsequent_document_blob_failures_discard_partial_retrieval(self):
+        linked = {"issue_number": 21, "pr_number": None, "source_commit": "d" * 40}
+        cases = (
+            (
+                GitHubError("GitHub request failed; remote service unavailable", code="unavailable_offline"),
+                "unavailable_offline",
+                "github_unavailable_offline",
+            ),
+            (
+                GitHubError("GitHub HTTP 429 rate limit exceeded; retry later", code="rate_limited", status_code=429),
+                "unavailable_offline",
+                "github_rate_limited",
+            ),
+            (
+                GitHubError("GitHub HTTP 403 permission denied", code="auth_or_permission_denied", status_code=403),
+                "access_denied",
+                "github_access_denied",
+            ),
+        )
+        for error, expected_status, expected_diag in cases:
+            with self.subTest(code=error.code):
+                api = KnowledgeBranchAPI()
+                api.blob_failures["topics/Workflow.md"] = error
+                tools = CollaborationTools("owner/repo", api=api)
+
+                res = tools.get_knowledge_reference("team-knowledge-vault", linked_task=linked)
+                validate_knowledge_reference(res)
+                self.assertEqual(res["availability_status"], expected_status)
+                self.assertEqual(res["diagnostic_code"], expected_diag)
+                self.assertIsNone(res["knowledge_commit"])
+                self.assertIsNone(res["context_index_path"])
+                self.assertIsNone(res["documents"])
+                self.assertEqual(res["linked_task"], linked)
+
+                blob_paths = [path for _, path in api.requests if "/git/blobs/" in path]
+                self.assertEqual(
+                    blob_paths,
+                    [
+                        f"/repos/owner/repo/git/blobs/{api.commit_v1}:Context-Index.md",
+                        f"/repos/owner/repo/git/blobs/{api.commit_v1}:topics/Architecture.md",
+                        f"/repos/owner/repo/git/blobs/{api.commit_v1}:topics/Workflow.md",
+                    ],
+                )
+
+    def test_blob_untranslated_github_errors_and_malformed_content_still_raise(self):
+        for target_path in ("Context-Index.md", "topics/Workflow.md"):
+            for err_code, status_code in (("not_found", 404), ("http_error", 422)):
+                with self.subTest(stage=target_path, github_code=err_code):
+                    api = KnowledgeBranchAPI()
+                    api.blob_failures[target_path] = GitHubError(
+                        f"Injected {err_code}",
+                        code=err_code,
+                        status_code=status_code,
+                    )
+                    tools = CollaborationTools("owner/repo", api=api)
+                    with self.assertRaises(GitHubError) as ctx:
+                        tools.get_knowledge_reference("team-knowledge-vault")
+                    self.assertEqual(ctx.exception.code, err_code)
+
+            malformed_payloads = (
+                ("unsupported_encoding", {"encoding": "utf-8", "content": "plain"}),
+                ("invalid_base64", {"encoding": "base64", "content": "!!!not-base64!!!"}),
+                ("invalid_utf8", {"encoding": "base64", "content": base64.b64encode(b"\xff\xfe\xfd").decode("ascii")}),
+                ("nul_byte", {"encoding": "base64", "content": _b64("hello\x00world")}),
+            )
+            for case_name, payload in malformed_payloads:
+                with self.subTest(stage=target_path, malformed=case_name):
+                    api = KnowledgeBranchAPI()
+                    api.blob_overrides[target_path] = payload
+                    tools = CollaborationTools("owner/repo", api=api)
+                    with self.assertRaises(ValueError) as ctx:
+                        tools.get_knowledge_reference("team-knowledge-vault")
+                    self.assertNotIsInstance(ctx.exception, GitHubError)
 
 
 if __name__ == "__main__":
