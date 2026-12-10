@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import os
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -169,3 +170,20 @@ def test_empty_proposal_check_returns_json_object_without_network(tmp_path, caps
     assert commands.main(["--repo", "owner/repo", "--sync-dir", str(tmp_path / "empty"),
                           "knowledge", "proposal", "check"], api=api) == 0
     assert json.loads(capsys.readouterr().out) == {"proposals": []}
+
+
+def test_state_lookup_rejects_traversal_and_mismatched_file_identity(tmp_path):
+    store, _ = queue_fixture(tmp_path / "sync")
+    outside = tmp_path / "outside.json"
+    outside.write_text('{"private":"do not read"}')
+    with pytest.raises(ValueError, match="identifier"):
+        store.get_record("../../outside")
+    if os.name == "nt":
+        with pytest.raises(ValueError, match="alternate data stream"):
+            store.get_record("sync:stream")
+    record_path = next(store.items_dir.glob("*.json"))
+    record_path.rename(store.items_dir / "different-id.json")
+    before = snapshot(store.sync_dir)
+    with pytest.raises(ValueError, match="filename and identity"):
+        store.validate_existing()
+    assert snapshot(store.sync_dir) == before

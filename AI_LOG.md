@@ -257,3 +257,8 @@ Limitations/tradeoffs: one-repository Skill guidance is not enforced consensus/l
 ## Reject unsupported active REST hosts — 2026-12-11
 
 Final review found that an enterprise GH_HOST could otherwise silently select a same-named github.com repository. The optional CLI now inherits GH_HOST, refuses unsupported hosts before REST access, and accepts an explicit --host github.com only for intentional selection. Added a zero-network host-mismatch regression. Focused CLI tests passed 19 cases; full local regression after this guard passed 97 tests and 25 subtests in 80.18s. The Skill remains host-qualified and unchanged.
+
+
+## Bind state lookups to validated local identities — 2026-12-11
+
+The new sync resolve interface exposed a pre-existing store lookup that concatenated an unchecked identifier into a path. Reject traversal/Windows alternate-stream identifiers and mismatched filename/receipt identities in shared reads and writes, before selecting or replacing state. Preserve valid v1 IDs/bytes; unknown bindings stop without mutation. Regression checks traversal, a mismatched persisted identity and the Windows stream case. Focused CLI/sync/knowledge checks passed 39 tests and 23 subtests. No real user queue was read or modified.

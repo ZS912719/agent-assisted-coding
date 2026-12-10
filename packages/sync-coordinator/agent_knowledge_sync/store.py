@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import re
 import shutil
 import uuid
 from pathlib import Path
@@ -15,6 +16,14 @@ from agent_knowledge_contracts import (
 
 BACKOFF_SCHEDULE_SECONDS = (30, 60, 120, 300, 600)
 DEFAULT_MAX_ATTEMPTS = 10
+
+
+def item_path(directory, identifier):
+    if not isinstance(identifier, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}", identifier):
+        raise ValueError("Invalid local state identifier")
+    if os.name == "nt" and ":" in identifier:
+        raise ValueError("Local state identifier cannot select a Windows alternate data stream")
+    return directory / f"{identifier}.json"
 
 
 def atomic_write_json(path, payload):
@@ -112,7 +121,7 @@ class SyncQueueStore:
         copy_rec = copy.deepcopy(record)
         receipt = validate_synchronization_receipt(copy_rec["receipt"])
         sync_id = receipt["sync_id"]
-        target_path = self.items_dir / f"{sync_id}.json"
+        target_path = item_path(self.items_dir, sync_id)
         if not self._is_valid_seq(copy_rec.get("sequence")):
             if target_path.is_file():
                 existing = json.loads(target_path.read_text(encoding="utf-8"))
@@ -124,17 +133,21 @@ class SyncQueueStore:
         return copy_rec
 
     def get_record(self, sync_id):
-        path = self.items_dir / f"{sync_id}.json"
+        path = item_path(self.items_dir, sync_id)
         if not path.is_file():
             raise KeyError(f"Unknown synchronization record '{sync_id}'")
-        return json.loads(path.read_text(encoding="utf-8"))
+        record = json.loads(path.read_text(encoding="utf-8"))
+        receipt = validate_synchronization_receipt(record["receipt"])
+        if receipt["sync_id"] != sync_id:
+            raise ValueError("Synchronization record filename and identity differ")
+        return record
 
     def list_records(self):
         if not self.items_dir.is_dir():
             return []
         records = []
         for path in self.items_dir.glob("*.json"):
-            records.append(json.loads(path.read_text(encoding="utf-8")))
+            records.append(self.get_record(path.stem))
         records.sort(
             key=lambda r: (
                 r["sequence"] if self._is_valid_seq(r.get("sequence")) else 0,
@@ -185,16 +198,19 @@ class SyncQueueStore:
         copy_rec = copy.deepcopy(record)
         proposal = validate_knowledge_proposal(copy_rec["proposal"])
         proposal_id = proposal["proposal_id"]
-        atomic_write_json(self.proposals_dir / f"{proposal_id}.json", copy_rec)
+        atomic_write_json(item_path(self.proposals_dir, proposal_id), copy_rec)
         return copy_rec
 
     def get_proposal(self, proposal_id):
-        path = self.proposals_dir / f"{proposal_id}.json"
+        path = item_path(self.proposals_dir, proposal_id)
         if not path.is_file():
             raise KeyError(f"Unknown knowledge proposal '{proposal_id}'")
-        return json.loads(path.read_text(encoding="utf-8"))
+        record = json.loads(path.read_text(encoding="utf-8"))
+        if validate_knowledge_proposal(record["proposal"])["proposal_id"] != proposal_id:
+            raise ValueError("Knowledge proposal filename and identity differ")
+        return record
 
     def list_proposals(self):
         if not self.proposals_dir.is_dir():
             return []
-        return [json.loads(p.read_text(encoding="utf-8")) for p in sorted(self.proposals_dir.glob("*.json"))]
+        return [self.get_proposal(p.stem) for p in sorted(self.proposals_dir.glob("*.json"))]
