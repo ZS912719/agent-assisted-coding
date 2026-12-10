@@ -2,7 +2,7 @@
 
 > Current executable: [agent-collab](optional-tools.md). Legacy command examples below are historical and are not supported entry points. Retained data/algorithm policies still apply; use the current guide for invocation.
 
-This is an optional CLI, not a base Skill prerequisite or an MCP server. Ordinary gh comments can be published without it; opt in when durable queued progress and remote reconciliation are needed. See [utility selection and installation](optional-tools.md). This pass retains existing queues, receipts, approvals and command behavior.
+This is an optional CLI, not a base Skill prerequisite or an MCP server. Ordinary gh comments can be published without it; opt in when durable queued progress and remote reconciliation are needed. See [utility selection and installation](optional-tools.md). This pass retains existing v1 queues, receipts, approvals and reconciliation policies under `agent-collab`.
 
 The `sync-coordinator` subpackage (`packages/sync-coordinator`, distribution `agent-knowledge-sync`) decouples local execution facts (`local-execution`) from remote GitHub projection (`github-collaboration`) so GitHub outages delay publication without canceling authorized local work or replaying uncertain executions.
 

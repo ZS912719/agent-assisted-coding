@@ -790,3 +790,16 @@ Final review found that an enterprise GH_HOST could otherwise silently select a 
 ## Bind state lookups to validated local identities — 2026-12-11
 
 The new sync resolve interface exposed a pre-existing store lookup that concatenated an unchecked identifier into a path. Reject traversal/Windows alternate-stream identifiers and mismatched filename/receipt identities in shared reads and writes, before selecting or replacing state. Preserve valid v1 IDs/bytes; unknown bindings stop without mutation. Regression checks traversal, a mismatched persisted identity and the Windows stream case. Focused CLI/sync/knowledge checks passed 39 tests and 23 subtests. No real user queue was read or modified.
+
+
+## Remediate PR #30 acceptance blockers and stale package/doc references — 2026-12-11
+
+Prompt: Review PR #30 at `173fcb3`, then draft and implement focused fixes for the identified blockers (B1–B4), dead `ReportTools.schemas()` / unused `argparse`, and stale active documentation commands without modifying `feature-overlap.yml`, `scripts/`, or `mock_gh.py`, without rerunning Codex, and without merging or releasing.
+
+Implementation:
+- Restored internal `ProgressService.get_pull_request()` (`_pr_view`) for `pr:<num>@<sha>` candidate freshness checks in `SyncCoordinator`, validated PR numbers before parsing, and classified missing PR `404` responses during reconciliation as `conflict_stale_revision`.
+- Extracted `validate_progress_payload()` so `agent-collab progress publish` validates local inputs before identity checks and receipt backups, and extended `outcome_exit_code()` so offline/rate-limited `knowledge proposal check` (`unavailable_offline`) returns exit code `3`.
+- Hardened `SyncQueueStore.validate_existing()` (checking `items/` and `proposals/` contents, path types, and dict `sequence.json`), updated `supersede_pending_intents()` to use `item_path()`, added `SyncCoordinator.prepare_handoff_receipts()` with `index.json` traversal/symlink checks, and enforced pre-backup validation and cross-repository ingress rejection for `sync ingest` and `knowledge proposal queue`.
+- Removed stale `"bin": {"ak": "bin/ak.cjs"}` from `package-lock.json`, removed unused `ReportTools.schemas()` and `argparse` import, and updated `docs/overlap-review.md`, `docs/github-actions.md`, and `docs/sync-coordinator.md` to match current `agent-collab` and Skill usage.
+
+Verification: Core Python regression (`--ignore=tests/test_agent_scenarios.py`) passed **100 passed, 25 subtests passed** (85.69s); isolated scenario fixture tests (`tests/test_agent_scenarios.py`) passed **7 passed** (19.44s); `npm run test:package` passed **1/1**; `git diff --check origin/main...HEAD` passed. Limitations: `feature-overlap.yml`, live GitHub permissions, cross-account/device runs, and final-Skill Codex reruns remain unexecuted.

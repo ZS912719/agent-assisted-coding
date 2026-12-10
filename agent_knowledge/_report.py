@@ -33,11 +33,6 @@ class ReportTools:
         self.manifest = manifest
         self.output = Path(output)
 
-    def schemas(self):
-        return [{"name": "submit_report", "description": "Finalize this review: validate and store exactly one report for the pinned request. Call once after inspecting evidence, then end the session. No code or arbitrary paths can be written.",
-                 "inputSchema": {"type": "object", "properties": {"report": report_schema()},
-                                 "required": ["report"], "additionalProperties": False}}]
-
     def call(self, name, arguments):
         if name != "submit_report" or not isinstance(arguments, dict) or set(arguments) != {"report"}:
             raise ValueError("Only submit_report(report) is available")

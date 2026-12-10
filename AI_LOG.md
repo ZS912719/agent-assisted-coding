@@ -262,3 +262,13 @@ Final review found that an enterprise GH_HOST could otherwise silently select a 
 ## Bind state lookups to validated local identities — 2026-12-11
 
 The new sync resolve interface exposed a pre-existing store lookup that concatenated an unchecked identifier into a path. Reject traversal/Windows alternate-stream identifiers and mismatched filename/receipt identities in shared reads and writes, before selecting or replacing state. Preserve valid v1 IDs/bytes; unknown bindings stop without mutation. Regression checks traversal, a mismatched persisted identity and the Windows stream case. Focused CLI/sync/knowledge checks passed 39 tests and 23 subtests. No real user queue was read or modified.
+
+
+## Remediate PR #30 acceptance blockers and stale package/doc references — 2026-12-11
+
+Acceptance review of PR #30 (`173fcb3`) identified four blockers (B1–B4) plus minor cleanup items:
+- Restored internal `ProgressService.get_pull_request()` for `pr:<num>@<sha>` freshness checks, validated PR numbers in `_check_target_freshness()`, and classified PR `404` during reconciliation as `conflict_stale_revision`.
+- Extracted `validate_progress_payload()` to fail invalid `progress publish` inputs locally before `verify_write_identity()` or `backup_receipts()`, and mapped `unavailable_offline` in `outcome_exit_code()` to exit code `3` for `knowledge proposal check`.
+- Hardened `SyncQueueStore.validate_existing()` against non-JSON files, subdirectories, wrong entry types in `items/`/`proposals/`, and non-dict `sequence.json`; routed `supersede_pending_intents()` through `item_path()`; added `SyncCoordinator.prepare_handoff_receipts()` to reject `index.json` traversal/symlinks and cross-repository `sync ingest` / `knowledge proposal queue` inputs before backups.
+- Removed stale `ak` `bin` entry from `package-lock.json`, removed dead `ReportTools.schemas()` and unused `argparse`, and updated stale command/client text in `docs/overlap-review.md`, `docs/github-actions.md`, and `docs/sync-coordinator.md`.
+- Verified `100 passed, 25 subtests passed` (`--ignore=tests/test_agent_scenarios.py`), `7 passed` (`tests/test_agent_scenarios.py`), `npm run test:package` `1/1 passed`, and `git diff --check origin/main...HEAD`. No Codex rerun, workflow edit, merge, or release was performed.

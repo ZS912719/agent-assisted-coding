@@ -17,7 +17,7 @@ Copy [the configuration](../examples/overlap-config.json) (or
 logins are never forwarded. The selected DeepSeek V4.1 Flash API model ID is `deepseek-flash`
 ([DeepSeek API documentation](https://api-docs.deepseek.com/news/news260910/)).
 
-Install this package or run `python -m agent_knowledge.overlap` from a source checkout.
+Install this package and invoke `agent-collab --repo OWNER/REPO review run ...` as documented in [optional utilities](optional-tools.md).
 
 ```powershell
 ak github --repo OWNER/REPO call get_task --input examples/github-task.json > .local/task.json

@@ -1,6 +1,5 @@
 """Pinned, advisory feature-overlap review via the direct DeepSeek official API."""
 
-import argparse
 import hashlib
 import io
 import json
