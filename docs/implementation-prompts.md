@@ -727,3 +727,5 @@ Implementation head `13e1c7931c3f92546690488b4421453e94bdbf97` is published only
 The unchanged optional Feature overlap review workflow [run 48657046410](https://github.com/ZS912719/github-agent-collab/actions/runs/48657046410) returned startup_failure with no jobs/logs. GitHub reports a likely workflow-file issue but exposes no more precise error here. A prior run at daebf98 (48530153907) also failed at startup. This is disclosed, not counted as passing, retried with provider credentials or repaired in this scope. No model job ran.
 
 The corresponding local knowledge topics/index were updated on the private local branch without pushing or switching the source checkout. Remote repository description is deferred until merge as recorded in #27. The following documentation-only delivery record does not change the tested implementation; its final-head hosted check is attached to PR #30.
+
+Integrated branch diff verification caught one trailing blank line in the moved optional guide; removed it. Earlier working-diff checks did not cover that already committed addition. `git diff --check origin/main` is the final integrated check, with no runtime change.

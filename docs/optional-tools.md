@@ -258,4 +258,3 @@ The [full onboarding prompt](prompts/github-mcp-onboarding.md) includes addition
 | DNS, timeout, or rate-limit failure | Report the read check as blocked and retry after connectivity or quota recovers. Never treat missing data as a successful empty result or blindly retry an uncertain write. |
 
 Successful installation establishes only the checks actually performed. [Issue #14](https://github.com/ZS912719/github-agent-collab/issues/14) was closed as not planned by user direction, not accepted. Real physical two-device/account acceptance remains unrun and awaits a separately scoped future task.
-
