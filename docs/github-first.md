@@ -1,87 +1,31 @@
 # GitHub-first collaboration
 
-Use Issues for tasks, PRs for delivery, and [the capability index](capabilities.md) plus decision
-records for durable context. [Decision 0001](decisions/0001-github-first.md) defines authority,
-and [Decision 0002](decisions/0002-two-plugin-architecture.md) plus
-[the two-plugin architecture specification](two-plugin-architecture.md) define the target split
-between `local-execution`, `github-collaboration`, and `sync-coordinator` (tracked in Issues #9–#14).
-The existing local knowledge host remains available as a separate mode.
+Use [the collaboration Skill](../skills/github-agent-collab/SKILL.md) with gh and Git as the default. [Decision 0003](decisions/0003-skill-first-collaboration.md) supersedes the requirement to install/connect MCP for ordinary task collaboration. [Decision 0001](decisions/0001-github-first.md) still defines authority. Older [two-plugin contracts](two-plugin-architecture.md) describe retained optional interfaces; local execution now lives in the external repository.
 
-## Agent instructions
+## Setup and authority
 
-1. Read the assigned Issue, acceptance criteria, execution assignment, related work and current
-   repository instructions. An Issue assignment does not authorize unrelated work.
-2. Read the capability index and relevant decision records at a recorded Git revision. Inspect
-   actual callers, configuration, implementation and tests. Search open Issues and PRs.
-3. Perform the task overlap check. Show possible reuse and uncertainty before development.
-4. Confirm one explicit executor. Report worker and device names without local paths or secrets.
-   There is no distributed claim lock; do not infer ownership from a progress comment.
-5. Implement in a branch and open a linked PR. Record validation and update shared Markdown.
-6. Perform PR overlap review against exact base/head commits. Report evidence and differences;
-   a model verdict alone cannot prove equivalence or authorize merging.
-7. Publish concise stage summaries and blockers. Preserve useful conclusions as reviewed docs.
-   A handoff names the next executor and reconciles unfinished work before starting elsewhere.
+Follow the [read-only onboarding prompt](prompts/github-onboarding.md), then the Skill's [command reference](../skills/github-agent-collab/references/commands.md). GitHub Issues own confirmed requirements, PRs own delivery, and reviewed Markdown owns durable context. No Python/npm installation, MCP server or dedicated knowledge branch is required for basic use.
 
-## Human workflow
+Before writing code, inspect remote changes, the full Issue/comments, related Issues/PRs and actual implementation/tests. If no task matches, create a single-responsibility Issue only within the user's authorization. Use the Team task form; include goal, acceptance criteria, scope/exclusions, validation and one explicitly allocated executor. Assignees name accountable people and do not provide distributed leases or execution authority.
 
-Create a task using the Team task form. Assign an accountable GitHub user and name one execution
-worker/device in the Issue body. Use the vocabulary `todo`, `in_progress`, `blocked`, `in_review`,
-and `done` in progress summaries. Labels/Projects may mirror these states but are not required.
-Update one summary per task rather than posting heartbeat comments. Use explicit handoff comments
-or mentions only when someone needs to act. A delivered PR does not imply it has been merged.
+Record source and selected knowledge commits. Markdown can live alongside code or on an existing knowledge branch; never silently create/publish a branch or synchronize private drafts, credentials, SQLite/WAL or live agent sessions. Read fixed commits with Git; optional manifest checks do not establish knowledge correctness.
 
-On a second device, clone/fetch the same repository, configure its own credentials, read the
-same Issue and versioned context, and inspect its execution assignment before starting work.
-Never synchronize SQLite/WAL, credentials, or live model sessions through Git.
+## Changes, delivery and handoff
 
-## Install and connect the lightweight tools
+Re-read requirements and all comments before delivery or handoff. Confirm changes affecting scope, acceptance or executor; record the approved requirements explicitly. The optional CLI's task digest excludes comments, so it cannot establish that follow-up requirements were unchanged.
 
-Python 3.12+ is sufficient for collaboration-only operation (`ak-github`); no Git checkout, extra runtime packages, or SQLite setup are needed.
-Install independently with `python -m pip install --no-build-isolation --no-deps ./packages/shared-contracts ./packages/github-collaboration`, use `python -m pip install -e .`, or use the existing npm launcher (`ak-github` / `bin/ak-github.cjs`) from this checkout.
-Set `GH_TOKEN` (or `GITHUB_TOKEN`) privately in the executing process. Give it repository `Contents: Read`, `Issues: Read`, and `Pull requests: Read` access; progress publishing additionally needs `Issues: Write`. Each person
-uses their own identity. Do not copy a workstation's credential store to another device.
+Publish meaningful progress and blockers when authorized. Plain gh comments are sufficient. Completion names commit/PR, validation results and limits, assumptions and unfinished work. A handoff names the next executor and reconciles work before they start. A PR does not imply a merge, acceptance or Issue closure. Model overlap checks are optional and advisory.
 
-```powershell
-ak-github --repo OWNER/REPO methods
-ak-github --repo OWNER/REPO call list_tasks --input examples/github-list.json
-ak-github --repo OWNER/REPO call get_task --input examples/github-task.json
-ak-github --repo OWNER/REPO call get_context --input examples/github-context.json
-ak-github --repo OWNER/REPO call get_knowledge_reference --input examples/github-knowledge-ref.json
-ak-github --repo OWNER/REPO --allow-writes call report_progress --input examples/github-progress.json
-```
+## Failure policy
 
-`python -m agent_knowledge_github` implements the standalone process-free `ak-github` surface (7 read-only tools, 8 with `--allow-writes`; see [the GitHub collaboration guide](github-collaboration.md)). Legacy `ak github` (`python -m agent_knowledge.github_tasks`) remains available as a deprecated `4/5`-tool compatibility wrapper (`0.1.0 -> 1.0.0`).
-Reads and default writes in `ak-github` do not create `.local/` or SQLite files; `get_context` and `get_knowledge_reference` read committed revisions directly via the GitHub REST API without launching local `git`. API pagination is consumed fully; GitHub lists can still change while pages are being read. Progress uses one marker per task and authenticated author; repeated identical updates never write, and a distinct explicit operation ID receives a `rejected_duplicate` receipt. It never edits another author's summary. Concurrent first writes can create duplicate comments; subsequent writes refuse ambiguity for manual reconciliation. Network failures after writes are uncertain: use [the sync coordinator](sync-coordinator.md) (`ak-sync`) or inspect remote comments before explicitly retrying.
-Non-sensitive receipts are written only when `--receipts-dir` is explicitly configured (or in legacy `.local/github-receipts/` via `ak github`) and contain references, not credentials.
+Failed remote reads pause new implementation; already authorized work may continue offline within unchanged scope with its freshness gap recorded. Auth errors stop dependent requests; rate limits follow GitHub retry guidance. An uncertain write requires remote read-back before any replay. Stale requirements/head/context or ambiguous effects require reconciliation, not silent overwrite. Never replay uncertain agent execution. See the Skill for operational detail.
 
-For any stdio MCP client (such as Claude Code, Codex CLI, Antigravity, DeepSeek Harness, or
-OpenCode V2), merge the `github-team` local stdio entry into private untracked client
-configuration, replacing placeholders with the real Python executable and absolute checkout path.
-Keep unrelated configuration intact. For example, JSON-based MCP host configs use:
+## Optional tools and compatibility
 
-```json
-{
-  "mcp": {
-    "servers": {
-      "github-team": {
-        "type": "local",
-        "command": ["ak-github", "--repo", "OWNER/REPO", "mcp"],
-        "disabled": false,
-        "codemode": false
-      }
-    }
-  }
-}
-```
+Install only the selected utility via [optional tools](optional-tools.md). `ak-github` retains seven read methods and an eighth `report_progress` with explicit write opt-in, over CLI or MCP. `ak-sync` supplies a single-operator private queue; the [collaboration API](github-collaboration.md) and [sync guide](sync-coordinator.md) retain their error/idempotency contracts. Existing `ak github` and imports remain available; CI still uses the legacy wrapper internally. No compatibility code or user data is removed in this pass.
 
-On Windows, use an executable Python entry point (`python -m agent_knowledge_github ...`)
-instead of a `.cmd` shim. Python must have `agent-knowledge-contracts` and `agent-knowledge-github`
-installed (or run via `node bin/ak-github.cjs`). Inherit authentication from
-the parent process; never commit token values. Add `--allow-writes` before `mcp` only when
-progress publishing has been authorized. Read-only discovery exposes 7 tools; writable mode
-adds `report_progress` (8 tools). This mode does not change existing local MCP settings or work approvals,
-and does not require OpenCode or local Git.
+The [optional MCP onboarding prompt](prompts/github-mcp-onboarding.md) is only for requested MCP setup. [Overlap review](overlap-review.md) and [Actions](github-actions.md) remain independent, explicitly selected features. Task/PR review must name exact revisions; a model report is not validation or merge authority.
 
-Use [the overlap checker](overlap-review.md) for local review and
-[Actions integration](github-actions.md) for task-ready and PR automation. CI review is separate
-from development execution and never claims ownership of the task.
+## Acceptance status
+
+Historical [Issue #14](https://github.com/ZS912719/github-agent-collab/issues/14) was closed as not planned by user direction, not passed. Physical two-device/account evidence is still unrun and a future replacement task has not been created. The [historical matrix](two-plugin-acceptance.md) remains available. Nested knowledge index repair [#20](https://github.com/ZS912719/github-agent-collab/issues/20) remains separate.

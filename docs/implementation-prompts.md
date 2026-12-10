@@ -673,3 +673,15 @@ Approach: Fetch and compare origin, inspect duplicate Issues/PRs/releases, track
 - Fetched origin and compared refs; main matches 70c6757. Local knowledge branch is 31 commits ahead and zero behind its remote; preserve it unpushed. Issues #26–#29 created after duplicate checks, assigned to ZS912719; #14 closed as not planned with explicit unrun-live-evidence explanation. #20 remains open.
 - Added skills/github-agent-collab with parameterized gh/Git examples, full comment pagination, read-before-write, explicit executor and scope, and commit-pinned Markdown. Base use has no Python/Node/MCP requirement. No global installation or runtime behavior change.
 - Skill validation and command walkthrough are recorded in #29; metadata validation is run before this commit. No model or live fixture publication is part of the walkthrough.
+
+
+## Skill-first default documentation — Issue #27 — 2026-12-10
+
+### Reproducible prompt and approach
+
+> Make Skill + gh/Git the default setup and workflow for coding agents. Retain the old installation instructions and MCP onboarding as optional documentation; keep compatibility/data, close #14 as not planned without claiming acceptance, leave #20 independent, and prepare a draft PR only after tests.
+
+- Rewrote README, onboarding and github-first workflow around the repository Skill, gh/Git authentication, full comment inspection, fixed commits and explicit scope/executor. Added Decision 0003 and updated the capability index and historical-record notices.
+- Moved existing package/MCP setup to docs/optional-tools.md and docs/prompts/github-mcp-onboarding.md. The v0.1.0 release remains explicitly historical; no version or release was changed.
+- Compatibility code, data and client configuration remain unchanged. The remote repository description should change only when this proposal is merged; proposed description: "Skill-first GitHub collaboration for coding agents using gh/Git, with optional progress, knowledge and recovery CLI utilities and compatible MCP."
+- Link/archive and workflow checks are recorded in #29. Documentation reflects #14 retirement and unrun future physical acceptance, not success.
