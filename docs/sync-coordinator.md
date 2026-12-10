@@ -46,6 +46,10 @@ ak-sync --sync-dir .local/sync --repo OWNER/REPO resolve <sync_id> --decision ac
 
 ## 4. Validation summary
 
+For identical content with a different operation ID, `report_progress` returns a rejection without writing. The coordinator persists `sync_status: "rejected_duplicate"`, records only verified `payload_digest` and `target_number` matches plus the existing remote operation ID in the record note, and returns the item under `rejected_duplicate` in the run summary. This is terminal, requires no human action, and is skipped on subsequent runs and after restart. A same-operation retry remains eligible for exact remote confirmation. Repository, freshness, own-author, ambiguity and stale-result checks still run first.
+
+Consumers of synchronization receipts must recognize the additional `rejected_duplicate` enum value; older validators reject it. This outcome does not change the underlying execution receipt or prove that the rejected operation was published.
+
 ### What this proves
 - Static AST inspection verifies zero `agent_knowledge_local`, `subprocess`, or `sqlite3` imports across `packages/sync-coordinator/`.
 - Outage/fault-injection tests verify local execution completes offline, accepted-write timeouts reconcile via automatic GET with zero duplicate writes, confirmed-absent and ambiguous states require human action by default, stale Issue/PR revisions block overwrites, monotonic `sequence` + strict causal checks + receipt superseding prevent same-second `progress_intent` overwrite regardless of `sync_id` sort order, 401/403 stops retries, `uncertain_execution` cannot be auto-synced, and `progress_intent` coalescing works safely.

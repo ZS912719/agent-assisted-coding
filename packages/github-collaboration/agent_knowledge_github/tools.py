@@ -259,7 +259,10 @@ class CollaborationTools:
 
         digest = progress_payload_digest(status, worker, device, summary, artifacts)
         stamp = f"<!-- content-sha256:{digest} -->"
-        if matches and stamp in matches[0]["body"]:
+        existing = parse_progress_comment(matches[0], self.repository, issue) if matches else None
+        if existing is not None and existing["content_digest_hex"] == digest:
+            remote_operation_id = existing["operation_id"]
+            duplicate = operation_id is not None and operation_id != remote_operation_id
             return {
                 "repository": self.repository,
                 "issue": issue,
@@ -268,7 +271,9 @@ class CollaborationTools:
                 "comment_url": matches[0].get("html_url"),
                 "updated_at": matches[0].get("updated_at"),
                 "digest": digest,
-                "operation_id": operation_id,
+                "operation_id": remote_operation_id,
+                "requested_operation_id": operation_id,
+                "outcome": "rejected_duplicate" if duplicate else "unchanged",
             }
 
         header_lines = [marker, stamp]

@@ -382,6 +382,35 @@ class GitHubCollaborationTests(unittest.TestCase):
             self.assertEqual(len(replies[1]["result"]["tools"]), 7)
             self.assertFalse((tmp_path / ".local").exists())
 
+    def test_duplicate_content_rejects_new_operation_without_writing(self):
+        api = SimulatedGitHubAPI()
+        tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+        for original_operation in ("op-first", None):
+            with self.subTest(original_operation=original_operation):
+                api.comments[1] = []
+                api.writes.clear()
+                original = tools.report_progress(
+                    1, "in_progress", "dev-1", "laptop-1", "Working", operation_id=original_operation,
+                )
+                original_body = api.comments[1][0]["body"]
+                duplicate = tools.report_progress(
+                    1, "in_progress", "dev-1", "laptop-1", "Working", operation_id="op-second",
+                )
+                self.assertEqual(duplicate["outcome"], "rejected_duplicate")
+                self.assertFalse(duplicate["changed"])
+                self.assertEqual(duplicate["requested_operation_id"], "op-second")
+                self.assertEqual(duplicate["operation_id"], original_operation)
+                self.assertEqual(duplicate["comment_id"], original["comment_id"])
+                self.assertEqual(api.comments[1][0]["body"], original_body)
+                self.assertEqual(len(api.writes), 1)
+
+                repeated = tools.report_progress(
+                    1, "in_progress", "dev-1", "laptop-1", "Working", operation_id=original_operation,
+                )
+                self.assertEqual(repeated["outcome"], "unchanged")
+                self.assertEqual(repeated["operation_id"], original_operation)
+                self.assertEqual(len(api.writes), 1)
+
     def test_progress_writes_idempotency_ambiguity_and_error_classification(self):
         api = SimulatedGitHubAPI()
         with tempfile.TemporaryDirectory() as tmp:

@@ -73,3 +73,20 @@ This log records reproducible prompts and outcomes for work from this task onwar
 - Changed README title/opening to GitHub Agent Collab, updated its Issue links, and documented retained package/command identities. Updated package.json repository metadata, active capability links and MCP onboarding target.
 - README/current-link and metadata assertions passed, git diff --check passed, npm launcher 5/5 passed, and offline package installation/document checks 1/1 passed. Full Python regression was not repeated for this name/link-only change.
 - Historical records and fixture repository strings remain as historical/test data. The local checkout directory and runtime behavior are unchanged. Existing branches and the independent Issue #18 fix are preserved; no merge or private-knowledge publication was performed.
+
+
+## Reject duplicate progress without writing — 2026-12-10
+
+### Reproducible prompt
+
+> Apply a minimal Issue #18 fix: if content is identical, do not write; reject the new operation and return a receipt. The user confirmed that rejection ends the queue item without automatic retry or human action. Preserve same-operation idempotency and existing timeout, author, ambiguity and stale-result protections. Keep the initial release scope fixed.
+
+### Approach and results
+
+- Fetched origin, compared main with the existing Issue #18 repair, and checked open PRs (none returned). Used a new branch from origin/main at 747ce70; the old PATCH-on-new-ID branch remains intact.
+- Return rejected_duplicate with actual and requested operation IDs for duplicate content, preserving the remote comment. Add the receipt enum and terminal queue handling; record only verified matches and expose the outcome in the run summary.
+- Update contract/usage documentation and the reproducible prompt at docs/prompts/2026-12-10-issue-18-reject-duplicates.md. Older receipt validators need the new enum value. No extra remote rejection comment is posted.
+- Initial regression: 78 Python tests and 25 subtests passed; npm launcher tests passed 5/5. Final checks after documentation and parser cleanup are recorded below.
+- No live API writes, model calls, physical two-device checks, merge, or private knowledge publication were performed.
+
+Final validation: after parser cleanup, the four affected Python suites passed 35 tests and 4 subtests; npm offline package validation passed 1/1; git diff --check passed. The earlier full run passed 78 tests and 25 subtests. No failing checks were bypassed.

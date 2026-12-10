@@ -643,3 +643,8 @@ Request: Adopt github-agent-collab, rename the remote repository, and update REA
 Approach: Fetch and compare origin, inspect open Issues/PRs and active repository references, and verify the target repository name is available. Create single-responsibility Issue #23, rename GitHub through gh, and update local origin. Change the README title/opening and Issue URLs, npm repository URL, capability links and MCP onboarding target. Preserve historical audit and schema-fixture references. Update task logs and the corresponding private local knowledge topic without publishing that branch.
 
 Validation: GitHub identity and local origin read back correctly. README/current-link checks and package metadata assertions passed; CLI names remain ak, ak-github and ak-sync. npm test passed 5/5, and offline npm package installation/document checks passed 1/1. git diff --check passed. No runtime source, credentials, feature-branch merge or physical two-device test is part of this rename.
+
+
+## Reject duplicate progress without writing — 2026-12-10
+
+Request and approach: [Issue #18 minimal duplicate rejection](prompts/2026-12-10-issue-18-reject-duplicates.md). The user explicitly chose terminal rejection without automatic retries or human action. Distinct operations with identical content receive truthful remote metadata instead of a PATCH or false confirmation. Same-operation idempotency and stale/ambiguity protections remain in force.

@@ -478,18 +478,38 @@ class SyncCoordinator:
                 artifacts=payload.get("artifacts"),
                 operation_id=receipt["operation_id"],
             )
-            receipt["sync_status"] = "confirmed_remote"
-            receipt["requires_human_action"] = False
+            matched_fields = []
+            if res.get("operation_id") == receipt["operation_id"]:
+                matched_fields.append("operation_id")
+            if res.get("digest") == receipt["payload_digest"].removeprefix("sha256:"):
+                matched_fields.append("payload_digest")
+            if res.get("issue") == target_number:
+                matched_fields.append("target_number")
             receipt["remote_evidence"] = {
                 "observed_comment_id": int(res.get("comment_id") or 0),
                 "observed_updated_at": res.get("updated_at") or now_iso,
-                "matched_fields": ["operation_id", "payload_digest", "target_number"],
+                "matched_fields": matched_fields,
             }
             receipt["last_checked_at"] = now_iso
             record["next_retry_at"] = None
-            record["note"] = None
+            if len(matched_fields) == 3:
+                receipt["sync_status"] = "confirmed_remote"
+                receipt["requires_human_action"] = False
+                record["note"] = None
+            elif (
+                res.get("outcome") == "rejected_duplicate"
+                and res.get("changed") is False
+                and matched_fields == ["payload_digest", "target_number"]
+            ):
+                receipt["sync_status"] = "rejected_duplicate"
+                receipt["requires_human_action"] = False
+                record["note"] = "Duplicate content rejected without writing; remote operation_id=" + repr(res.get("operation_id"))
+            else:
+                receipt["sync_status"] = "ambiguous_remote"
+                receipt["requires_human_action"] = True
+                record["note"] = "Progress result did not verify the requested operation, payload and target"
             self.queue.put_record(record)
-            return "confirmed_remote"
+            return receipt["sync_status"]
         except GitHubError as error:
             receipt["last_checked_at"] = now_iso
             if error.code == "uncertain_write":
@@ -533,6 +553,7 @@ class SyncCoordinator:
         now_dt = _utc_now(now)
         summary = {
             "confirmed_remote": [],
+            "rejected_duplicate": [],
             "reconciling": [],
             "unavailable_offline": [],
             "deferred_backoff": [],
@@ -541,7 +562,7 @@ class SyncCoordinator:
         for record in self.queue.list_records():
             receipt = record["receipt"]
             sync_id = receipt["sync_id"]
-            if record.get("superseded_by") is not None or receipt["sync_status"] == "confirmed_remote":
+            if record.get("superseded_by") is not None or receipt["sync_status"] in {"confirmed_remote", "rejected_duplicate"}:
                 continue
             if receipt["requires_human_action"]:
                 summary["human_action_required"].append(sync_id)
@@ -563,6 +584,8 @@ class SyncCoordinator:
 
             if outcome == "confirmed_remote":
                 summary["confirmed_remote"].append(sync_id)
+            elif outcome == "rejected_duplicate":
+                summary["rejected_duplicate"].append(sync_id)
             elif outcome == "reconciling":
                 summary["reconciling"].append(sync_id)
             elif outcome == "unavailable_offline":

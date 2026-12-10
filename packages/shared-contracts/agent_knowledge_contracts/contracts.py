@@ -16,6 +16,7 @@ SYNC_STATUSES = frozenset(
         "unavailable_offline",
         "reconciling",
         "confirmed_remote",
+        "rejected_duplicate",
         "ambiguous_remote",
         "conflict_stale_revision",
         "auth_or_permission_denied",

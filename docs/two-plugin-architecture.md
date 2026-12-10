@@ -296,6 +296,7 @@ Conditional binding invariants:
 | `unavailable_offline` | GitHub unreachable / transient outage; keep queued, never cancel local work |
 | `reconciling` | Write outcome uncertain (e.g., timeout after POST); automatic remote GET required on reconnect |
 | `confirmed_remote` | Remote read verified matching `operation_id`, task, content digest, and revision; no duplicate write |
+| `rejected_duplicate` | Terminal rejection: identical content belongs to a different or absent remote operation ID; no write, no automatic retry, `requires_human_action: false`; evidence matches content and target only |
 | `ambiguous_remote` | Remote read found conflicting, partial, or non-matching state; `requires_human_action: true`, stop automatic retries |
 | `conflict_stale_revision` | Remote task requirements, candidate revision, or PR changed since receipt creation; `requires_human_action: true`, refuse overwrite |
 | `auth_or_permission_denied` | GitHub HTTP 401/403/permission error; `requires_human_action: true`, do not treat as transient outage |

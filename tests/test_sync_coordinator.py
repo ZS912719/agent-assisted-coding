@@ -199,6 +199,68 @@ class SyncCoordinatorTests(unittest.TestCase):
             self.assertEqual(res_again["confirmed_remote"], [])
             self.assertEqual(len(api.writes), 1)
 
+    def test_identical_payload_rejected_terminally_with_truthful_receipt(self):
+        api = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SyncQueueStore(Path(tmp) / "sync")
+            tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+
+            def enqueue(request_id, summary="Working"):
+                return coord.enqueue_progress_intent(
+                    request_id, "owner/repo", 12, api.task_digest(),
+                    "in_progress", "w1", "d1", summary,
+                )
+
+            first = enqueue("req-first")
+            self.assertEqual(coord.sync_once()["confirmed_remote"], [first["sync_id"]])
+            original_body = api.comments[0]["body"]
+            second = enqueue("req-second")
+            self.assertNotEqual(first["operation_id"], second["operation_id"])
+            result = coord.sync_once()
+            self.assertEqual(result["rejected_duplicate"], [second["sync_id"]])
+            self.assertEqual(result["confirmed_remote"], [])
+            self.assertEqual(result["human_action_required"], [])
+            saved = store.get_record(second["sync_id"])
+            self.assertEqual(saved["receipt"]["sync_status"], "rejected_duplicate")
+            self.assertFalse(saved["receipt"]["requires_human_action"])
+            self.assertEqual(saved["receipt"]["operation_id"], second["operation_id"])
+            self.assertEqual(saved["receipt"]["remote_evidence"]["observed_comment_id"], api.comments[0]["id"])
+            self.assertEqual(saved["receipt"]["remote_evidence"]["matched_fields"], ["payload_digest", "target_number"])
+            self.assertIn(first["operation_id"], saved["note"])
+            self.assertIsNone(saved["next_retry_at"])
+            self.assertEqual(api.comments[0]["body"], original_body)
+            self.assertEqual(len(api.writes), 1)
+
+            # A fresh coordinator skips the persisted rejection without retrying it.
+            coord = SyncCoordinator(SyncQueueStore(Path(tmp) / "sync"), tools)
+            self.assertTrue(all(not values for values in coord.sync_once().values()))
+            self.assertEqual(coord.status()["counts"]["rejected_duplicate"], 1)
+            third = enqueue("req-third", "Working on next step")
+            self.assertEqual(coord.sync_once()["confirmed_remote"], [third["sync_id"]])
+            self.assertEqual(len(api.writes), 2)
+            self.assertIn(third["operation_id"], api.comments[0]["body"])
+
+    def test_unverified_progress_result_is_not_confirmed(self):
+        api = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            store = SyncQueueStore(Path(tmp) / "sync")
+            tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+            coord = SyncCoordinator(store, tools)
+            queued = coord.enqueue_progress_intent(
+                "req-unverified", "owner/repo", 12, api.task_digest(),
+                "in_progress", "w1", "d1", "Working",
+            )
+            tools.report_progress = lambda *args, **kwargs: {
+                "issue": 12, "digest": "0" * 64, "operation_id": "op-other",
+                "changed": False, "outcome": "rejected_duplicate",
+            }
+            self.assertEqual(coord.sync_once()["human_action_required"], [queued["sync_id"]])
+            saved = store.get_record(queued["sync_id"])["receipt"]
+            self.assertEqual(saved["sync_status"], "ambiguous_remote")
+            self.assertEqual(saved["remote_evidence"]["matched_fields"], ["target_number"])
+            self.assertEqual(api.writes, [])
+
     def test_accepted_write_with_client_timeout_reconciles_without_duplicate_write(self):
         api = FakeSyncAPI()
         with tempfile.TemporaryDirectory() as tmp:
