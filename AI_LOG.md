@@ -190,3 +190,12 @@ Artifact verification before main integration: all four sdists rebuilt wheels su
 - Python wheels remain optional utility packages; the portable Skill ships from source and in npm archives. Existing v0.1.0 release assets are not replaced. No global installation is performed.
 - Plain gh comments need manual read-back on uncertainty; durable queues remain opt-in, single-operator and not exactly-once. Existing Actions labels/triggers remain intact and model runs remain separately authorized.
 - #14 closure retires its scope and is not acceptance; future physical two-device/account validation awaits a separately created task. #20 remains open. Private knowledge branch and remote description are not published as part of this draft proposal; a description aligned with the new default is recorded under #27 for merge-time use.
+
+
+### Draft delivery and hosted result — 2026-12-10
+
+Implementation head `13e1c7931c3f92546690488b4421453e94bdbf97` is published only on `codex/skill-first-collaboration`, draft PR [#30](https://github.com/ZS912719/github-agent-collab/pull/30). [GitHub-first checks run 48657046142](https://github.com/ZS912719/github-agent-collab/actions/runs/48657046142) passed both Ubuntu and Windows jobs, including the three Skill scenarios, optional CLI/legacy MCP regressions, launchers and offline package checks. No merge or release was performed; #26–#29 await review/merge, #20 remains separate and open, and #14 is closed as not planned rather than accepted.
+
+The unchanged optional Feature overlap review workflow [run 48657046410](https://github.com/ZS912719/github-agent-collab/actions/runs/48657046410) returned startup_failure with no jobs/logs. GitHub reports a likely workflow-file issue but exposes no more precise error here. A prior run at daebf98 (48530153907) also failed at startup. This is disclosed, not counted as passing, retried with provider credentials or repaired in this scope. No model job ran.
+
+The corresponding local knowledge topics/index were updated on the private local branch without pushing or switching the source checkout. Remote repository description is deferred until merge as recorded in #27. The following documentation-only delivery record does not change the tested implementation; its final-head hosted check is attached to PR #30.
