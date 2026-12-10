@@ -648,3 +648,9 @@ Validation: GitHub identity and local origin read back correctly. README/current
 ## Reject duplicate progress without writing — 2026-12-10
 
 Request and approach: [Issue #18 minimal duplicate rejection](prompts/2026-12-10-issue-18-reject-duplicates.md). The user explicitly chose terminal rejection without automatic retries or human action. Distinct operations with identical content receive truthful remote metadata instead of a PATCH or false confirmation. Same-operation idempotency and stale/ambiguity protections remain in force.
+
+## Expand README installation guidance — 2026-12-10
+
+Request: Explain this repository's plugin installation in README with dependency requirements, command-line installation and a copyable agent prompt. The user confirmed collaboration plus optional sync only, a link to the external local execution plugin, local file edits only, and honest failure handling without client configuration changes or publication.
+
+Approach: Compare remote heads and related Issues/PRs; inspect package metadata, CLI entry points, npm launchers and existing onboarding instructions. Document isolated Python installation on Windows and macOS/Linux, optional synchronization and development dependencies, private token inheritance, client-specific stdio configuration, npm source/archive alternatives, prompt-based installation and troubleshooting. Preserve current branch behavior and the unresolved physical two-device acceptance boundary. Record command/link validation in AI_LOG.md; do not claim unrun platform or live credential checks.

@@ -90,3 +90,21 @@ This log records reproducible prompts and outcomes for work from this task onwar
 - No live API writes, model calls, physical two-device checks, merge, or private knowledge publication were performed.
 
 Final validation: after parser cleanup, the four affected Python suites passed 35 tests and 4 subtests; npm offline package validation passed 1/1; git diff --check passed. The earlier full run passed 78 tests and 25 subtests. No failing checks were bypassed.
+
+## Expand README installation guidance — 2026-12-10
+
+### Reproducible prompt
+
+> Document plugin installation clearly in README, including the dependency list, command-line installation, and prompt-based installation. Scope confirmed by the user: cover this repository's collaboration plugin and optional synchronization CLI, link the external local execution plugin, edit local files only, explain failures and missing prerequisites honestly, and do not change client configuration or publish anything.
+
+### Approach and results
+
+- Compared current remote branch heads through the GitHub connector after Git/gh networking failed DNS resolution. The active branch remains fix/issue-18-reject-duplicate-progress at c76604c, matching its remote; remote main remains 747ce70. No checkout or unrelated runtime changes were made.
+- Searched related installation Issues and open PRs; Issue #22 is closed and no open PR exists. The user's local-only boundary excludes creating a new remote Issue or publishing this documentation.
+- Traced package metadata, CLI parsers, npm interpreter discovery and archive checks. Expanded README with required/optional dependencies, isolated Windows and POSIX installation, optional sync/development installs, private authentication, MCP setup, npm source/archive usage, a copyable installation prompt, and troubleshooting.
+- Kept installation separate from physical two-device acceptance. No credentials, host settings, models, live GitHub writes, or private knowledge publication are part of this task.
+- Validation: README relative links, absence of machine-specific absolute paths, fenced blocks, declared Python/build prerequisites, both npm runtime checks and seven-tool discovery passed. `npm run test:package` passed 1/1, exercising offline archive installation, packaged documentation links and CLI discovery. `git diff --check` passed.
+- The existing .venv lacks agent_knowledge_github and agent_knowledge_sync; direct module probes returned module-not-found. No package installation was performed into that environment. Fresh pip installation, macOS/Linux commands, client reload and authenticated GitHub reads were not executed. The first path-scan helper falsely matched HTTPS URLs as drive paths; excluding URLs corrected the helper and the check passed without a README change.
+- Changes remain local and uncommitted as documentation file edits; no remote Issue, commit publication, PR or configuration mutation was performed.
+
+Follow-up authorization: the user requested commit/push to main and release v0.1.0, explicitly including the existing Issue #18 fix. Installation documentation is committed separately; subsequent version/build/release work is tracked in Issue #25. Earlier local-only boundaries describe the preceding documentation task.
