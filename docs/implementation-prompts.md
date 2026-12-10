@@ -1,5 +1,13 @@
 # Implementation prompts
 
+## Preserve structured availability results during knowledge blob download failures (Issue #21) — 2026-12-10
+
+> Fix Issue #21 in `fetch_knowledge_reference()` (`packages/github-collaboration/agent_knowledge_github/knowledge.py`) on a branch from `main` without altering `read_knowledge_document()`, `fetch_repository_context()`, `verify_proposal_against_remote()`, or `packages/shared-contracts/`. Apply a shared error-translation helper consistently across branch commit, tree, index blob, and subsequent document blob fetches: map `rate_limited` to `availability_status="unavailable_offline"` with `diagnostic_code="github_rate_limited"`, `unavailable_offline` to `"github_unavailable_offline"`, and `auth_or_permission_denied` to `availability_status="access_denied"` with `"github_access_denied"`. Discard any partial retrieval and preserve raised exceptions for malformed blob content and untranslated post-branch `GitHubError`s. Add focused fault-injection tests at both index and subsequent document blob stages, verify Python and npm suites, update docs/prompt/local progress/local vault, push the branch, and open a linked PR without merging.
+
+Approach: extracted `_translate_retrieval_error()` in `packages/github-collaboration/agent_knowledge_github/knowledge.py` and wrapped both `_fetch_blob()` call sites inside `fetch_knowledge_reference()`. Added four fault-injection test methods in `tests/test_knowledge_branch.py` covering `rate_limited` vs `unavailable_offline` diagnostics, index-blob failures, subsequent-document failures discarding partial fetches, and exception preservation for `not_found`/`http_error`/malformed content.
+
+Result: implemented in `0804cbe` on `fix/issue-21-blob-availability`. `tests/test_knowledge_branch.py` passed 8/8 (21 subtests); full Python suite passed 75/75 (23 subtests); `npm test` passed 5/5; `npm run test:package` passed 1/1. Fault-injection tests prove contract-shaped responses for the enumerated mid-retrieval failures and do not prove live GitHub throttling, cross-account permissions, or global network reliability.
+
 ## Prepare host-managed two-device MCP discovery — 2026-11-30
 
 > Use this workstation as the authoritative state and knowledge Git host for a two-device test.
