@@ -91,7 +91,7 @@ class GitHubAPI:
             raise ValueError("Expected a GitHub API path")
         headers = {
             "Accept": accept,
-            "User-Agent": "agent-knowledge-github/0.2.0",
+            "User-Agent": "agent-knowledge-github/0.1.0",
             "X-GitHub-Api-Version": "2022-11-28",
         }
         if self.token:

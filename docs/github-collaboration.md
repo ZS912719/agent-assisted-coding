@@ -67,7 +67,7 @@ Error classification (`GitHubError.code`):
 Legacy compatibility:
 - `agent_knowledge/github_tasks.py` delegates to `agent_knowledge_github` while preserving the 4/5-tool `TaskTools` compatibility signature for existing callers (`github_ci.py` and legacy `ak github`).
 - Local Git helpers (`git()`, `revision()`, `context_snapshot()`) live in `agent_knowledge/_git_local.py` for `overlap.py` / CI only; `github-collaboration` never imports `_git_local.py` or `subprocess`.
-- Legacy `ak github` emits `DeprecationWarning` from `0.2.0` pointing to `ak-github` (planned removal in `1.0.0`).
+- Legacy `ak github` emits `DeprecationWarning` from `0.1.0` pointing to `ak-github` (planned removal in `1.0.0`).
 
 Identical content never causes a remote write. When an explicit requested `operation_id` differs from the existing comment's ID (including a missing remote ID), `report_progress` returns `changed: false`, `outcome: "rejected_duplicate"`, the actual remote `operation_id`, and `requested_operation_id`. It does not update the remote marker to the new ID. Repeating the same operation, or omitting the operation ID, retains the existing no-op behavior (`outcome: "unchanged"`). The return value is the rejection receipt; it does not post an extra GitHub comment.
 

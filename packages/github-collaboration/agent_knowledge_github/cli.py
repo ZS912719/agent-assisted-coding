@@ -55,7 +55,7 @@ def main(argv=None):
                 client,
                 MCP_INSTRUCTIONS,
                 server_name="agent-knowledge-github",
-                server_version="0.2.0",
+                server_version="0.1.0",
             )
             return 0
         if args.command == "methods":

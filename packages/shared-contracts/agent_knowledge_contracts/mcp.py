@@ -10,7 +10,7 @@ def serve_client(
     incoming=None,
     outgoing=None,
     server_name="agent-knowledge",
-    server_version="0.2.0",
+    server_version="0.1.0",
 ):
     """Serve a tool client without requiring a particular storage backend or process capability."""
     incoming, outgoing = incoming or sys.stdin, outgoing or sys.stdout

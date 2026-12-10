@@ -6,6 +6,8 @@ Local agent execution, mailboxes, and scheduling live in the separate [stop-bein
 
 The repository name is `github-agent-collab`. Python distribution names, imports, and the `ak-github` / `ak-sync` commands retain their existing names.
 
+Release `v0.1.0` uses package version `0.1.0` across the Python distributions and npm archive. Download packages from [GitHub Releases](https://github.com/ZS912719/github-agent-collab/releases). Contract schema version `1.0` and the MCP protocol version are independent of the package version.
+
 ## What you can do
 
 | Collaboration problem | Available functionality |
@@ -92,6 +94,15 @@ To add the **optional synchronization CLI**, use the same interpreter:
 
 On macOS/Linux, substitute `.venv/bin/python`. Keep each device's sync directory private and independent. If the environment's scripts directory is on `PATH`, the equivalent entry points are `ak-github` and `ak-sync`.
 
+To install from the release instead of a checkout, download the `agent_knowledge_contracts` and `agent_knowledge_github` wheels into one directory, plus `agent_knowledge_sync` if needed. Verify them against `SHA256SUMS.txt`, create the environment above, and run from the download directory:
+
+```powershell
+.venv\Scripts\python.exe -m pip install --no-index --find-links . agent-knowledge-contracts==0.1.0 agent-knowledge-github==0.1.0
+.venv\Scripts\python.exe -m pip install --no-index --find-links . agent-knowledge-sync==0.1.0
+```
+
+The second command is optional. On macOS/Linux, substitute `.venv/bin/python`. Wheel installation needs neither Git nor a build backend. The aggregate `agent_knowledge` wheel is an alternative containing all three components and the legacy/overlap commands; install it in a separate environment rather than alongside the component distributions, which contain overlapping module files. Source archives require build dependencies. Keep the external local execution plugin in its own environment because its shared-contract dependency version can differ.
+
 For **optional overlap review and development checks**, install the aggregate root package into that environment:
 
 ```powershell
@@ -143,12 +154,12 @@ To distribute the checked-out version to another device:
 
 ```powershell
 npm pack
-npm install --global ./agent-knowledge-0.2.0.tgz
+npm install --global ./agent-knowledge-0.1.0.tgz
 ak-github --check-runtime
 ak-sync --check-runtime
 ```
 
-Transfer the generated archive to the receiving device and run the global installation command there, or install it on the producing device. The archive name above corresponds to version `0.2.0`; use the actual filename printed by `npm pack`. Inspect `npm prefix --global` if the installed commands are missing from `PATH`.
+Transfer the generated archive to the receiving device and run the global installation command there, or install it on the producing device. The archive name above corresponds to version `0.1.0`; use the actual filename printed by `npm pack`. Inspect `npm prefix --global` if the installed commands are missing from `PATH`.
 
 The package is private and is not published to the npm registry: do not substitute `npm install -g agent-knowledge`. It contains source rather than a Python runtime, credentials, or team state. Set `AK_PYTHON` to an interpreter executable if automatic discovery selects the wrong Python; its value must contain no arguments or surrounding quotes. `--check-runtime` belongs to the Node launchers, not the pip-installed Python entry points.
 

@@ -23,7 +23,7 @@ from .digest import canonical_digest, canonical_json, sha256_hex
 from .errors import Conflict, ContractValidationError, Denied, KnowledgeError, ProcessNotStarted
 from .mcp import serve_client
 
-__version__ = "0.2.0"
+__version__ = "0.1.0"
 
 __all__ = [
     "CLIENT_KINDS",

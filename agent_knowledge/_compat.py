@@ -33,9 +33,9 @@ def alias_module(alias_name, target_name):
 
 
 def warn_deprecated(entry_point, replacement="ak-github"):
-    """Emit a DeprecationWarning for merged legacy CLI entry points (0.2.0 -> 1.0.0 removal)."""
+    """Emit a DeprecationWarning for merged legacy CLI entry points (0.1.0 -> 1.0.0 removal)."""
     warnings.warn(
-        f"'{entry_point}' is deprecated since 0.2.0 and scheduled for removal in 1.0.0; use '{replacement}' instead.",
+        f"'{entry_point}' is deprecated since 0.1.0 and scheduled for removal in 1.0.0; use '{replacement}' instead.",
         DeprecationWarning,
         stacklevel=2,
     )

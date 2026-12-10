@@ -108,3 +108,27 @@ Final validation: after parser cleanup, the four affected Python suites passed 3
 - Changes remain local and uncommitted as documentation file edits; no remote Issue, commit publication, PR or configuration mutation was performed.
 
 Follow-up authorization: the user requested commit/push to main and release v0.1.0, explicitly including the existing Issue #18 fix. Installation documentation is committed separately; subsequent version/build/release work is tracked in Issue #25. Earlier local-only boundaries describe the preceding documentation task.
+
+## Publish GitHub release v0.1.0 — 2026-12-10
+
+### Reproducible prompt
+
+> Commit and push the installation documentation to main, build packages and create release v0.1.0. Confirmed scope: also merge the existing Issue #18 duplicate-rejection fix; unify this repository's Python/npm package versions at 0.1.0; publish a GitHub Release with source and installation artifacts; stop publication if validation fails; do not publish to PyPI/npm registries.
+
+### Approach and pre-merge assumptions / trade-offs
+
+- Fetch/compare remote branches, search Issues/PRs and inspect tags/releases before edits. No matching release exists; track release work in Issue #25, assigned to ZS912719 by the existing user preference. The user explicitly selected the existing Issue #18 fix for delivery.
+- Preserve c76604c as its own runtime-fix commit; commit installation docs separately as 0779e19. Align root/component metadata, dependency ranges, package constants, MCP server versions, user-agent and active deprecation wording to 0.1.0. Keep historical records and contract schema 1.0 unchanged.
+- This first release renumbers previously unreleased development metadata from 0.2.0 to 0.1.0; existing development environments must explicitly install the selected version rather than assume an upgrade chooses it. Component dependencies now require >=0.1.0,<0.2.0. The external execution plugin has its own lifecycle and should use a separate environment.
+- Aggregate and component wheels contain overlapping module files and are alternative installation modes. Validate them in separate fresh environments. No OS-specific executable or Python interpreter is bundled; users still need Python 3.12+ (and Node 22+ for npm).
+- Include the authorized Issue #18 terminal rejected_duplicate receipt status. Older receipt consumers may need updating. Synchronization remains single-operator and does not guarantee distributed exactly-once behavior.
+- Physical two-device/account acceptance (#14), nested index links (#20), paid providers and live client reload remain outside this release's verification. No merge or publication claims those checks passed. Keep .specstory/, private queues, credentials and the local vault out of artifacts.
+
+### Build and verification
+
+- `.venv/Scripts/python.exe -m pytest -q`: 78 passed, 25 subtests passed in 43.24s. `npm test`: 5/5 passed. `npm run test:package`: 1/1 passed (offline packed install and documentation links).
+- Build from a staged copy of `git ls-files`, excluding private/untracked state, with `python -m build --sdist --wheel --no-isolation --outdir ARTIFACTS PACKAGE` for the root and three component packages; use `npm pack --json --ignore-scripts --pack-destination ARTIFACTS` for the npm archive. Build tools were installed only in the project virtual environment.
+- Initial default build failed while constructing a wheel from an automatically expanded sdist on Windows. Explicit separate sdist/wheel construction succeeded. An initial sdist-rebuild probe hit sandbox pip-cache access; rerun uses private local TEMP/TMP/TMPDIR and `pip wheel --no-cache-dir --no-index --no-deps --no-build-isolation`. An npm JSON helper was corrected to accept npm's object response as well as an array; no package code changed for these environment/helper corrections.
+- Remaining exact artifact and hosted-check outcomes are recorded in the release evidence below; publication is gated on successful checks.
+
+Artifact verification before main integration: all four sdists rebuilt wheels successfully. Four wheel and four sdist metadata records report 0.1.0; component dependency ranges match >=0.1.0,<0.2.0. Separate fresh virtual environments installed component wheels and the aggregate wheel offline; `pip check`, seven-tool discovery, sync CLI startup, imported versions and MCP initialize version passed in both. The npm tgz metadata/version and private-state exclusions passed. Final release artifacts are regenerated from the committed revision before upload; hosted Linux/Windows checks remain pending at this point.

@@ -4,4 +4,4 @@ from ._compat import bootstrap_subpackages
 
 bootstrap_subpackages()
 
-__version__ = "0.2.0"
+__version__ = "0.1.0"
