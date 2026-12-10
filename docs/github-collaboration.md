@@ -1,5 +1,7 @@
 # GitHub collaboration plugin (`ak-github`)
 
+This is the optional CLI/MCP API reference. Start with [Skill + gh/Git](github-first.md) for ordinary coding-agent collaboration; use [optional utilities](optional-tools.md) only for the capability needed. The first simplification pass preserves these interfaces, schemas and data. MCP remains optional, with unchanged seven/eight-tool discovery.
+
 The `github-collaboration` subpackage (`packages/github-collaboration`, distribution `agent-knowledge-github`) provides process-free GitHub Issue, Pull Request, repository context, and pinned shared-knowledge branch access over stdio MCP and CLI without local process control, local Git subprocesses, or SQLite initialization.
 
 Authoritative boundaries are defined in [the two-plugin architecture specification](two-plugin-architecture.md) and [Decision 0002](decisions/0002-two-plugin-architecture.md).

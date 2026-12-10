@@ -2,6 +2,78 @@
 
 The [base workflow](github-first.md) needs only Skill + gh/Git. Install packages below only for a selected utility or an existing MCP client. Old commands, imports, schemas and data remain supported in this first simplification pass. No automatic migration or removal is performed.
 
+## Select one capability
+
+| Capability | Smallest source installation | Operational boundary |
+| --- | --- | --- |
+| Own-author summaries or checked knowledge | `shared-contracts` + `github-collaboration` | No MCP host or Node required. Explicit opt-in for writes. |
+| Durable synchronization | Above + `sync-coordinator` | Private queue with one operator; optional external execution receipts, not an execution dependency. |
+| Advisory overlap review | Aggregate root package in a separate environment | Includes the components plus overlap/CI; Git and separately authorized provider use. |
+| Existing MCP client | Same packages as summaries/knowledge | Optional transport; retain current host settings until a separate change is requested. |
+
+Do not install the aggregate distribution alongside component distributions: they own overlapping Python module files. Use the existing installation instructions below and select one environment. Base Skill users need none of these packages. Release v0.1.0 provides the historical utilities; it predates the Skill-first documentation.
+
+## Invoke utilities without MCP
+
+The following commands run from a source checkout after the selected installation. Use the environment's scripts directory on PATH, or replace `ak-github` with `python -m agent_knowledge_github` and `ak-sync` with `python -m agent_knowledge_sync`, using that environment's interpreter. Node is unnecessary for pip-installed commands. A read-only local schema check needs no token/network:
+
+```sh
+ak-github --repo OWNER/REPO methods
+ak-sync --repo OWNER/REPO --sync-dir .local/sync status
+```
+
+For live API operations, privately supply `GH_TOKEN` or `GITHUB_TOKEN` to the process. `gh auth login` does not automatically supply this environment variable; do not print/export a token in a recorded command or commit it. The collaboration CLI retains its direct REST implementation; base use of gh does not replace that optional runtime's authentication or process-isolation contract.
+
+### Progress publication
+
+Copy [the progress example](../examples/github-progress.json) to a private JSON file and edit the Issue, status, worker/device, summary and HTTPS artifact links for the authorized task. Add an `operation_id` only when the caller can persist and reuse that operation identity accurately. After explicit publication authorization:
+
+```sh
+ak-github --repo OWNER/REPO --allow-writes call report_progress --input .local/progress.json
+```
+
+The implementation updates only the authenticated author's identifiable summary. Equal content is a no-op; equal content with a different explicit operation ID is terminal `rejected_duplicate`, with the actual remote operation ID returned. Multiple matching summaries are refused for reconciliation. A timeout is uncertain, not failure-with-no-effect: inspect the Issue before retrying, or use the persisted sync path. Direct `report_progress` is not a durable queue and does not provide sync's stale-revision preflight. See [the API contract](github-collaboration.md).
+
+### Knowledge checking
+
+Edit [the reference example](../examples/github-knowledge-ref.json) for the actual existing branch, root index and linked task. No implicit branch creation or publication occurs:
+
+```sh
+ak-github --repo OWNER/REPO call get_knowledge_reference --input .local/knowledge-reference-request.json
+```
+
+Read `availability_status` and `diagnostic_code`; branch, permission, rate-limit and offline failures are not empty successful knowledge. The call discards partial downloads. For a resolved reference, copy the returned full `knowledge_commit`, a document path and its digest into a request:
+
+```json
+{
+  "knowledge_commit": "REPLACE_WITH_RETURNED_40_CHAR_COMMIT",
+  "path": "topics/Workflow.md",
+  "expected_sha256": "sha256:REPLACE_WITH_RETURNED_DOCUMENT_DIGEST"
+}
+```
+
+```sh
+ak-github --repo OWNER/REPO call read_knowledge_document --input .local/knowledge-document-request.json
+```
+
+These are integrity/index checks, not content approval. [Nested-index relative links (#20)](https://github.com/ZS912719/github-agent-collab/issues/20) remain a separate defect: this pass does not fix them or silently reinterpret failed lookups. The base Skill can read selected documents directly with `git show` at a fixed commit without an index or digest manifest. See [knowledge sharing](knowledge-branch.md).
+
+### Durable queue and reconciliation
+
+Use [the sync policy](sync-coordinator.md) for intent/receipt schemas and human resolution. Keep queues private; do not share one queue among concurrent operators or synchronize it through Git. With authorized progress and an existing receipt handoff (if using the external execution component):
+
+```sh
+ak-sync --repo OWNER/REPO --sync-dir .local/sync ingest --handoff-dir .local/handoff
+ak-sync --repo OWNER/REPO --sync-dir .local/sync --allow-writes run
+ak-sync --repo OWNER/REPO --sync-dir .local/sync status
+```
+
+`run` performs one pass, not a daemon. Uncertain writes are reconciled by remote reads, with bounded retries/backoff. Changed requirements/PR heads or conflicting newer results block publication. Auth failures stop retries; `rejected_duplicate` is terminal. Confirmed absence still requires explicit repost authorization by default. Uncertain execution is reconciled in the execution component and is never replayed by sync. Preserve old queues/receipts and existing approval gates.
+
+### Optional model review
+
+Install the aggregate package as below and follow [overlap review](overlap-review.md) or [Actions setup](github-actions.md). A concrete target, provider credentials and an authorized model run are required. No model run is a prerequisite for Skill onboarding, duplicate inspection or routine gh progress. Reports remain advisory and incomplete runs are not passing validation. Existing configured Actions triggers remain unchanged in this pass; do not add `ready`/`overlap-review` labels or dispatch a workflow as an onboarding side effect.
+
 
 ## Optional package installation
 
@@ -79,7 +151,7 @@ For **optional overlap review and development checks**, install the aggregate ro
 
 On macOS/Linux, use `.venv/bin/python` and `.venv/bin/ak-overlap`. The test extra installs pytest, PyYAML, and setuptools. An actual overlap review also needs Git, `DEEPSEEK_API_KEY`, and a concrete task or PR target; see the [review guide](overlap-review.md) and [Actions setup](github-actions.md).
 
-### Authentication and MCP connection
+### Optional runtime authentication and MCP connection
 
 Configure `GH_TOKEN` or `GITHUB_TOKEN` privately in the environment that launches the MCP host, then restart/reload the host if it was already running. A variable set in a terminal is not automatically inherited by an already-open desktop client. Each device supplies its own credentials. Repository access needs Contents read, Issues read, and Pull requests read; progress publishing also needs Issues write. Keep credentials and device-specific host configuration private. Never paste a token into an installation prompt, commit it, or put it in command arguments.
 

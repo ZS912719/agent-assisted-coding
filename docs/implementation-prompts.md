@@ -685,3 +685,14 @@ Approach: Fetch and compare origin, inspect duplicate Issues/PRs/releases, track
 - Moved existing package/MCP setup to docs/optional-tools.md and docs/prompts/github-mcp-onboarding.md. The v0.1.0 release remains explicitly historical; no version or release was changed.
 - Compatibility code, data and client configuration remain unchanged. The remote repository description should change only when this proposal is merged; proposed description: "Skill-first GitHub collaboration for coding agents using gh/Git, with optional progress, knowledge and recovery CLI utilities and compatible MCP."
 - Link/archive and workflow checks are recorded in #29. Documentation reflects #14 retirement and unrun future physical acceptance, not success.
+
+
+## Optional CLI boundaries — Issue #28 — 2026-12-10
+
+### Reproducible prompt and approach
+
+> Keep valuable optional CLI logic without making MCP mandatory. Reuse existing entry points for idempotent progress, checked knowledge, durable synchronization and advisory overlap review. Document minimal installations, authentication and failure semantics; preserve all interfaces/data and keep #20 separate.
+
+- Expanded docs/optional-tools.md with per-capability package selection and direct CLI examples; linked it from collaboration, sync and knowledge references. Base Skill use stays gh/Git-only. Aggregate and component installs remain alternatives.
+- Documented direct progress versus persisted sync guarantees, actual operation IDs, uncertain-write read-back, stale-result refusal, explicit auth failure, bounded retries and incomplete knowledge results. No backend implementation or new CLI was added.
+- Offline source-launcher smoke checks: both runtime checks passed; ak-github exposes 7 read / 8 opt-in methods, legacy ak github exposes 4 read methods; empty private sync status passed. No live progress or provider request was made. Existing regression suites run in #29.

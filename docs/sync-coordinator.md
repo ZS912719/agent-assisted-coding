@@ -1,5 +1,7 @@
 # Synchronization coordinator (`ak-sync`)
 
+This is an optional CLI, not a base Skill prerequisite or an MCP server. Ordinary gh comments can be published without it; opt in when durable queued progress and remote reconciliation are needed. See [utility selection and installation](optional-tools.md). This pass retains existing queues, receipts, approvals and command behavior.
+
 The `sync-coordinator` subpackage (`packages/sync-coordinator`, distribution `agent-knowledge-sync`) decouples local execution facts (`local-execution`) from remote GitHub projection (`github-collaboration`) so GitHub outages delay publication without canceling authorized local work or replaying uncertain executions.
 
 Authoritative contracts are defined in [the two-plugin architecture specification](two-plugin-architecture.md) and [Decision 0002](decisions/0002-two-plugin-architecture.md).

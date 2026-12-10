@@ -1,5 +1,7 @@
 # Cross-device shared knowledge branch (`#13`)
 
+This document describes the optional indexed-knowledge utility. The [base Skill workflow](github-first.md) may instead read reviewed Markdown alongside code with `git show` at a fixed commit; no dedicated branch is required. Existing branches/data remain intact. Nested index-relative link resolution remains separately tracked in [#20](https://github.com/ZS912719/github-agent-collab/issues/20).
+
 Cross-device shared team knowledge uses a dedicated Git branch in the same GitHub repository (alongside GitHub Issues for task assignment and Pull Requests for code delivery). Local SQLite/WAL files, mailboxes, credentials, and unreviewed local drafts are never synchronized through Git.
 
 Authoritative contracts are defined in [the two-plugin architecture specification](two-plugin-architecture.md) and [Decision 0002](decisions/0002-two-plugin-architecture.md).
