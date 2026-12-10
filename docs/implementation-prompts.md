@@ -660,3 +660,16 @@ Approach: Compare remote heads and related Issues/PRs; inspect package metadata,
 Request: Commit/push to main, build installation packages and create GitHub release v0.1.0. The user explicitly chose to include the Issue #18 fix and unify Python/npm package versions to 0.1.0, stop on failed verification, and avoid npm/PyPI registry publication.
 
 Approach: Fetch and compare origin, inspect duplicate Issues/PRs/releases, track the release in #25, and preserve separate Conventional Commits for Issue #18, installation docs and version alignment. Update package dependencies/runtime version strings and active installation examples; retain contract schema versions and historical evidence. Build root/component wheels and sdists plus npm tgz from tracked files, verify metadata and clean offline installations, record assumptions/trade-offs in AI_LOG.md before integrating main, require Linux/Windows hosted checks, then tag/publish GitHub release assets with SHA-256 checksums. Do not include private state, alter client configuration, invoke paid models, or close #14.
+
+
+## Skill-first collaboration — Issue #26 — 2026-12-10
+
+### Reproducible prompt
+
+> Simplify this repository around Skill + gh/Git for coding agents. Create four Issues assigned to ZS912719, execute sequentially in the current chat, keep old CLI/MCP interfaces and all data, handle #20 separately, close #14 as scope retirement pending a separately created future task, run tests and open a draft PR without merging or releasing. First add a repository-distributed Skill with preflight, confirmed requirements, pinned context, progress and handoff guidance.
+
+### Approach and results
+
+- Fetched origin and compared refs; main matches 70c6757. Local knowledge branch is 31 commits ahead and zero behind its remote; preserve it unpushed. Issues #26–#29 created after duplicate checks, assigned to ZS912719; #14 closed as not planned with explicit unrun-live-evidence explanation. #20 remains open.
+- Added skills/github-agent-collab with parameterized gh/Git examples, full comment pagination, read-before-write, explicit executor and scope, and commit-pinned Markdown. Base use has no Python/Node/MCP requirement. No global installation or runtime behavior change.
+- Skill validation and command walkthrough are recorded in #29; metadata validation is run before this commit. No model or live fixture publication is part of the walkthrough.

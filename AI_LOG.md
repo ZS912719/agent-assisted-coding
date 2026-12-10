@@ -132,3 +132,16 @@ Follow-up authorization: the user requested commit/push to main and release v0.1
 - Remaining exact artifact and hosted-check outcomes are recorded in the release evidence below; publication is gated on successful checks.
 
 Artifact verification before main integration: all four sdists rebuilt wheels successfully. Four wheel and four sdist metadata records report 0.1.0; component dependency ranges match >=0.1.0,<0.2.0. Separate fresh virtual environments installed component wheels and the aggregate wheel offline; `pip check`, seven-tool discovery, sync CLI startup, imported versions and MCP initialize version passed in both. The npm tgz metadata/version and private-state exclusions passed. Final release artifacts are regenerated from the committed revision before upload; hosted Linux/Windows checks remain pending at this point.
+
+
+## Skill-first collaboration — Issue #26 — 2026-12-10
+
+### Reproducible prompt
+
+> Simplify this repository around Skill + gh/Git for coding agents. Create four Issues assigned to ZS912719, execute sequentially in the current chat, keep old CLI/MCP interfaces and all data, handle #20 separately, close #14 as scope retirement pending a separately created future task, run tests and open a draft PR without merging or releasing. First add a repository-distributed Skill with preflight, confirmed requirements, pinned context, progress and handoff guidance.
+
+### Approach and results
+
+- Fetched origin and compared refs; main matches 70c6757. Local knowledge branch is 31 commits ahead and zero behind its remote; preserve it unpushed. Issues #26–#29 created after duplicate checks, assigned to ZS912719; #14 closed as not planned with explicit unrun-live-evidence explanation. #20 remains open.
+- Added skills/github-agent-collab with parameterized gh/Git examples, full comment pagination, read-before-write, explicit executor and scope, and commit-pinned Markdown. Base use has no Python/Node/MCP requirement. No global installation or runtime behavior change.
+- Skill validation and command walkthrough are recorded in #29; metadata validation is run before this commit. No model or live fixture publication is part of the walkthrough.
