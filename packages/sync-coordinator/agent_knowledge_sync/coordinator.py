@@ -313,6 +313,8 @@ class SyncCoordinator:
             rest = cand[3:]
             if "@" in rest:
                 pr_str, expected_sha = rest.split("@", 1)
+                if not pr_str.isascii() or not pr_str.isdecimal() or int(pr_str) <= 0:
+                    raise ValueError("Invalid expected_candidate_ref pull request number")
                 pr_data = self.github.get_pull_request(int(pr_str))["pull_request"]
                 if pr_data.get("head", {}).get("sha") != expected_sha:
                     return "Pull request head revision moved since receipt creation"
@@ -349,6 +351,11 @@ class SyncCoordinator:
             receipt["last_checked_at"] = now_iso
             if error.code == "auth_or_permission_denied":
                 receipt["sync_status"] = "auth_or_permission_denied"
+                receipt["requires_human_action"] = True
+                record["next_retry_at"] = None
+                record["note"] = str(error)
+            elif error.code == "not_found":
+                receipt["sync_status"] = "conflict_stale_revision"
                 receipt["requires_human_action"] = True
                 record["next_retry_at"] = None
                 record["note"] = str(error)

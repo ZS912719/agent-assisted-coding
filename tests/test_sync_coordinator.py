@@ -667,6 +667,70 @@ class SyncCoordinatorTests(unittest.TestCase):
                     self.assertEqual([w[0] for w in api_seq.writes], ["POST", "PATCH"])
                     self.assertIn("in_review", api_seq.comments[0]["body"])
 
+    def test_candidate_pr_ref_matching_drift_and_missing_reconcile(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            handoff = tmp_path / "handoff"
+            api = FakeSyncAPI()
+            _write_exec_receipt(handoff, "exec-pr-match", "req-pr-match", 12, api.task_digest())
+            store = SyncQueueStore(tmp_path / "sync-match")
+            coord = SyncCoordinator(store, ProgressService("owner/repo", api=api, allow_writes=True))
+            sync_id = coord.ingest_handoff_dir(
+                handoff,
+                expected_candidate_ref=f"pr:20@{'b' * 40}",
+            )["ingested"][0]
+            res = coord.sync_once()
+            self.assertEqual(res["confirmed_remote"], [sync_id])
+            self.assertEqual(len(api.writes), 1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            handoff = tmp_path / "handoff"
+            api = FakeSyncAPI()
+            _write_exec_receipt(handoff, "exec-pr-drift", "req-pr-drift", 12, api.task_digest())
+            store = SyncQueueStore(tmp_path / "sync-drift")
+            coord = SyncCoordinator(store, ProgressService("owner/repo", api=api, allow_writes=True))
+            sync_id = coord.ingest_handoff_dir(
+                handoff,
+                expected_candidate_ref=f"pr:20@{'b' * 40}",
+            )["ingested"][0]
+            api.pr["head"]["sha"] = "e" * 40
+            res = coord.sync_once()
+            self.assertEqual(res["human_action_required"], [sync_id])
+            saved = store.get_record(sync_id)
+            self.assertEqual(saved["receipt"]["sync_status"], "conflict_stale_revision")
+            self.assertTrue(saved["receipt"]["requires_human_action"])
+            self.assertEqual(len(api.writes), 0)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            handoff = tmp_path / "handoff"
+            api = FakeSyncAPI()
+            _write_exec_receipt(handoff, "exec-pr-missing", "req-pr-missing", 12, api.task_digest())
+            store = SyncQueueStore(tmp_path / "sync-missing")
+            coord = SyncCoordinator(store, ProgressService("owner/repo", api=api, allow_writes=True))
+            sync_id = coord.ingest_handoff_dir(
+                handoff,
+                expected_candidate_ref=f"pr:20@{'b' * 40}",
+            )["ingested"][0]
+            rec = store.get_record(sync_id)
+            rec["receipt"]["sync_status"] = "reconciling"
+            store.put_record(rec)
+
+            orig_request = api.request
+            def request_with_missing_pr(method, path, data=None):
+                if method == "GET" and path.endswith("/pulls/20"):
+                    raise GitHubError("GitHub HTTP 404 resource or branch not found", code="not_found", status_code=404)
+                return orig_request(method, path, data=data)
+            api.request = request_with_missing_pr
+
+            res = coord.sync_once()
+            self.assertEqual(res["human_action_required"], [sync_id])
+            saved = store.get_record(sync_id)
+            self.assertEqual(saved["receipt"]["sync_status"], "conflict_stale_revision")
+            self.assertTrue(saved["receipt"]["requires_human_action"])
+            self.assertIsNone(saved["next_retry_at"])
+
 
 if __name__ == "__main__":
     unittest.main()

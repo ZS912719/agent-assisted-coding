@@ -28,7 +28,6 @@ _MARKER_PREFIX = "<!-- agent-knowledge:progress:"
 _SHA_MARKER_RE = re.compile(r"<!-- content-sha256:([0-9a-f]{64}) -->")
 _OP_MARKER_RE = re.compile(r"<!-- operation-id:([A-Za-z0-9][A-Za-z0-9_.:-]{0,127}) -->")
 _SAFE_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$")
-_LINKED_ISSUE_RE = re.compile(r"(?<![A-Za-z0-9_/])#([1-9][0-9]*)\b")
 
 
 def task_view(item):
@@ -45,6 +44,32 @@ def task_view(item):
             "labels",
             "pull_request",
         )
+    }
+
+
+def _pr_view(item):
+    base = item.get("base") if isinstance(item.get("base"), dict) else {}
+    head = item.get("head") if isinstance(item.get("head"), dict) else {}
+    base_repo = base.get("repo") if isinstance(base.get("repo"), dict) else {}
+    head_repo = head.get("repo") if isinstance(head.get("repo"), dict) else {}
+    return {
+        "number": item.get("number"),
+        "title": item.get("title"),
+        "state": item.get("state"),
+        "draft": item.get("draft"),
+        "merged": item.get("merged"),
+        "html_url": item.get("html_url"),
+        "updated_at": item.get("updated_at"),
+        "base": {
+            "ref": base.get("ref"),
+            "sha": base.get("sha"),
+            "repo": {"full_name": base_repo.get("full_name")},
+        },
+        "head": {
+            "ref": head.get("ref"),
+            "sha": head.get("sha"),
+            "repo": {"full_name": head_repo.get("full_name")},
+        },
     }
 
 
@@ -113,6 +138,18 @@ class ProgressService:
             "task": view,
             "task_digest": compute_task_digest(view),
             "comments": self.api.pages(f"{self.root}/issues/{issue}/comments"),
+        }
+
+    def get_pull_request(self, pr_number):
+        issue_number(pr_number)
+        pr = self.api.request("GET", f"{self.root}/pulls/{pr_number}")
+        base_repo = ((pr or {}).get("base") or {}).get("repo") or {}
+        full_name = base_repo.get("full_name")
+        if isinstance(full_name, str) and full_name.lower() != self.repository.lower():
+            raise ValueError("Pull request does not target the configured repository")
+        return {
+            "repository": self.repository,
+            "pull_request": _pr_view(pr),
         }
 
     def related_work(self):
