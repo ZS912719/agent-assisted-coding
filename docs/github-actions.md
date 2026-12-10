@@ -1,5 +1,7 @@
 # GitHub Actions overlap checks
 
+> Current executable: [agent-collab](optional-tools.md). Legacy command examples below are historical and are not supported entry points. Retained data/algorithm policies still apply; use the current guide for invocation.
+
 The [workflow](../.github/workflows/feature-overlap.yml) calls the shared Python CLI directly and
 invokes the official DeepSeek Chat Completions API via standard-library HTTPS. It does not require
 Node.js, an external CLI harness, an MCP server, or an online developer workstation. The workflow

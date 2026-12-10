@@ -1,5 +1,7 @@
 # Cross-device shared knowledge branch (`#13`)
 
+> Current executable: [agent-collab](optional-tools.md). Legacy command examples below are historical and are not supported entry points. Retained data/algorithm policies still apply; use the current guide for invocation.
+
 This document describes the optional indexed-knowledge utility. The [base Skill workflow](github-first.md) may instead read reviewed Markdown alongside code with `git show` at a fixed commit; no dedicated branch is required. Existing branches/data remain intact. Nested index-relative link resolution remains separately tracked in [#20](https://github.com/ZS912719/github-agent-collab/issues/20).
 
 Cross-device shared team knowledge uses a dedicated Git branch in the same GitHub repository (alongside GitHub Issues for task assignment and Pull Requests for code delivery). Local SQLite/WAL files, mailboxes, credentials, and unreviewed local drafts are never synchronized through Git.
@@ -16,8 +18,8 @@ Authoritative contracts are defined in [the two-plugin architecture specificatio
   - `topics/*.md`: reviewed topic notes indexed by heading.
   - Optional `evidence/*.json` or supporting Markdown linked from `Context-Index.md`.
 - **Immutable pinning (`knowledge-reference` `1.0`)**:
-  - `CollaborationTools.get_knowledge_reference(knowledge_branch, ...)` resolves the branch commit SHA via process-free GitHub REST APIs (`github_api_process_free`) and computes `{path, sha256, byte_length}` for `Context-Index.md` and referenced topic documents.
-  - `CollaborationTools.read_knowledge_document(knowledge_commit, path, expected_sha256=...)` strictly requires a 40-char lowercase commit SHA and verifies `sha256` integrity when provided.
+  - `ProgressService.get_knowledge_reference(knowledge_branch, ...)` resolves the branch commit SHA via process-free GitHub REST APIs (`github_api_process_free`) and computes `{path, sha256, byte_length}` for `Context-Index.md` and referenced topic documents.
+  - `ProgressService.read_knowledge_document(knowledge_commit, path, expected_sha256=...)` strictly requires a 40-char lowercase commit SHA and verifies `sha256` integrity when provided.
   - `linked_task` binds `{issue_number, pr_number, source_commit}` to the exact `knowledge_commit`.
 
 ---
@@ -52,7 +54,7 @@ Updates to the shared knowledge branch follow `knowledge-proposal` (`1.0`):
 ## 4. Validation summary
 
 ### What this proves
-- Simulated GitHub branch tests with process-call guards (`tests/test_knowledge_branch.py`, 8 tests / 21 subtests) confirm two isolated `CollaborationTools` instances without local Git or SQLite retrieve identical `knowledge_commit` SHA-256 document digests, detect digest tampering, surface `branch_missing`, `access_denied`, `unavailable_offline` (distinguishing `github_unavailable_offline` vs `github_rate_limited`), and `stale_reference` across branch, tree, index blob, and subsequent document blob stages without returning partial `resolved` packets, preserve exceptions for malformed content and untranslated post-tree `GitHubError`s, and enforce `knowledge-proposal` (`1.0`) approval and stale-conflict gates across offline queueing and reconnect.
+- Simulated GitHub branch tests with process-call guards (`tests/test_knowledge_branch.py`, 8 tests / 21 subtests) confirm two isolated `ProgressService` instances without local Git or SQLite retrieve identical `knowledge_commit` SHA-256 document digests, detect digest tampering, surface `branch_missing`, `access_denied`, `unavailable_offline` (distinguishing `github_unavailable_offline` vs `github_rate_limited`), and `stale_reference` across branch, tree, index blob, and subsequent document blob stages without returning partial `resolved` packets, preserve exceptions for malformed content and untranslated post-tree `GitHubError`s, and enforce `knowledge-proposal` (`1.0`) approval and stale-conflict gates across offline queueing and reconnect.
 
 ### What this does NOT prove
 - Mocked branch/API and fault-injection tests do not prove live remote branch creation, multi-account GitHub push/PR review permissions, global network reliability, live provider throttling, content accuracy, or real two-device retrieval against a hosted GitHub repository (tracked in [two-plugin acceptance](two-plugin-acceptance.md)).

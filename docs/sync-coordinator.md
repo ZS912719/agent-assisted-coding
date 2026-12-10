@@ -1,5 +1,7 @@
 # Synchronization coordinator (`ak-sync`)
 
+> Current executable: [agent-collab](optional-tools.md). Legacy command examples below are historical and are not supported entry points. Retained data/algorithm policies still apply; use the current guide for invocation.
+
 This is an optional CLI, not a base Skill prerequisite or an MCP server. Ordinary gh comments can be published without it; opt in when durable queued progress and remote reconciliation are needed. See [utility selection and installation](optional-tools.md). This pass retains existing queues, receipts, approvals and command behavior.
 
 The `sync-coordinator` subpackage (`packages/sync-coordinator`, distribution `agent-knowledge-sync`) decouples local execution facts (`local-execution`) from remote GitHub projection (`github-collaboration`) so GitHub outages delay publication without canceling authorized local work or replaying uncertain executions.
@@ -10,7 +12,7 @@ Authoritative contracts are defined in [the two-plugin architecture specificatio
 
 ## 1. Architecture and unidirectional dependency boundary
 
-- `sync-coordinator` reads v1 `execution-receipt` JSON files exported by `ak-local receipts export` (read-only) and invokes process-free `CollaborationTools` / `GitHubAPI` methods.
+- `sync-coordinator` reads v1 `execution-receipt` JSON files exported by `ak-local receipts export` (read-only) and invokes process-free `ProgressService` / `GitHubAPI` methods.
 - `sync-coordinator` **forbids** importing `agent_knowledge_local`, `subprocess`, `sqlite3`, `adapters`, `scheduler`, `coordinator`, `mailbox`, or `remote`. It never starts, cancels, or replays local agents.
 
 ---
@@ -19,7 +21,7 @@ Authoritative contracts are defined in [the two-plugin architecture specificatio
 
 1. **Pending-state durability & monotonic causal ordering**: `SyncQueueStore` persists `synchronization-receipt` (`1.0`) and `knowledge-proposal` (`1.0`) queue records under `--sync-dir` (`items/<sync_id>.json`, `proposals/<proposal_id>.json`) using temp-file write + `flush()` + `os.fsync()` + `os.replace()`. Each queued synchronization record is assigned a strictly monotonic integer `sequence` (`sequence.json`), and `list_records()` orders items by `(sequence, created_at, sync_id)` rather than random UUID sort order.
 2. **Bounded retry & backoff**: Transient `unavailable_offline`, `rate_limited`, and failed `reconciling` read attempts all honor `next_retry_at` backoff (`[30, 60, 120, 300, 600]` seconds) and increment `attempt_count` up to `max_attempts = 10`, after which the item escalates to `ambiguous_remote` with `requires_human_action: true`.
-3. **Target repository binding**: Both publication and reconciliation verify `intended_target.repository` matches the configured `CollaborationTools.repository` before issuing any GitHub API call; mismatches park immediately as `conflict_stale_revision` (`requires_human_action: true`).
+3. **Target repository binding**: Both publication and reconciliation verify `intended_target.repository` matches the configured `ProgressService.repository` before issuing any GitHub API call; mismatches park immediately as `conflict_stale_revision` (`requires_human_action: true`).
 4. **Coalescing rules**: New `progress_intent` (`todo`, `in_progress`, `blocked`) entries supersede strictly older `pending_sync` or `unavailable_offline` `progress_intent` entries for the same `(repository, issue_number)` via `superseded_by`, and `ingest_handoff_dir()` likewise supersedes strictly older pending/offline `progress_intent` entries for the same Issue when an `execution_receipt` arrives. Coalescing **never** supersedes `reconciling` items or `execution_receipt` records.
 5. **Uncertain-write & confirmed-absent policy**:
    - Post-write timeouts/5xx errors transition the sync record to `sync_status: "reconciling"`.

@@ -1,19 +1,16 @@
 # Capability index
 
-Use this index to find current implementations and verification. Inspect the cited source at the revision you use; an entry does not establish live deployment or acceptance on another device.
+Inspect owning source and actual revision; this index does not establish live deployment or acceptance.
 
-| Capability | Entry / implementation | Verification | Limits |
-| --- | --- | --- | --- |
-| Default task/context workflow | [Skill](../skills/github-agent-collab/SKILL.md), [commands](../skills/github-agent-collab/references/commands.md), [workflow](github-first.md) | `tests/test_skill_workflow.py`, `tests/npm-package.test.cjs` | gh/Git only. No MCP/Python/Node required for base use. Guidance does not enforce compliance or consensus. |
-| Optional GitHub tasks, PRs, context, and progress | `packages/github-collaboration/`; [collaboration tools](github-collaboration.md), [workflow](github-first.md) | `tests/test_github_collaboration.py`, `tests/test_github_tasks.py` | Seven read tools; eighth progress tool requires write opt-in. Issue/PR creation and assignment use GitHub or gh. No distributed claim or execution grant. |
-| Optional checked knowledge index | `packages/github-collaboration/agent_knowledge_github/knowledge.py`; [knowledge branch](knowledge-branch.md) | `tests/test_knowledge_branch.py` | Commit/digest retrieval and human-gated proposal checks; translates branch, tree, and blob download failures (`unavailable_offline`, `github_rate_limited`, `access_denied`) without partial results. Publication uses an explicit external GitHub/Git workflow; nested-index link resolution has open repair task #20. |
-| Outage queue and reconciliation | `packages/sync-coordinator/`; [synchronization](sync-coordinator.md) | `tests/test_sync_coordinator.py` | Private JSON queue, single-operator assumption, human handling of ambiguity. Identical content with a distinct operation ID ends as `rejected_duplicate` without writing or automatic retries (#18); no exactly-once guarantee. |
-| Contract validation and stdio MCP | `packages/shared-contracts/`; [architecture contracts](two-plugin-architecture.md) | `tests/test_shared_contracts.py`, MCP discovery checks in `tests/test_github_collaboration.py` | v1 handoff validation establishes packet shape and bindings, not execution or publication authority. |
-| Advisory overlap review | `agent_knowledge/overlap.py`, `overlap_report.py`, `_git_local.py`; [review guide](overlap-review.md) | `tests/test_overlap.py`, `tests/test_overlap_report.py` | Direct DeepSeek API, pinned snapshots and source evidence. Requires Git and provider credentials; findings remain advisory. |
-| Actions review and publication | `agent_knowledge/github_ci.py`, `.github/workflows/feature-overlap.yml`; [Actions guide](github-actions.md) | `tests/test_github_ci.py` | Opt-in model runs and separate publication permissions. The #19 error-handler repair is closed; review findings remain advisory. |
-| Optional package installation and launchers | `pyproject.toml`, `packages/*/pyproject.toml`, `bin/` | Independent-install checks in `tests/test_github_collaboration.py`; `tests/npm-launcher.test.cjs`, `tests/npm-package.test.cjs` | Source and offline archive installation; Python remains a prerequisite. |
-| Legacy GitHub compatibility | `agent_knowledge/cli.py`, `github_tasks.py`; [GitHub-first guide](github-first.md) | `tests/test_github_tasks.py`, npm launcher checks | Retains ak dispatch and deprecated ak github; former local CLI modules are outside this checkout. |
-| Local execution, mailboxes, scheduling, and local knowledge host | External [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api) repository | Use the external repository's tests and acceptance records. | Removed from this checkout. Historical local-team/HTTPS documentation does not provide runnable entry points here. |
-| Historical physical two-device acceptance | [Issue #14](https://github.com/ZS912719/github-agent-collab/issues/14); [historical matrix](two-plugin-acceptance.md) | Current component suites above; earlier combined acceptance suite is historical and was removed during extraction. | #14 closed as not planned by user direction, not accepted. Real physical two-device/account evidence remains unrun; a replacement awaits separate creation. Same-machine/API fixtures do not establish it. |
-
-When changing a capability, update its implementation references, meaningful checks, and limits together. Keep credentials and device-specific runtime state out of shared documentation.
+| Capability | Source | Verification / limits |
+| --- | --- | --- |
+| Default single-repository collaboration | [Skill](../skills/github-agent-collab/SKILL.md), [acceptance](../skills/github-agent-collab/references/acceptance.md) | Whole-project feedback and explicit scope/task gates. Command/fixture and actual agent evidence are separate. |
+| Sole public utility CLI | `agent_knowledge/commands.py`; [usage](optional-tools.md) | `tests/test_focused_cli.py`, clean installation checks. No generic query dispatcher, aliases or MCP. |
+| Progress and REST | `packages/github-collaboration/agent_knowledge_github/progress.py`, `api.py` | `tests/test_progress_transport.py`, `tests/test_github_collaboration.py`. Own-author, idempotency, uncertainty; not exactly-once. |
+| Indexed knowledge | `packages/github-collaboration/agent_knowledge_github/knowledge.py` | `tests/test_knowledge_branch.py`; known nested-index defect #20 remains separate. |
+| Durable sync / proposals | `packages/sync-coordinator/` | `tests/test_sync_coordinator.py`, focused v1 backup/read-only/unknown-data tests. Single operator, bounded retry, no execution replay. |
+| Data contracts | `packages/shared-contracts/` | `tests/test_shared_contracts.py`; data validation/digests remain, MCP framing removed. |
+| Advisory review and CI | `agent_knowledge/overlap.py`, `_report.py`, `github_ci.py` | Review/report/CI fixtures. Provider function tools are internal. No model CI regressions; existing workflow startup failure disclosed. |
+| Skill distribution | `package.json` | npm archive contains Skill/docs/examples only, no Python/executable/private state. |
+| Local execution | External [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api) | No external code/data changed. |
+| Live physical acceptance | Historical #14 | Closed as not planned, not accepted; replacement task not created. Real multi-device/account evidence remains unrun. |
