@@ -762,3 +762,8 @@ Trace showed Actions previously ran source modules relying on the removed import
 ## Focused CLI batch outcomes — 2026-12-11
 
 Additional dispatch review found that knowledge proposal checks return a list internally, while the new public CLI promises JSON objects and needs nested human-action exit codes. Wrap proposal results, propagate nested receipt/proposal reconciliation and incomplete receipt persistence as exit 3, and expose uncertain imported executions through ingest status. Focused CLI/CI tests passed 26 cases before adding the last dispatch scenario; final full regression follows. Source/API algorithms and v1 packet formats remain unchanged.
+
+
+## Bind phase commands to the verified host — 2026-12-11
+
+Review found that non-API gh commands still used owner/repo without the explicitly selected host. Use [HOST/]OWNER/REPO for repository, Issue and PR operations, retaining --hostname on API calls. Local gh help confirms this supported repository form. This prevents a different active default host from receiving task writes. Later actual Codex cases copy the updated command reference; earlier snapshot hashes remain separately recorded. Skill validation passes using Python -X utf8 (the host's default GBK decoder cannot read the UTF-8 Skill).

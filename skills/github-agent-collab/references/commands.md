@@ -7,7 +7,7 @@ Set REPOSITORY (owner/name), GITHUB_HOST, BASE_BRANCH, fixed SOURCE_COMMIT/KNOWL
 ```sh
 gh auth status --hostname "$GITHUB_HOST"
 gh api --hostname "$GITHUB_HOST" user --jq .login
-gh repo view "$REPOSITORY" --json nameWithOwner,url
+gh repo view "${GITHUB_HOST}/${REPOSITORY}" --json nameWithOwner,url
 git status --short
 git remote -v
 git fetch origin --prune
@@ -36,7 +36,7 @@ Recheck related Issues/PRs/comments and remote source. Clarify relevant conflict
 Prepare UTF-8 ISSUE_BODY_FILE with confirmed goal, scope/exclusions, exceptions, acceptance, validation and links. If a new task is needed:
 
 ```sh
-gh issue create --repo "$REPOSITORY" --title "$ISSUE_TITLE" --body-file "$ISSUE_BODY_FILE"
+gh issue create --repo "${GITHUB_HOST}/${REPOSITORY}" --title "$ISSUE_TITLE" --body-file "$ISSUE_BODY_FILE"
 ```
 
 Capture its number/link. If creation times out, search/read remote Issues and compare intended body, author and creation context before retry. Ambiguous results require reconciliation. Do not create another Issue for missing metadata.
@@ -44,17 +44,17 @@ Capture its number/link. If creation times out, search/read remote Issues and co
 Set GH_LOGIN from the host identity read; ISSUE_NUMBER is the established task. Assign, then apply MILESTONE **only if specified and resolved**:
 
 ```sh
-gh issue edit "$ISSUE_NUMBER" --repo "$REPOSITORY" --add-assignee "$GH_LOGIN"
+gh issue edit "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --add-assignee "$GH_LOGIN"
 ```
 
 ```sh
-gh issue edit "$ISSUE_NUMBER" --repo "$REPOSITORY" --milestone "$MILESTONE"
+gh issue edit "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --milestone "$MILESTONE"
 ```
 
 Read back actual content/metadata, not just exit status:
 
 ```sh
-gh issue view "$ISSUE_NUMBER" --repo "$REPOSITORY" --json number,title,body,state,assignees,milestone,url
+gh issue view "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --json number,title,body,state,assignees,milestone,url
 ```
 
 If intended fields are missing/wrong, retain the same Issue, report partial success and pause implementation. If verified, give the developer its link and implement without another approval ritual.
@@ -64,8 +64,8 @@ If intended fields are missing/wrong, retain the same Issue, report partial succ
 Reread relevant task/comments and compare PR head/confirmed requirements. Use UTF-8 body files, not shell interpolation of untrusted content. After branch publication is authorized:
 
 ```sh
-gh issue comment "$ISSUE_NUMBER" --repo "$REPOSITORY" --body-file "$COMMENT_FILE"
-gh pr create --repo "$REPOSITORY" --base "$BASE_BRANCH" --head "$BRANCH_NAME" --draft --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
+gh issue comment "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --body-file "$COMMENT_FILE"
+gh pr create --repo "${GITHUB_HOST}/${REPOSITORY}" --base "$BASE_BRANCH" --head "$BRANCH_NAME" --draft --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
 ```
 
 Evidence includes status/executor, confirmed requirements, source/knowledge commits, delivery link, validation/limits, assumptions and unfinished work/next executor. On uncertainty, inspect effects first and stop dependent writes. Never blindly replay comments, PRs or uncertain agent execution.
