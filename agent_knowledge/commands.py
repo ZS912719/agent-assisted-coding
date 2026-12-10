@@ -9,7 +9,7 @@ import sys
 import shutil
 import uuid
 
-from agent_knowledge_contracts import KnowledgeError
+from agent_knowledge_contracts import INTENDED_STATES, KnowledgeError, validate_knowledge_proposal
 from agent_knowledge_github import (
     GitHubAPI,
     GitHubError,
@@ -146,22 +146,33 @@ def dispatch(args, api):
         if not args.allow_writes:
             raise ValueError("Remote synchronization requires --allow-writes")
         verify_write_identity(api, service.repository)
-    # Parse local inputs before taking a backup or altering any queue state.
+    # Parse and validate local inputs before taking a backup or altering any queue state.
     payload = load_json(args.input) if hasattr(args, "input") else None
+    if args.domain == "knowledge" and args.proposal_action == "queue":
+        validated_proposal = validate_knowledge_proposal(payload)
+        if validated_proposal["repository"].casefold() != service.repository.casefold():
+            raise ValueError("Queued proposal repository differs from selected repository")
+        payload = dict(validated_proposal, repository=service.repository)
+    elif args.domain == "sync" and args.action == "enqueue":
+        if payload.get("repository", service.repository).casefold() != service.repository.casefold():
+            raise ValueError("Queued repository differs from selected repository")
+        payload = dict(payload, repository=service.repository)
+    elif args.domain == "sync" and args.action == "ingest":
+        if args.intended_state is not None and args.intended_state not in INTENDED_STATES:
+            raise ValueError("Invalid intended_state")
+        coordinator.prepare_handoff_receipts(args.handoff_dir, expected_repository=service.repository)
     store.backup_before_write()
     if args.domain == "knowledge":
         if args.proposal_action == "queue":
             return coordinator.enqueue_knowledge_proposal(payload)
         return {"proposals": coordinator.check_knowledge_proposals()}
     if args.action == "enqueue":
-        if payload.get("repository", service.repository).casefold() != service.repository.casefold():
-            raise ValueError("Queued repository differs from selected repository")
-        payload = dict(payload, repository=service.repository)
         return coordinator.enqueue_progress_intent(**payload)
     if args.action == "ingest":
         result = coordinator.ingest_handoff_dir(args.handoff_dir, intended_state=args.intended_state,
                                                expected_candidate_ref=args.candidate_ref,
-                                               expected_task_digest=args.task_digest)
+                                               expected_task_digest=args.task_digest,
+                                               expected_repository=service.repository)
         result["human_action_required"] = coordinator.status()["human_action_required"]
         return result
     if args.action == "resolve":

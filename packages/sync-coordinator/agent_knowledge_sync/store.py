@@ -65,11 +65,24 @@ class SyncQueueStore:
         if self.requested_sync_dir.is_symlink():
             raise ValueError("Queue directory must not be a symbolic link")
         if self.sync_dir.exists():
+            if not self.sync_dir.is_dir():
+                raise ValueError("Queue directory must be a directory")
             if any(path.name not in {"items", "proposals", "sequence.json"} for path in self.sync_dir.iterdir()):
                 raise ValueError("Unknown content in queue directory; inspect it without rewriting")
             for path in self.sync_dir.rglob("*"):
                 if path.is_symlink():
                     raise ValueError("Queue entries must not be symbolic links")
+            if self.items_dir.exists() and not self.items_dir.is_dir():
+                raise ValueError("Queue items path must be a directory")
+            if self.proposals_dir.exists() and not self.proposals_dir.is_dir():
+                raise ValueError("Queue proposals path must be a directory")
+            if self.sequence_file.exists() and not self.sequence_file.is_file():
+                raise ValueError("Queue sequence path must be a file")
+            for subdir in (self.items_dir, self.proposals_dir):
+                if subdir.is_dir():
+                    for entry in subdir.iterdir():
+                        if entry.is_symlink() or not entry.is_file() or entry.suffix != ".json":
+                            raise ValueError("Unknown content in queue directory; inspect it without rewriting")
         for record in self.list_records():
             validate_synchronization_receipt(record["receipt"])
             if not isinstance(record.get("payload"), dict):
@@ -78,6 +91,8 @@ class SyncQueueStore:
             validate_knowledge_proposal(record["proposal"])
         if self.sequence_file.exists():
             data = json.loads(self.sequence_file.read_text(encoding="utf-8"))
+            if not isinstance(data, dict):
+                raise ValueError("Invalid queue sequence file")
             value = data.get("last_sequence")
             if type(value) is not int or value < 0:
                 raise ValueError("Invalid queue sequence file")
@@ -167,7 +182,7 @@ class SyncQueueStore:
     def supersede_pending_intents(self, repository, target_number, new_sync_id):
         """Coalesce older unattempted/offline progress_intent entries without touching reconciling or execution_receipt items."""
         new_seq = None
-        new_path = self.items_dir / f"{new_sync_id}.json"
+        new_path = item_path(self.items_dir, new_sync_id)
         if new_path.is_file():
             candidate = json.loads(new_path.read_text(encoding="utf-8")).get("sequence")
             if self._is_valid_seq(candidate):

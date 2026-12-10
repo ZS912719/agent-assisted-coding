@@ -9,6 +9,7 @@ from agent_knowledge_contracts import (
     IN_FLIGHT_INTENDED_STATES,
     INTENDED_STATES,
     canonical_digest,
+    normalize_relative_path,
     validate_execution_receipt,
     validate_knowledge_proposal,
     validate_synchronization_receipt,
@@ -47,6 +48,59 @@ class SyncCoordinator:
         self.queue = queue_store
         self.github = github_tools
 
+    def prepare_handoff_receipts(self, handoff_dir, expected_repository=None):
+        """Validate handoff directory layout, paths and all execution-receipts before mutating queue state."""
+        requested = Path(handoff_dir).absolute()
+        if requested.is_symlink():
+            raise ValueError("Handoff directory must not be a symbolic link")
+        source_dir = Path(handoff_dir).resolve()
+        if not source_dir.is_dir():
+            raise ValueError(f"Handoff directory does not exist: {source_dir}")
+
+        index_file = source_dir / "index.json"
+        if index_file.exists():
+            if index_file.is_symlink() or not index_file.is_file():
+                raise ValueError("Handoff index.json must be a regular file")
+            manifest = json.loads(index_file.read_text(encoding="utf-8"))
+            if not isinstance(manifest, dict):
+                raise ValueError("Handoff index.json must be a JSON object")
+            entries = manifest.get("receipts", [])
+            if not isinstance(entries, list):
+                raise ValueError("Handoff index.json receipts must be a list")
+            paths = []
+            for entry in entries:
+                if not isinstance(entry, dict):
+                    raise ValueError("Handoff index entry must be an object")
+                rel = normalize_relative_path(entry.get("file"))
+                if not rel.endswith(".json"):
+                    raise ValueError("Handoff receipt entry must reference a JSON file")
+                cursor = source_dir
+                for part in rel.split("/"):
+                    cursor = cursor / part
+                    if cursor.is_symlink():
+                        raise ValueError("Handoff receipt path must not contain symbolic links")
+                resolved = cursor.resolve()
+                if not resolved.is_relative_to(source_dir) or not resolved.is_file():
+                    raise ValueError(f"Handoff receipt file not found inside handoff directory: {rel}")
+                paths.append(resolved)
+        else:
+            paths = []
+            for candidate in sorted(p for p in source_dir.glob("*.json") if p.name != "index.json"):
+                if candidate.is_symlink() or not candidate.is_file():
+                    raise ValueError("Handoff receipt files must be regular files")
+                paths.append(candidate)
+
+        validated = []
+        for path in paths:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            exec_receipt = validate_execution_receipt(raw)
+            if expected_repository is not None:
+                receipt_repo = exec_receipt["task_ref"]["repository"]
+                if receipt_repo.casefold() != expected_repository.casefold():
+                    raise ValueError("Execution receipt repository differs from selected repository")
+            validated.append(exec_receipt)
+        return validated
+
     def ingest_handoff_dir(
         self,
         handoff_dir,
@@ -55,26 +109,18 @@ class SyncCoordinator:
         expected_candidate_ref=None,
         expected_task_digest=None,
         now=None,
+        expected_repository=None,
     ):
         """Read-only ingestion of v1 execution-receipt JSON files into the durable sync queue."""
-        source_dir = Path(handoff_dir).resolve()
-        if not source_dir.is_dir():
-            raise ValueError(f"Handoff directory does not exist: {source_dir}")
-
-        index_file = source_dir / "index.json"
-        if index_file.is_file():
-            manifest = json.loads(index_file.read_text(encoding="utf-8"))
-            paths = [source_dir / entry["file"] for entry in manifest.get("receipts", [])]
-        else:
-            paths = sorted(p for p in source_dir.glob("*.json") if p.name != "index.json")
+        if intended_state is not None and intended_state not in INTENDED_STATES:
+            raise ValueError("Invalid intended_state")
+        receipts = self.prepare_handoff_receipts(handoff_dir, expected_repository=expected_repository)
 
         now_dt = _utc_now(now)
         now_iso = _iso(now_dt)
         ingested = []
         skipped = []
-        for path in paths:
-            raw = json.loads(path.read_text(encoding="utf-8"))
-            exec_receipt = validate_execution_receipt(raw)
+        for exec_receipt in receipts:
             receipt_id = exec_receipt["receipt_id"]
             existing = self.queue.find_by_execution_receipt(receipt_id)
             if existing is not None:
@@ -84,8 +130,6 @@ class SyncCoordinator:
             status = exec_receipt["status"]
             uncertain = status == "uncertain_execution" or exec_receipt["requires_human_reconciliation"]
             if intended_state is not None:
-                if intended_state not in INTENDED_STATES:
-                    raise ValueError("Invalid intended_state")
                 resolved_state = intended_state
             else:
                 resolved_state = "in_review" if status == "completed" else "blocked"

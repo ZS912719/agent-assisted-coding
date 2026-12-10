@@ -731,6 +731,23 @@ class SyncCoordinatorTests(unittest.TestCase):
             self.assertTrue(saved["receipt"]["requires_human_action"])
             self.assertIsNone(saved["next_retry_at"])
 
+    def test_ingest_rejects_traversal_and_supersede_rejects_invalid_id(self):
+        api = FakeSyncAPI()
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_path = Path(tmp)
+            outside = tmp_path / "outside.json"
+            outside.write_text(json.dumps(_write_exec_receipt(tmp_path / "seed", "exec-out", "req-out", 12, api.task_digest())), encoding="utf-8")
+            handoff = tmp_path / "handoff"
+            handoff.mkdir()
+            (handoff / "index.json").write_text(json.dumps({"receipts": [{"file": "../outside.json"}]}), encoding="utf-8")
+            store = SyncQueueStore(tmp_path / "sync")
+            coord = SyncCoordinator(store, ProgressService("owner/repo", api=api, allow_writes=True))
+            with self.assertRaises(Exception):
+                coord.ingest_handoff_dir(handoff)
+            self.assertEqual(store.list_records(), [])
+            with self.assertRaisesRegex(ValueError, "identifier"):
+                store.supersede_pending_intents("owner/repo", 12, "../escape")
+
 
 if __name__ == "__main__":
     unittest.main()

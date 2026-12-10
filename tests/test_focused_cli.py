@@ -228,3 +228,72 @@ def test_invalid_publish_payload_stops_before_identity_check_and_backup(tmp_path
     assert commands.main(["--repo", "owner/repo", "--allow-writes", "--receipts-dir", str(receipts),
                           "progress", "publish", "--input", str(bad_payload)], api=api) == 2
     assert not (tmp_path / "receipts.backups").exists()
+
+
+@pytest.mark.parametrize("corruption", ["non_json_in_items", "subdir_in_proposals", "items_is_file", "non_dict_sequence"])
+def test_queue_layout_and_sequence_type_corruption_stop_without_mutation(tmp_path, corruption):
+    store, api = queue_fixture(tmp_path / "sync")
+    if corruption == "non_json_in_items":
+        (store.items_dir / "notes.txt").write_text("do not touch", encoding="utf-8")
+    elif corruption == "subdir_in_proposals":
+        (store.proposals_dir / "nested").mkdir(parents=True)
+    elif corruption == "items_is_file":
+        for p in list(store.items_dir.iterdir()):
+            p.unlink()
+        store.items_dir.rmdir()
+        store.items_dir.write_text("not a directory", encoding="utf-8")
+    else:
+        store.sequence_file.write_text("[]", encoding="utf-8")
+    before = snapshot(store.sync_dir)
+    api.request = lambda *a, **k: pytest.fail("corrupt queue layout must stop before remote access")
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(store.sync_dir), "sync", "run"], api=api) == 2
+    assert snapshot(store.sync_dir) == before
+    assert not store.sync_dir.with_name("sync.backups").exists()
+
+
+def test_cross_repo_ingest_and_proposal_queue_stop_before_backup(tmp_path):
+    store, api = queue_fixture(tmp_path / "sync")
+    before = snapshot(store.sync_dir)
+    handoff = tmp_path / "handoff"
+    handoff.mkdir()
+    receipt = {
+        "contract_type": "execution-receipt",
+        "contract_version": "1.0",
+        "receipt_id": "exec-other-repo",
+        "request_id": "req-other-repo",
+        "task_ref": {"repository": "other/repo", "issue_number": 5, "task_digest": "sha256:" + "a" * 64},
+        "executor": {"worker_id": "w1", "device_id": "d1"},
+        "status": "completed",
+        "requires_human_reconciliation": False,
+        "replay_permitted": False,
+        "artifacts": [],
+        "knowledge_ref_used": None,
+        "summary": "Wrong repo receipt",
+        "finished_at": "2026-12-10T00:00:00Z",
+    }
+    (handoff / "exec-other-repo.json").write_text(json.dumps(receipt), encoding="utf-8")
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(store.sync_dir),
+                          "sync", "ingest", "--handoff-dir", str(handoff)], api=api) == 2
+    assert snapshot(store.sync_dir) == before
+    assert not store.sync_dir.with_name("sync.backups").exists()
+
+    proposal_file = tmp_path / "other-proposal.json"
+    proposal_file.write_text(json.dumps({
+        "contract_type": "knowledge-proposal",
+        "contract_version": "1.0",
+        "proposal_id": "prop-other-1",
+        "repository": "other/repo",
+        "knowledge_branch": "team-knowledge-vault",
+        "base_knowledge_commit": "a" * 40,
+        "linked_task": {"issue_number": 5, "pr_number": None, "source_commit": "b" * 40},
+        "proposer": {"worker_id": "w1", "device_id": "d1"},
+        "documents": [{"path": "topics/note.md", "operation": "add", "sha256": "sha256:" + "c" * 64, "byte_length": 10}],
+        "evidence_refs": ["commit:" + "b" * 40],
+        "summary": "Wrong repo proposal",
+        "requires_human_approval": True,
+        "created_at": "2026-12-10T00:00:00Z",
+    }), encoding="utf-8")
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(store.sync_dir),
+                          "knowledge", "proposal", "queue", "--input", str(proposal_file)], api=api) == 2
+    assert snapshot(store.sync_dir) == before
+    assert not store.sync_dir.with_name("sync.backups").exists()
