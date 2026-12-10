@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -63,6 +64,8 @@ def backup_receipts(directory):
 def parser():
     result = argparse.ArgumentParser(prog="agent-collab", description=__doc__)
     result.add_argument("--repo", required=True, help="GitHub owner/name (optional REST utilities support github.com)")
+    result.add_argument("--host", default=os.environ.get("GH_HOST") or "github.com", choices=["github.com"],
+                        help="REST host; inherits GH_HOST and refuses unsupported hosts")
     result.add_argument("--allow-writes", action="store_true", help="Authorize the selected remote progress write")
     result.add_argument("--sync-dir", help="Explicit private queue directory for sync/proposal operations")
     result.add_argument("--receipts-dir", help="Optional private progress receipt directory")
@@ -101,6 +104,8 @@ def parser():
 
 
 def dispatch(args, api):
+    if args.host != "github.com":
+        raise ValueError("Optional REST utilities support github.com only; select the host explicitly")
     service = ProgressService(args.repo, api=api, allow_writes=args.allow_writes, receipts_dir=args.receipts_dir)
     if args.domain == "progress":
         if args.action == "inspect":

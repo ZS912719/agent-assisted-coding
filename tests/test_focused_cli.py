@@ -52,6 +52,13 @@ def test_no_legacy_module_or_mcp_exports():
     assert not hasattr(ProgressService, "schemas") and not hasattr(ProgressService, "call")
 
 
+def test_unsupported_active_host_stops_before_rest_access(monkeypatch, capsys):
+    monkeypatch.setenv("GH_HOST", "github.enterprise.test")
+    api = SimpleNamespace(token="", request=lambda *a: pytest.fail("must not redirect the task to github.com"))
+    assert commands.main(["--repo", "owner/repo", "progress", "inspect", "--issue", "1"], api=api) == 2
+    assert json.loads(capsys.readouterr().out)["outcome"] == "invalid_input"
+
+
 def test_legacy_queue_read_is_byte_preserving_and_offline(tmp_path, capsys):
     store, api = queue_fixture(tmp_path / "sync")
     before = snapshot(store.sync_dir)
@@ -70,6 +77,8 @@ def test_backup_keeps_old_operation_digest_sequence_and_exact_bytes(tmp_path):
     original = store.list_records()[0]
     assert original["receipt"]["operation_id"] and original["sequence"] == 1
     assert original["receipt"]["contract_version"] == "1.0"
+
+
 
 
 def test_new_enqueue_preserves_old_queue_in_backup(tmp_path, capsys):

@@ -28,6 +28,8 @@ Edit [progress](../examples/github-progress.json), [knowledge reference](../exam
 
 REST utilities support github.com, using GH_TOKEN or GITHUB_TOKEN privately. gh authentication is separate. Before remote progress/sync writes, the CLI reads current gh login on github.com, compares the REST login and verifies repository identity. Mismatch or missing identity stops writes. Read operations use the REST identity and do not claim it equals gh. Base Skill can target its explicitly verified GitHub host through gh; optional enterprise REST support is outside this version.
 
+The host defaults to GH_HOST when set, otherwise github.com. An unsupported active host is refused before REST access; use `--host github.com` only when intentionally selecting that host. The CLI never silently redirects an enterprise-host task to a same-named github.com repository.
+
 stdout contains JSON and stderr contains sanitized diagnostics. Exit codes: 0 completed/unchanged/terminal duplicate (inspect outcome), 1 remote/auth failure, 2 invalid input/local state or command, 3 incomplete/unavailable/uncertain result or human reconciliation. A duplicate is not a new successful publication. An incomplete review is not a clean verdict.
 
 Existing author/repository/path/size validation, rate-limit/auth distinction, timeout uncertainty and stale queue protection remain. Direct publication is not a durable queue and does not have sync's stale-target preflight. Unknown writes require remote read-back before retry. Sync run is one pass, not a daemon; backoff is bounded and confirmed absence still needs explicit repost authorization through resolve. Uncertain local execution is never replayed.
