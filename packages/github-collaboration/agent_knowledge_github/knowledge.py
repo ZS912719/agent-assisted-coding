@@ -146,6 +146,26 @@ def _unresolved_reference(repo, branch, status, diagnostic_code, linked_task=Non
     return validate_knowledge_reference(payload)
 
 
+def _translate_retrieval_error(error, repo, branch, linked_task=None, *, allow_not_found=False):
+    if allow_not_found and error.code == "not_found":
+        return _unresolved_reference(
+            repo, branch, "branch_missing", "github_branch_not_found", linked_task=linked_task
+        )
+    if error.code == "auth_or_permission_denied":
+        return _unresolved_reference(
+            repo, branch, "access_denied", "github_access_denied", linked_task=linked_task
+        )
+    if error.code == "rate_limited":
+        return _unresolved_reference(
+            repo, branch, "unavailable_offline", "github_rate_limited", linked_task=linked_task
+        )
+    if error.code == "unavailable_offline":
+        return _unresolved_reference(
+            repo, branch, "unavailable_offline", "github_unavailable_offline", linked_task=linked_task
+        )
+    return None
+
+
 def fetch_knowledge_reference(
     api,
     repository,
@@ -165,18 +185,11 @@ def fetch_knowledge_reference(
     try:
         commit_obj = api.request("GET", f"/repos/{repo}/commits/{quote(branch, safe='')}")
     except GitHubError as error:
-        if error.code == "not_found":
-            return _unresolved_reference(
-                repo, branch, "branch_missing", "github_branch_not_found", linked_task=linked_task
-            )
-        if error.code == "auth_or_permission_denied":
-            return _unresolved_reference(
-                repo, branch, "access_denied", "github_access_denied", linked_task=linked_task
-            )
-        if error.code in {"unavailable_offline", "rate_limited"}:
-            return _unresolved_reference(
-                repo, branch, "unavailable_offline", "github_unavailable_offline", linked_task=linked_task
-            )
+        translated = _translate_retrieval_error(
+            error, repo, branch, linked_task=linked_task, allow_not_found=True
+        )
+        if translated is not None:
+            return translated
         raise
 
     branch_commit = _validate_commit_sha((commit_obj or {}).get("sha"), "knowledge_commit")
@@ -195,20 +208,21 @@ def fetch_knowledge_reference(
     try:
         tree_entries = _fetch_tree_index(api, repo, commit)
     except GitHubError as error:
-        if error.code == "auth_or_permission_denied":
-            return _unresolved_reference(
-                repo, branch, "access_denied", "github_access_denied", linked_task=linked_task
-            )
-        if error.code in {"unavailable_offline", "rate_limited"}:
-            return _unresolved_reference(
-                repo, branch, "unavailable_offline", "github_unavailable_offline", linked_task=linked_task
-            )
+        translated = _translate_retrieval_error(error, repo, branch, linked_task=linked_task)
+        if translated is not None:
+            return translated
         raise
 
     if index_rel not in tree_entries:
         raise ValueError(f"Configured context index '{index_rel}' not found in knowledge commit {commit}")
 
-    index_bytes, index_text = _fetch_blob(api, repo, tree_entries[index_rel]["sha"], index_rel)
+    try:
+        index_bytes, index_text = _fetch_blob(api, repo, tree_entries[index_rel]["sha"], index_rel)
+    except GitHubError as error:
+        translated = _translate_retrieval_error(error, repo, branch, linked_task=linked_task)
+        if translated is not None:
+            return translated
+        raise
     selected_paths = [index_rel]
     if document_paths is not None:
         if not isinstance(document_paths, list):
@@ -249,7 +263,13 @@ def fetch_knowledge_reference(
         if rel == index_rel:
             raw_bytes = index_bytes
         else:
-            raw_bytes, _ = _fetch_blob(api, repo, tree_entries[rel]["sha"], rel)
+            try:
+                raw_bytes, _ = _fetch_blob(api, repo, tree_entries[rel]["sha"], rel)
+            except GitHubError as error:
+                translated = _translate_retrieval_error(error, repo, branch, linked_task=linked_task)
+                if translated is not None:
+                    return translated
+                raise
         total_bytes += len(raw_bytes)
         if total_bytes > _MAX_TOTAL_BYTES:
             raise ValueError("Knowledge packet exceeds 200 KB limit; narrow document_paths")

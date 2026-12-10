@@ -22,14 +22,16 @@ Authoritative contracts are defined in [the two-plugin architecture specificatio
 
 ## 2. Explicit failure handling & non-fabrication
 
-When the configured branch is missing, inaccessible, unreachable, or has moved past a `pinned_commit`, `get_knowledge_reference` returns a validated `knowledge-reference` (`1.0`) failure packet with a non-empty machine-readable `diagnostic_code` and **never** fabricates an empty `resolved` response:
+When the configured branch is missing, inaccessible, unreachable, rate-limited, or has moved past a `pinned_commit`, `get_knowledge_reference` applies consistent availability classification across all retrieval stages (branch commit, repository tree, `Context-Index.md` blob, and subsequent indexed document blobs). It returns a validated `knowledge-reference` (`1.0`) failure packet with a non-empty machine-readable `diagnostic_code`, discards any partial blob retrieval, and **never** fabricates an empty or partial `resolved` response:
 
 | `availability_status` | `knowledge_commit` | `documents` | `diagnostic_code` |
 | --- | --- | --- | --- |
 | `branch_missing` | `null` | `null` | `github_branch_not_found` |
 | `access_denied` | `null` | `null` | `github_access_denied` |
-| `unavailable_offline` | `null` | `null` | `github_unavailable_offline` |
+| `unavailable_offline` | `null` | `null` | `github_unavailable_offline` or `github_rate_limited` |
 | `stale_reference` | Stale or pinned 40-char SHA | `null` | `knowledge_branch_advanced` or `missing_indexed_document` |
+
+Genuine malformed-content validation errors (unsupported encoding, invalid base64, non-UTF-8 bytes, NUL bytes, size/path limits) and untranslated `GitHubError` codes after tree resolution (such as blob `not_found` or `http_error`) continue to raise explicitly instead of being masked as offline/access failures.
 
 Dangling relative Markdown links inside `Context-Index.md` (referencing files absent from the resolved commit tree) surface explicitly as `availability_status: "stale_reference"` with `diagnostic_code: "missing_indexed_document"` instead of silently returning `resolved`.
 
@@ -48,7 +50,7 @@ Updates to the shared knowledge branch follow `knowledge-proposal` (`1.0`):
 ## 4. Validation summary
 
 ### What this proves
-- Simulated GitHub branch tests with process-call guards confirm two isolated `CollaborationTools` instances without local Git or SQLite retrieve identical `knowledge_commit` SHA-256 document digests, detect digest tampering, surface all four failure modes explicitly, and enforce `knowledge-proposal` (`1.0`) approval and stale-conflict gates across offline queueing and reconnect.
+- Simulated GitHub branch tests with process-call guards (`tests/test_knowledge_branch.py`, 8 tests / 21 subtests) confirm two isolated `CollaborationTools` instances without local Git or SQLite retrieve identical `knowledge_commit` SHA-256 document digests, detect digest tampering, surface `branch_missing`, `access_denied`, `unavailable_offline` (distinguishing `github_unavailable_offline` vs `github_rate_limited`), and `stale_reference` across branch, tree, index blob, and subsequent document blob stages without returning partial `resolved` packets, preserve exceptions for malformed content and untranslated post-tree `GitHubError`s, and enforce `knowledge-proposal` (`1.0`) approval and stale-conflict gates across offline queueing and reconnect.
 
 ### What this does NOT prove
-- Mocked branch/API tests do not prove live remote branch creation, multi-account GitHub push/PR review permissions, content accuracy, or real two-device retrieval against a hosted GitHub repository (tracked in [two-plugin acceptance](two-plugin-acceptance.md)).
+- Mocked branch/API and fault-injection tests do not prove live remote branch creation, multi-account GitHub push/PR review permissions, global network reliability, live provider throttling, content accuracy, or real two-device retrieval against a hosted GitHub repository (tracked in [two-plugin acceptance](two-plugin-acceptance.md)).
