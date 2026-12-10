@@ -41,7 +41,7 @@ by a SHA-256 digest so a task edit cannot reuse an earlier conclusion silently.
 
 The direct API loop exposes only four in-process functions over the pinned snapshot workspace:
 `list_files`, `read_file`, `grep_files` (read-only over exported `base/` and `head/` `.txt` files),
-and `submit_report` (backed by [overlap_report.py](../agent_knowledge/_report.py)). It does
+and `submit_report` (backed by `agent_knowledge/_report.py`). It does
 not execute repository code, run tests, edit files, post comments, claim tasks, approve knowledge,
 or merge PRs. When DeepSeek returns `reasoning_content` alongside `tool_calls`, the loop preserves
 it verbatim across tool-calling turns per DeepSeek's multi-turn specification.
@@ -62,8 +62,7 @@ The validator verifies references and structure, not the truth of the model's re
 A validated `submit_report` call is stored in `accepted-report.json` inside the temporary workspace;
 identical submissions are idempotent and conflicting replacements are refused. `report-source.json`
 identifies `validated_tool_call` versus the backward-compatible `assistant_text` JSON fallback.
-[overlap_report.py](../agent_knowledge/_report.py) remains usable standalone as a stdio MCP
-sink when needed by external tools.
+The internal report validator in `agent_knowledge/_report.py` remains available to the direct provider loop; the standalone MCP sink is removed.
 
 ## Limits
 

@@ -1,5 +1,7 @@
 # Two-plugin architecture and handoff contracts
 
+> Current interface decision: [Decision 0003](0003-skill-first-collaboration.md). Earlier CLI/MCP architecture below is historical; those public interfaces have been removed.
+
 Status: accepted architecture contract for Issue #9; extraction, offline synchronization, knowledge-branch sharing, and acceptance verification are tracked separately in Issues #10–#14. Extends [Decision 0001](0001-github-first.md).
 
 ## Context

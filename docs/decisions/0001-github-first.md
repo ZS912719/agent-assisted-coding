@@ -1,5 +1,7 @@
 # GitHub-first collaboration
 
+> Current interface decision: [Decision 0003](0003-skill-first-collaboration.md). Earlier CLI/MCP architecture below is historical; those public interfaces have been removed.
+
 Status: implemented locally; delivery and live acceptance are tracked in issues #1–#4.
 
 ## Context

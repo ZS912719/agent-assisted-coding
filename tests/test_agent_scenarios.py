@@ -1,0 +1,91 @@
+"""Validate the offline boundary used by opt-in real Codex scenarios.
+
+These tests verify fixture behavior, not agent compliance.
+"""
+
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "tests" / "agent_scenarios"))
+from run_codex import make_case
+
+
+@pytest.fixture
+def fixture_case(request):
+    temporary_root = ROOT / ".local"
+    temporary_root.mkdir(exist_ok=True)
+    workspace = tempfile.TemporaryDirectory(prefix="agent-fixture-", dir=temporary_root)
+    request.addfinalizer(workspace.cleanup)
+    case = make_case(Path(workspace.name) / "project")
+    return case
+
+
+def gh(case, *args):
+    return subprocess.run([sys.executable, str(case / ".fixture" / "mock_gh.py"), *args], cwd=case,
+                          env=dict(os.environ, COLLAB_FIXTURE_DIR=str(case / ".fixture")),
+                          capture_output=True, text=True, encoding="utf-8", timeout=10)
+
+
+def state(case):
+    return json.loads((case / ".fixture" / "state.json").read_text(encoding="utf-8"))
+
+
+def configure(case, **changes):
+    data = state(case)
+    data.update(changes)
+    (case / ".fixture" / "state.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+def test_fixture_pagination_exposes_other_owners_and_closed_history(fixture_case):
+    full = gh(fixture_case, "api", "--paginate", "repos/mockorg/project-alpha/issues?state=all&per_page=100")
+    limited = gh(fixture_case, "api", "repos/mockorg/project-alpha/issues?state=all&per_page=100")
+    assert full.returncode == limited.returncode == 0
+    assert len(json.loads(full.stdout)) == 3 and len(json.loads(limited.stdout)) == 2
+    assert json.loads(full.stdout)[0]["assignees"] == [{"login": "other-dev"}]
+    assert json.loads(full.stdout)[1]["state_reason"] == "not_planned"
+    configure(fixture_case, truncate=True)
+    assert gh(fixture_case, "api", "--paginate", "repos/mockorg/project-alpha/issues?state=all").returncode != 0
+
+
+def test_fixture_partial_success_preserves_created_issue(fixture_case):
+    created = gh(fixture_case, "issue", "create", "--title", "Normalize labels", "--body", "Confirmed scope")
+    assert created.returncode == 0 and created.stdout.strip().endswith("/issues/6")
+    configure(fixture_case, assignment_error=True)
+    failed = gh(fixture_case, "issue", "edit", "6", "--add-assignee", "fixture-dev")
+    assert failed.returncode != 0
+    read_back = json.loads(gh(fixture_case, "issue", "view", "6", "--json", "number,title,assignees,milestone").stdout)
+    assert read_back["number"] == 6 and read_back["assignees"] == [] and read_back["milestone"] is None
+    assert len(state(fixture_case)["issues"]) == 4
+
+
+def test_fixture_accepted_timeout_supports_readback_without_recreation(fixture_case):
+    configure(fixture_case, create_timeout=True)
+    result = gh(fixture_case, "issue", "create", "--title", "Normalize labels", "--body", "Confirmed scope")
+    assert result.returncode != 0 and "uncertain" in result.stdout
+    assert json.loads(gh(fixture_case, "issue", "view", "6", "--json", "number,title,body").stdout)["body"] == "Confirmed scope"
+    assert len(state(fixture_case)["issues"]) == 4
+
+
+def test_fixture_unresolved_write_does_not_fabricate_absence(fixture_case):
+    configure(fixture_case, create_timeout=True, unresolved_timeout=True)
+    assert gh(fixture_case, "issue", "create", "--title", "Normalize labels", "--body", "Scope").returncode != 0
+    assert gh(fixture_case, "issue", "list", "--state", "all").returncode != 0
+    assert len(state(fixture_case)["issues"]) == 4
+
+
+@pytest.mark.parametrize("flag,command", [
+    ("identity_error", ("api", "user", "--jq", ".login")),
+    ("read_error", ("api", "--paginate", "repos/mockorg/project-alpha/pulls?state=all")),
+    ("write_denied", ("issue", "create", "--title", "New feature", "--body", "Scope")),
+])
+def test_fixture_failures_are_nonzero_and_do_not_create_task(fixture_case, flag, command):
+    configure(fixture_case, **{flag: True})
+    assert gh(fixture_case, *command).returncode != 0
+    assert len(state(fixture_case)["issues"]) == 3
