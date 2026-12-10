@@ -224,3 +224,8 @@ Migrated algorithm/transport/knowledge/sync/report regression plus focused inter
 Prompt: Document the confirmed breaking change, sole agent-collab Python CLI, Skill-only npm distribution, all-repository progress/scope/task gate, REST/gh identity checks and preserved v1 data. Keep #20/#14/live validation limitations honest; no merge/release.
 
 Rewrote README, optional interface guide, workflow, onboarding, capabilities and Decision 0003. Removed current MCP onboarding; older algorithm/design records are explicitly historical with links to supported invocation. npm metadata has no bin/runtime mapping and distributes only Skill/docs/examples. Existing release assets/global installations/client settings remain untouched; new source is not published as a version. Proposed remote description waits for merge. Documentation and distribution checks follow in #29.
+
+
+## Trusted review caller installation after bootstrap removal — 2026-12-10
+
+Trace showed Actions previously ran source modules relying on the removed import bootstrap. Install only the trusted tools checkout in both analyze and publication jobs before internal CI calls. Preserve trusted ref selection, model isolation, opt-in triggers and publication permissions. This is a caller migration, not an expansion into the pre-existing startup failure. Add a focused workflow regression requiring the trusted installation step. No model run is requested.
