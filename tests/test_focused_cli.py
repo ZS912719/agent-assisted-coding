@@ -1,0 +1,153 @@
+"""Focused interface and legacy data protections, without real GitHub writes."""
+
+import importlib.util
+import json
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from agent_knowledge import commands
+from agent_knowledge_github import ProgressService, GitHubError, compute_task_digest
+from agent_knowledge_sync import SyncQueueStore, SyncCoordinator
+from test_sync_coordinator import FakeSyncAPI
+
+
+@pytest.fixture
+def tmp_path():
+    temporary_root = Path(__file__).resolve().parents[1] / ".local"
+    temporary_root.mkdir(exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix="cli-", dir=temporary_root) as directory:
+        yield Path(directory)
+
+
+def snapshot(path):
+    return {str(p.relative_to(path)): p.read_bytes() for p in path.rglob("*") if p.is_file()}
+
+
+def queue_fixture(path):
+    store = SyncQueueStore(path)
+    api = FakeSyncAPI()
+    coordinator = SyncCoordinator(store, ProgressService("owner/repo", api=api, allow_writes=True))
+    coordinator.enqueue_progress_intent("request-old", "owner/repo", 12,
+        compute_task_digest(api.issue), "in_progress", "worker", "device", "Old progress")
+    return store, api
+
+
+@pytest.mark.parametrize("words", [["methods"], ["call", "get_task"], ["mcp"], ["github"], ["sync", "reconcile"]])
+def test_generic_and_legacy_actions_are_not_registered(words):
+    with pytest.raises(SystemExit) as error:
+        commands.parser().parse_args(["--repo", "owner/repo", *words])
+    assert error.value.code == 2
+
+
+def test_no_legacy_module_or_mcp_exports():
+    for module in ("agent_knowledge.cli", "agent_knowledge.github_tasks", "agent_knowledge.mcp",
+                   "agent_knowledge._compat", "agent_knowledge_contracts.mcp",
+                   "agent_knowledge_github.cli", "agent_knowledge_sync.cli", "agent_knowledge.overlap_report"):
+        assert importlib.util.find_spec(module) is None, module
+    from agent_knowledge_contracts import __all__
+    assert "serve_client" not in __all__
+    assert not hasattr(ProgressService, "schemas") and not hasattr(ProgressService, "call")
+
+
+def test_legacy_queue_read_is_byte_preserving_and_offline(tmp_path, capsys):
+    store, api = queue_fixture(tmp_path / "sync")
+    before = snapshot(store.sync_dir)
+    api.request = lambda *a, **k: pytest.fail("status must not contact GitHub")
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(store.sync_dir), "sync", "status"], api=api) == 0
+    assert snapshot(store.sync_dir) == before
+    assert not store.sync_dir.with_name("sync.backups").exists()
+    assert "pending_sync" in capsys.readouterr().out
+
+
+def test_backup_keeps_old_operation_digest_sequence_and_exact_bytes(tmp_path):
+    store, _ = queue_fixture(tmp_path / "sync")
+    before = snapshot(store.sync_dir)
+    backup = store.backup_before_write()
+    assert snapshot(backup) == before == snapshot(store.sync_dir)
+    original = store.list_records()[0]
+    assert original["receipt"]["operation_id"] and original["sequence"] == 1
+    assert original["receipt"]["contract_version"] == "1.0"
+
+
+def test_new_enqueue_preserves_old_queue_in_backup(tmp_path, capsys):
+    store, api = queue_fixture(tmp_path / "sync")
+    before = snapshot(store.sync_dir)
+    request = tmp_path / "intent.json"
+    request.write_text(json.dumps({"request_id": "new-request", "issue_number": 12,
+        "expected_task_digest": compute_task_digest(api.issue), "intended_state": "blocked",
+        "worker": "worker", "device": "device", "summary": "Waiting for input"}))
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(store.sync_dir),
+                          "sync", "enqueue", "--input", str(request)], api=api) == 0
+    backup = next(store.sync_dir.with_name("sync.backups").iterdir())
+    assert snapshot(backup) == before
+    assert len(store.list_records()) == 2
+    assert store.list_records()[0]["receipt"]["operation_id"] == json.loads(next(v for k,v in before.items() if k.startswith("items")))["receipt"]["operation_id"]
+
+
+@pytest.mark.parametrize("corruption", ["unknown_version", "broken_json", "unrelated_directory"])
+def test_unknown_data_stops_without_backups_or_modification(tmp_path, corruption, capsys):
+    store, api = queue_fixture(tmp_path / "sync")
+    path = next(store.items_dir.glob("*.json"))
+    if corruption == "unknown_version":
+        record = json.loads(path.read_text())
+        record["receipt"]["contract_version"] = "99.0"
+        path.write_text(json.dumps(record))
+    elif corruption == "broken_json":
+        path.write_text("{")
+    else:
+        (store.sync_dir / "private-draft.md").write_text("Preserve me")
+    before = snapshot(store.sync_dir)
+    api.request = lambda *a, **k: pytest.fail("unknown data must stop before remote access")
+    assert commands.main(["--repo", "owner/repo", "--sync-dir", str(store.sync_dir), "sync", "run"], api=api) == 2
+    assert snapshot(store.sync_dir) == before
+    assert not store.sync_dir.with_name("sync.backups").exists()
+
+
+def test_write_identity_mismatch_stops_before_publication(monkeypatch):
+    api = SimpleNamespace(request=lambda *args: {"login": "rest-user"})
+    monkeypatch.setattr(commands.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout="gh-user\n"))
+    with pytest.raises(GitHubError, match="identities differ"):
+        commands.verify_write_identity(api, "owner/repo")
+
+
+def test_write_identity_and_repository_are_verified(monkeypatch):
+    requests = []
+    def request(method, path):
+        requests.append((method, path))
+        return {"login": "gh-user"} if path == "/user" else {"full_name": "owner/repo"}
+    monkeypatch.setattr(commands.subprocess, "run", lambda *a, **k: SimpleNamespace(returncode=0, stdout="gh-user\n"))
+    commands.verify_write_identity(SimpleNamespace(request=request), "owner/repo")
+    assert requests == [("GET", "/user"), ("GET", "/repos/owner/repo")]
+
+
+def test_uncertain_publication_returns_reconciliation_status(tmp_path, monkeypatch, capsys):
+    payload = tmp_path / "progress.json"
+    payload.write_text(json.dumps({"issue": 1, "status": "in_progress", "worker": "worker", "device": "device", "summary": "Working"}))
+    api = SimpleNamespace(token="private-secret")
+    monkeypatch.setattr(commands, "verify_write_identity", lambda *args: None)
+    def uncertain(*args, **kwargs):
+        raise GitHubError("write uncertain private-secret", code="uncertain_write")
+    monkeypatch.setattr(ProgressService, "report_progress", uncertain)
+    assert commands.main(["--repo", "owner/repo", "--allow-writes", "progress", "publish", "--input", str(payload)], api=api) == 3
+    result = capsys.readouterr()
+    assert json.loads(result.out)["requires_human_action"]
+    assert "private-secret" not in result.err
+
+
+def test_legacy_progress_receipts_are_backed_up_before_replacement(tmp_path):
+    receipts = tmp_path / "receipts"
+    receipts.mkdir()
+    (receipts / "owner--repo-1.json").write_text(json.dumps({"repository": "owner/repo", "issue": 1, "digest": "old", "operation_id": "old-op"}))
+    before = snapshot(receipts)
+    commands.backup_receipts(receipts)
+    backup = next((tmp_path / "receipts.backups").iterdir())
+    assert snapshot(backup) == snapshot(receipts) == before
+
+
+def test_exit_codes_distinguish_terminal_duplicate_and_incomplete():
+    assert commands.outcome_exit_code({"outcome": "rejected_duplicate", "changed": False}) == 0
+    assert commands.outcome_exit_code({"status": "incomplete"}) == 3
+    assert commands.outcome_exit_code({"human_action_required": ["old-sync"]}) == 3

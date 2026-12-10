@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from agent_knowledge.overlap import prepare, run_review
-from agent_knowledge.overlap_report import ReportTools
+from agent_knowledge._report import ReportTools
 from test_overlap import response, source
 
 
@@ -78,20 +78,6 @@ def test_direct_tool_submission_survives_extra_prose_and_records_source(source, 
     assert json.loads((destination / "report-source.json").read_text())["source"] == "validated_tool_call"
 
 
-def test_standalone_overlap_report_stdio_sink(source, tmp_path):
-    request, manifest, workspace = prepared(source, tmp_path)
-    messages = [{"id": 1, "method": "initialize"}, {"method": "notifications/initialized"},
-                {"id": 2, "method": "tools/list"}, {"id": 3, "method": "tools/call", "params": {
-                    "name": "submit_report", "arguments": {"report": response(request)}}}]
-    process = subprocess.run(
-        [sys.executable, "-m", "agent_knowledge.overlap_report", "--request", str(workspace / "request.json"),
-         "--manifest", str(workspace / "manifest.json"), "--output", str(workspace / "accepted-report.json")],
-        input="\n".join(map(json.dumps, messages)) + "\n", capture_output=True, encoding="utf-8", timeout=30)
-    assert process.returncode == 0, process.stderr
-    replies = [json.loads(line) for line in process.stdout.splitlines()]
-    assert len(replies[1]["result"]["tools"]) == 1
-    assert not replies[2]["result"]["isError"]
-    assert json.loads(replies[2]["result"]["content"][0]["text"])["accepted"]
 
 
 def test_timeout_never_accepts_a_report_as_clean_completion(source, tmp_path, monkeypatch):

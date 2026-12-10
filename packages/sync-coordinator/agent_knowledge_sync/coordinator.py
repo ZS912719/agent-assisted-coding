@@ -1,4 +1,4 @@
-"""Decoupled outage queue and remote-state reconciliation coordinator (`ak-sync`)."""
+"""Decoupled outage queue and remote-state reconciliation coordinator for agent-collab."""
 
 from datetime import datetime, timedelta, timezone
 import json

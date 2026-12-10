@@ -1,7 +1,3 @@
-"""Shared knowledge application services and compatibility facade."""
-
-from ._compat import bootstrap_subpackages
-
-bootstrap_subpackages()
+"""Focused collaboration utilities; legacy entry points are removed."""
 
 __version__ = "0.1.0"

@@ -12,8 +12,5 @@ dependencies = [
   "agent-knowledge-github>=0.1.0,<0.2.0",
 ]
 
-[project.scripts]
-ak-sync = "agent_knowledge_sync.cli:main"
-
 [tool.setuptools.packages.find]
 include = ["agent_knowledge_sync*"]

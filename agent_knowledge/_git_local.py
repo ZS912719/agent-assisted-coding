@@ -27,14 +27,3 @@ def revision(checkout, ref):
     if ref.startswith("-"):
         raise ValueError("Git revisions cannot be options")
     return git(checkout, "rev-parse", "--verify", "--end-of-options", ref + "^{commit}").strip()
-
-
-def context_snapshot(checkout, ref="HEAD"):
-    commit = revision(checkout, ref)
-    paths = ("AGENTS.md", "docs/capabilities.md", "docs/github-first.md")
-    available = set(git(checkout, "ls-tree", "-r", "--name-only", commit).splitlines())
-    paths += tuple(sorted(p for p in available if p.startswith("docs/decisions/") and p.endswith(".md")))
-    files = {path: git(checkout, "show", f"{commit}:{path}") for path in paths if path in available}
-    if sum(len(value) for value in files.values()) > 200_000:
-        raise ValueError("Shared context exceeds limit; narrow context before review")
-    return {"revision": commit, "files": files, "missing": [p for p in paths if p not in available]}

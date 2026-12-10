@@ -5,12 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "agent-knowledge-github"
 version = "0.1.0"
-description = "Process-free GitHub collaboration MCP plugin for Issues, PRs, and shared-knowledge branch retrieval"
+description = "Internal GitHub progress and checked knowledge services for agent-collab"
 requires-python = ">=3.12"
 dependencies = ["agent-knowledge-contracts>=0.1.0,<0.2.0"]
-
-[project.scripts]
-ak-github = "agent_knowledge_github.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["agent_knowledge_github*"]

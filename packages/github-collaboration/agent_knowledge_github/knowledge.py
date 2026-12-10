@@ -70,44 +70,6 @@ def _fetch_blob(api, repo, blob_sha, path):
     return _decode_blob_text(blob, path)
 
 
-def fetch_repository_context(api, repository, ref=None):
-    """Retrieve committed Markdown context via GitHub REST API without local Git."""
-    repo = repository_name(repository)
-    target_ref = ref
-    if target_ref is None or target_ref == "HEAD":
-        repo_meta = api.request("GET", f"/repos/{repo}")
-        default_branch = (repo_meta or {}).get("default_branch")
-        if not isinstance(default_branch, str) or not default_branch:
-            raise ValueError("Unable to determine repository default branch from GitHub API")
-        target_ref = default_branch
-    _validate_ref(target_ref, "Git revision")
-
-    commit_obj = api.request("GET", f"/repos/{repo}/commits/{quote(target_ref, safe='')}")
-    commit = _validate_commit_sha((commit_obj or {}).get("sha"), "commit")
-    tree_entries = _fetch_tree_index(api, repo, commit)
-
-    decision_paths = tuple(
-        sorted(p for p in tree_entries if p.startswith("docs/decisions/") and p.endswith(".md"))
-    )
-    requested_paths = _DEFAULT_CONTEXT_FILES + decision_paths
-    files = {}
-    total_chars = 0
-    for path in requested_paths:
-        entry = tree_entries.get(path)
-        if entry is None:
-            continue
-        _, text = _fetch_blob(api, repo, entry["sha"], path)
-        total_chars += len(text)
-        if total_chars > _MAX_TOTAL_BYTES:
-            raise ValueError("Shared context exceeds limit; narrow context before review")
-        files[path] = text
-    return {
-        "repository": repo,
-        "revision": commit,
-        "retrieval_mode": "github_api_process_free",
-        "files": files,
-        "missing": [p for p in requested_paths if p not in tree_entries],
-    }
 
 
 def parse_context_index_paths(index_text):

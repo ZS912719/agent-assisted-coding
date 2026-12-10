@@ -5,7 +5,7 @@ import yaml
 
 from agent_knowledge.github_ci import fetch_source, prepare_subject, publish
 from agent_knowledge.overlap import prepare, subject_digest, write_json
-from test_github_tasks import FakeAPI
+from test_progress_transport import FakeAPI
 from test_overlap import response, source
 
 

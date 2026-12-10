@@ -3,6 +3,8 @@
 import copy
 import json
 import os
+import shutil
+import uuid
 from pathlib import Path
 import tempfile
 
@@ -43,10 +45,46 @@ class SyncQueueStore:
     """Atomic directory-backed queue for synchronization-receipt (1.0) and knowledge-proposal (1.0)."""
 
     def __init__(self, sync_dir):
+        self.requested_sync_dir = Path(sync_dir).absolute()
         self.sync_dir = Path(sync_dir).resolve()
         self.items_dir = self.sync_dir / "items"
         self.proposals_dir = self.sync_dir / "proposals"
         self.sequence_file = self.sync_dir / "sequence.json"
+
+    def validate_existing(self):
+        """Validate every stored v1 item before a CLI command can alter state."""
+        if self.requested_sync_dir.is_symlink():
+            raise ValueError("Queue directory must not be a symbolic link")
+        if self.sync_dir.exists():
+            if any(path.name not in {"items", "proposals", "sequence.json"} for path in self.sync_dir.iterdir()):
+                raise ValueError("Unknown content in queue directory; inspect it without rewriting")
+            for path in self.sync_dir.rglob("*"):
+                if path.is_symlink():
+                    raise ValueError("Queue entries must not be symbolic links")
+        for record in self.list_records():
+            validate_synchronization_receipt(record["receipt"])
+            if not isinstance(record.get("payload"), dict):
+                raise ValueError("Synchronization record is missing its payload")
+        for record in self.list_proposals():
+            validate_knowledge_proposal(record["proposal"])
+        if self.sequence_file.exists():
+            data = json.loads(self.sequence_file.read_text(encoding="utf-8"))
+            value = data.get("last_sequence")
+            if type(value) is not int or value < 0:
+                raise ValueError("Invalid queue sequence file")
+
+    def backup_before_write(self):
+        """Preserve an existing queue byte-for-byte; never migrate or replay on read."""
+        self.validate_existing()
+        if not self.sync_dir.exists() or not any(self.sync_dir.iterdir()):
+            return None
+        backup_root = self.sync_dir.parent / (self.sync_dir.name + ".backups")
+        if backup_root.is_symlink():
+            raise ValueError("Backup directory must not be a symbolic link")
+        backup_root.mkdir(exist_ok=True)
+        destination = backup_root / uuid.uuid4().hex
+        shutil.copytree(self.sync_dir, destination)
+        return destination
 
     @staticmethod
     def _is_valid_seq(value):

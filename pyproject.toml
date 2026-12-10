@@ -13,10 +13,7 @@ dependencies = []
 test = ["pytest>=8,<10", "PyYAML>=6,<7", "setuptools>=68"]
 
 [project.scripts]
-ak = "agent_knowledge.cli:main"
-ak-github = "agent_knowledge_github.cli:main"
-ak-sync = "agent_knowledge_sync.cli:main"
-ak-overlap = "agent_knowledge.overlap:main"
+agent-collab = "agent_knowledge.commands:main"
 
 [tool.setuptools.packages.find]
 where = [".", "packages/shared-contracts", "packages/github-collaboration", "packages/sync-coordinator"]

@@ -1,4 +1,4 @@
-"""Pure v1 contracts, validators, errors, canonical digests, and stdio MCP framing."""
+"""Pure v1 contracts, validators, errors, canonical digests."""
 
 from .contracts import (
     CLIENT_KINDS,
@@ -21,7 +21,6 @@ from .contracts import (
 )
 from .digest import canonical_digest, canonical_json, sha256_hex
 from .errors import Conflict, ContractValidationError, Denied, KnowledgeError, ProcessNotStarted
-from .mcp import serve_client
 
 __version__ = "0.1.0"
 
@@ -45,7 +44,6 @@ __all__ = [
     "canonical_digest",
     "canonical_json",
     "normalize_relative_path",
-    "serve_client",
     "sha256_hex",
     "validate_execution_receipt",
     "validate_execution_request",

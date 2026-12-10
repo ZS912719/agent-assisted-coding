@@ -9,7 +9,7 @@ import sys
 import subprocess
 from pathlib import Path
 
-from .github_tasks import GitHubAPI, TaskTools, issue_number, repository_name
+from agent_knowledge_github import GitHubAPI, ProgressService, issue_number, repository_name
 from .overlap import render_summary, run_review, subject_digest, validate_report, write_json
 
 
@@ -34,7 +34,7 @@ def stable_context(value):
 def prepare_subject(api, repository, mode, number, checkout):
     repository_name(repository)
     issue_number(number)
-    tasks = TaskTools(repository, checkout, api=api)
+    tasks = ProgressService(repository, api=api)
     subject = {"target_number": number, "related_work": tasks.related_work()}
     if mode == "task":
         subject["task_packet"] = tasks.get_task(number)
@@ -172,7 +172,7 @@ def main(argv=None):
             print(json.dumps(result))
         return 0
     except (ValueError, KeyError, TypeError, OSError, subprocess.SubprocessError) as error:
-        from .coordinator import redact
+        from .overlap import redact
         print("CI review error: " + redact(str(error)), file=sys.stderr)
         return 2
 
