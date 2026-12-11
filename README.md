@@ -1,6 +1,6 @@
-# GitHub Agent Collab
+# Agent Assisted Coding
 
-GitHub Agent Collab helps coding agents coordinate work in one repository through GitHub Issues, PRs and versioned Markdown. Its Skill uses gh/Git to report whole-project progress, explicitly confirm feature scope, establish and verify a task, then implement and leave evidence-backed handoffs. Optional `agent-collab` utilities provide checked knowledge, progress summaries, durable synchronization and advisory review. Legacy command entry points and MCP have been removed.
+Agent Assisted Coding is a single-repository collaboration toolkit for coding agents and developers. Its `github-agent-collab` Skill guides agents through project progress reporting, scope confirmation, GitHub Issue verification, implementation and evidence-backed handoffs using GitHub CLI and Git. Optional Python tools publish progress summaries, validate versioned knowledge references, reconcile queued updates and generate advisory reviews.
 
 ## Install and run the Skill
 
@@ -14,14 +14,14 @@ Open the target project in Codex and send:
 
 ```text
 Install the github-agent-collab Skill from
-https://github.com/ZS912719/github-agent-collab (branch main).
+https://github.com/ZS912719/agent-assisted-coding (branch main).
 Use project scope: .agents/skills/github-agent-collab in this repository.
 Inspect the source and existing destination before writing. Copy the complete
 skills/github-agent-collab folder, including SKILL.md and references/.
 If the destination or another installed Skill with that name exists, stop and
 ask how to handle it; do not overwrite or delete anything.
 Record the exact source commit and show the installed files and how to invoke it.
-Install only the Skill: no MCP, legacy commands, optional Python utilities or
+Install only the Skill: no optional Python utilities or
 client configuration changes. Do not start implementation or write GitHub tasks.
 ```
 
@@ -39,7 +39,7 @@ Windows PowerShell:
     $skillDestination = '.agents/skills/github-agent-collab'
     if (Test-Path -LiteralPath $skillDestination) { throw 'Skill already exists; inspect it before updating.' }
     $skillSource = Join-Path ([IO.Path]::GetTempPath()) ('github-agent-collab-' + [guid]::NewGuid())
-    git clone --branch main --single-branch https://github.com/ZS912719/github-agent-collab.git $skillSource
+    git clone --branch main --single-branch https://github.com/ZS912719/agent-assisted-coding.git $skillSource
     if ($LASTEXITCODE -ne 0) { throw 'Source download failed; installation stopped.' }
     git -C $skillSource rev-parse HEAD
     if ($LASTEXITCODE -ne 0) { throw 'Source revision lookup failed.' }
@@ -62,7 +62,7 @@ POSIX shell (Linux/macOS):
         exit 1
     fi
     skill_source=$(mktemp -d)
-    git clone --branch main --single-branch https://github.com/ZS912719/github-agent-collab.git "$skill_source"
+    git clone --branch main --single-branch https://github.com/ZS912719/agent-assisted-coding.git "$skill_source"
     git -C "$skill_source" rev-parse HEAD
     # Inspect the cloned Skill before continuing with the copy.
     mkdir -p '.agents/skills'
@@ -117,8 +117,8 @@ Assignment does not mean work has started; PR submission does not mean delivery 
 Only if you need the optional utilities, obtain a separate source checkout and install its root package in a private environment. Copying the Skill alone does not install this package:
 
 ```sh
-git clone https://github.com/ZS912719/github-agent-collab.git
-cd github-agent-collab
+git clone https://github.com/ZS912719/agent-assisted-coding.git
+cd agent-assisted-coding
 python -m venv .venv
 ```
 
@@ -136,13 +136,24 @@ POSIX:
 .venv/bin/agent-collab --help
 ```
 
-Python 3.12+ and setuptools>=68 for building are required; pip may need network access for build prerequisites. The aggregate package includes all three internal component libraries. Install it separately from component distributions whose module files overlap. Component wheels are internal libraries and expose no executable. Source-checkout Python module calls require an installed environment; there is no legacy import bootstrap.
+Python 3.12+ and setuptools>=68 for building are required; pip may need network access for build prerequisites. The root package includes all three internal component libraries and exposes the `agent-collab` executable. Install the root package in its own virtual environment.
 
 `agent-collab` has focused `progress`, `knowledge`, `sync` and `review` commands. See [interfaces, authentication and data policy](docs/optional-tools.md). Base queries, Issue/PR creation and ordinary comments remain gh/Git operations. Optional REST utilities currently support github.com, use GH_TOKEN/GITHUB_TOKEN privately, and verify gh/token identity and repository before remote writes. They do not inherit gh login automatically. Model review needs separately authorized provider use.
 
-**Breaking change:** `ak`, `ak github`, `ak-github`, `ak-sync`, `ak-overlap`, generic `methods`/`call`, MCP servers and old import aliases are removed. No replacement aliases or client configuration migration are supplied. Existing global installations are not uninstalled; select a fresh environment. Queues, receipts, comments and knowledge data are preserved; recognized v1 data is read without automatic conversion and backed up before utility writes. Unknown/corrupt state stops processing.
+### Utility usage
 
-The npm archive now contains only Skill, references and documentation/examples, with no executable or Python runtime. `npm pack` is an optional distribution convenience, not a base dependency. Existing [v0.1.0 release assets](https://github.com/ZS912719/github-agent-collab/releases/tag/v0.1.0) predate these changes and are unchanged. Use a current source checkout until a later release is authorized. These instructions do not publish a release or registry package.
+Run global options before the command:
+
+```sh
+agent-collab --repo OWNER/REPO progress inspect --issue 123
+agent-collab --repo OWNER/REPO knowledge check --input .local/knowledge-request.json
+agent-collab --repo OWNER/REPO --sync-dir .local/sync sync status
+agent-collab --repo OWNER/REPO --sync-dir .local/sync --allow-writes sync run
+```
+
+Progress publication requires `--allow-writes`. Sync and knowledge proposals require an explicit private `--sync-dir`. Keep queues, receipts, backups and credentials outside version control. Review runs require a subject, source revisions, provider configuration and an output destination; see [optional tool usage](docs/optional-tools.md) for commands, input formats and failure handling.
+
+The npm archive distributes the Skill, references, documentation and examples. It has no executable or Python runtime.
 
 ## Architecture and technology
 
@@ -153,14 +164,14 @@ flowchart LR
     A -. selected utility .-> C[agent-collab Python CLI]
     C --> P[Progress / knowledge / sync / review services]
     P --> G
-    P --> Q[Private v1 queue / receipts / backups]
+    P --> Q[Private queue / receipts / backups]
     P -. authorized review .-> R[Provider API: advisory report]
 ```
 
 - **Skill + gh/Git** makes the collaboration sequence explicit without duplicating ordinary GitHub queries.
 - **Reviewed Markdown and fixed commits** retain durable decisions and content identity; they do not prove semantic agreement or approval.
-- **Python standard-library services** retain tested validation, own-author publication and uncertain-write recovery without a protocol server.
-- **Private atomic JSON state** separates delayed publication from execution, with a single-operator queue and no exactly-once guarantee.
+- **Python standard-library services** implement validation, own-author publication and uncertain-write recovery without runtime dependencies.
+- **Private atomic JSON state** stores queued updates and receipts, with backups and reconciliation for uncertain writes. Queues support a single operator and do not guarantee exactly-once publication.
 - **Separate review/publication steps** preserve advisory evidence and stale-target checks; model tools are internal function calls, not MCP.
 
 | Location | Responsibility |
@@ -168,14 +179,14 @@ flowchart LR
 | `skills/github-agent-collab/` | Single-repository workflow, phase commands and acceptance criteria. |
 | `agent_knowledge/commands.py` | Sole public CLI: agent-collab. |
 | `packages/github-collaboration/` | Internal REST, progress and checked knowledge logic. |
-| `packages/sync-coordinator/` | v1 queue, backup, reconciliation and proposal validation. |
-| `packages/shared-contracts/` | Preserved data validators, digests and errors. |
+| `packages/sync-coordinator/` | Queue, backup, reconciliation and proposal validation. |
+| `packages/shared-contracts/` | Shared data validators, digests and errors. |
 | `agent_knowledge/` | Review/report validation and trusted internal CI orchestration. |
 | `tests/agent_scenarios/` | Isolated simulated GitHub and actual Codex scenario runner. |
 
-Local execution/mailboxes/scheduling remain in [stop-being-a-humain-api](https://github.com/ZS912719/stop-being-a-humain-api). No changes to that repository or its data are implied. [Decision 0003](docs/decisions/0003-skill-first-collaboration.md) records the current boundary; older two-plugin records are historical.
+## Validation and operating boundaries
 
-## Verification and limits
+From the source checkout:
 
 ```sh
 python -m pip install -e ".[test]"
@@ -183,8 +194,6 @@ python -m pytest -q
 npm run test:package
 ```
 
-Offline regressions exercise retained algorithms, absence of old interfaces, clean Python installation and Skill-only archive contents. Actual Codex behavioral runs are separately authorized and recorded through the [acceptance specification](skills/github-agent-collab/references/acceptance.md); CI does not start models. Mock commands, actual agent decisions and unrun live/account/device observations must be reported separately. Installing the CLI does not enforce Skill compliance.
+The Python suite checks CLI behavior, data validation, synchronization, review handling and isolated agent-scenario fixtures. The npm check packs the Skill archive, installs it offline and checks its contents and documentation links. Actual agent behavior uses the separate [behavioral acceptance specification](skills/github-agent-collab/references/acceptance.md).
 
-The maintained [collaboration lifecycle and evidence map](docs/collaboration-lifecycle.md) follows an explicitly hypothetical feature from project feedback through confirmation, implementation, recovery, handoff and developer-controlled delivery. Each stage and failure branch identifies its responsible actor, checked implementation revision, evidence environment and verified/simulated/unverified limits.
-
-[Issue #14](https://github.com/ZS912719/github-agent-collab/issues/14) is closed as not planned, not accepted; a replacement real-device task awaits separate creation. [Issue #20](https://github.com/ZS912719/github-agent-collab/issues/20), nested knowledge-index links, stays separate. Existing overlap workflow startup failures remain disclosed independently; no paid review run is part of verification.
+The Skill guides an agent's workflow; installation does not enforce compliance, provide a distributed task lock or authorize merging and releases. Model reviews are advisory. Optional REST utilities support github.com; base gh/Git operations use the explicitly selected host. Task digests used by synchronization cover Issue number, title, body and state, so agents must inspect comments separately for requirement changes. Unknown or corrupt local state stops processing, and uncertain remote writes require reconciliation before retrying.

@@ -819,3 +819,12 @@ Prompt: Add README installation instructions via a prompt or command line. Confi
 Implementation: README now provides a project-scoped installation prompt and PowerShell/POSIX command blocks, complete references copy, source revision, conflict/download/partial-install handling, official Codex directory/discovery reference, invocation and gh host authentication. Other clients use their supported directory or explicit Skill/reference loading. Optional Python installation starts with a separate root checkout. No runtime/client configuration/data change. Task #31, assignee ZS912719, executor current Codex chat.
 
 Validation: Exact documented blocks with only URL replaced by a local real Git source passed complete-copy/revision/existing-content/download-failure checks under real PowerShell and Windows Git Bash. README links/fences/no machine-specific paths passed; offline archive/install/link test 1/1 passed (13.70s). Prompt compliance, real client discovery, native Linux/macOS and other clients remain unverified. A local checker output-decoding failure was corrected to UTF-8 before the successful rerun. No model, actual client install, real GitHub test data, merge or release.
+
+
+## Refresh renamed repository overview — 2026-12-11
+
+Prompt: The remote repository has been renamed. Directly rewrite its GitHub description and the corresponding README to describe what the project is and what the current code implements. Omit development history. Do not prepare a plan or create an Issue.
+
+Approach: Verified the canonical repository as ZS912719/agent-assisted-coding and fetched origin; local main matched origin/main at d7806e6. Inspected the Skill, CLI dispatcher, package metadata and utility documentation. Updated the README title, overview and installation URLs to the renamed repository, retained the implemented Skill identifier and CLI names, added utility examples, and replaced migration/release/Issue history with current architecture, usage and operating boundaries. Runtime and package metadata are outside this documentation change.
+
+Validation: npm run test:package passed 1/1 after replacing a source-only scenario link with the packaged behavioral acceptance specification. README local links, fenced blocks, renamed repository URLs and machine-path checks passed; git diff --check passed. GitHub description was updated and read back successfully. Documentation-only change; Python/runtime tests were not rerun. No Issue or PR was created.
