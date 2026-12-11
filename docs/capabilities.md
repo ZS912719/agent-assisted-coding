@@ -2,6 +2,8 @@
 
 Inspect owning source and actual revision; this index does not establish live deployment or acceptance.
 
+See the maintained [collaboration lifecycle and evidence map](collaboration-lifecycle.md) for the complete hypothetical scenario and per-stage verification boundaries, including which actual Codex observations used earlier Skill revisions.
+
 | Capability | Source | Verification / limits |
 | --- | --- | --- |
 | Default single-repository collaboration | [Skill](../skills/github-agent-collab/SKILL.md), [acceptance](../skills/github-agent-collab/references/acceptance.md) | Whole-project feedback and explicit scope/task gates. Command/fixture and actual agent evidence are separate. |

@@ -30,7 +30,7 @@ test("Skill archive has no executable, runtime or private state, and resolves ac
     const pkg = JSON.parse(fs.readFileSync(path.join(installed, "package.json"), "utf8"));
     assert.equal(pkg.bin, undefined);
     assert.ok(!fs.existsSync(path.join(consumer, "node_modules", ".bin")));
-    for (const relative of ["README.md", "skills/github-agent-collab/SKILL.md", "docs/optional-tools.md", "docs/github-first.md", "docs/capabilities.md", "docs/decisions/0003-skill-first-collaboration.md"]) {
+    for (const relative of ["README.md", "skills/github-agent-collab/SKILL.md", "docs/optional-tools.md", "docs/github-first.md", "docs/capabilities.md", "docs/collaboration-lifecycle.md", "docs/audits/2026-12-11-codex-skill-behavior.md", "docs/decisions/0003-skill-first-collaboration.md"]) {
       const location = path.join(installed, relative);
       for (const match of fs.readFileSync(location, "utf8").matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
         const target = match[1];

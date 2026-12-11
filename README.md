@@ -111,4 +111,6 @@ npm run test:package
 
 Offline regressions exercise retained algorithms, absence of old interfaces, clean Python installation and Skill-only archive contents. Actual Codex behavioral runs are separately authorized and recorded through the [acceptance specification](skills/github-agent-collab/references/acceptance.md); CI does not start models. Mock commands, actual agent decisions and unrun live/account/device observations must be reported separately. Installing the CLI does not enforce Skill compliance.
 
+The maintained [collaboration lifecycle and evidence map](docs/collaboration-lifecycle.md) follows an explicitly hypothetical feature from project feedback through confirmation, implementation, recovery, handoff and developer-controlled delivery. Each stage and failure branch identifies its responsible actor, checked implementation revision, evidence environment and verified/simulated/unverified limits.
+
 [Issue #14](https://github.com/ZS912719/github-agent-collab/issues/14) is closed as not planned, not accepted; a replacement real-device task awaits separate creation. [Issue #20](https://github.com/ZS912719/github-agent-collab/issues/20), nested knowledge-index links, stays separate. Existing overlap workflow startup failures remain disclosed independently; no paid review run is part of verification.

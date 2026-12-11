@@ -26,6 +26,8 @@
     "docs/github-actions.md",
     "docs/overlap-review.md",
     "docs/capabilities.md",
+    "docs/collaboration-lifecycle.md",
+    "docs/audits/2026-12-11-codex-skill-behavior.md",
     "docs/optional-tools.md",
     "docs/prompts/github-onboarding.md",
     "docs/decisions/0001-github-first.md",
