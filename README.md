@@ -2,6 +2,17 @@
 
 Agent Assisted Coding is a single-repository collaboration toolkit for coding agents and developers. Its `github-agent-collab` Skill guides agents through project progress reporting, scope confirmation, GitHub Issue verification, implementation and evidence-backed handoffs using GitHub CLI and Git. Optional Python tools publish progress summaries, validate versioned knowledge references, reconcile queued updates and generate advisory reviews.
 
+## Release packages
+
+Download the packages and `SHA256SUMS.txt` from [v1.0.0](https://github.com/ZS912719/agent-assisted-coding/releases/tag/v1.0.0):
+
+- **Skill ZIP**: extract `github-agent-collab/` into the target project's `.agents/skills/` directory, preserving `references/`. Stop if that Skill already exists.
+- **npm TGZ**: contains the Skill and documentation; no executable or Python runtime.
+- **Python wheel**: install the optional utilities in a Python 3.12+ virtual environment with `python -m pip install ./agent_knowledge-1.0.0-py3-none-any.whl`.
+- **Python source archive**: build or install the same utilities from source; setuptools>=68 is required.
+
+The Python wheel includes all internal libraries. Choose it for `agent-collab`; choose the Skill ZIP for the agent workflow. The installation instructions below also support copying the Skill from source.
+
 ## Install and run the Skill
 
 Base use requires **Git**, **GitHub CLI (gh)**, repository access and a coding agent that can run commands. It needs no Python, Node, MCP host, provider key or separate knowledge branch. Each device authenticates privately through gh.

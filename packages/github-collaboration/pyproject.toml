@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-knowledge-github"
-version = "0.1.0"
+version = "1.0.0"
 description = "Internal GitHub progress and checked knowledge services for agent-collab"
 requires-python = ">=3.12"
-dependencies = ["agent-knowledge-contracts>=0.1.0,<0.2.0"]
+dependencies = ["agent-knowledge-contracts>=1.0.0,<2.0.0"]
 
 [tool.setuptools.packages.find]
 include = ["agent_knowledge_github*"]

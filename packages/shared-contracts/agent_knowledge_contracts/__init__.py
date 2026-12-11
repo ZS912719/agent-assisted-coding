@@ -22,7 +22,7 @@ from .contracts import (
 from .digest import canonical_digest, canonical_json, sha256_hex
 from .errors import Conflict, ContractValidationError, Denied, KnowledgeError, ProcessNotStarted
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 __all__ = [
     "CLIENT_KINDS",
