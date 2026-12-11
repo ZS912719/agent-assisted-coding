@@ -1,0 +1,71 @@
+# gh/Git phase commands
+
+Set REPOSITORY (owner/name), GITHUB_HOST, BASE_BRANCH, fixed SOURCE_COMMIT/KNOWLEDGE_COMMIT and CONTEXT_PATH in your shell. PowerShell example: `$REPOSITORY = 'OWNER/REPO'`; POSIX: `REPOSITORY='OWNER/REPO'`. Verify origin first. These are phase examples, not an unattended script or permission to write. Check each exit status before dependent actions.
+
+## Remote reads and complete repository metadata
+
+```sh
+gh auth status --hostname "$GITHUB_HOST"
+gh api --hostname "$GITHUB_HOST" user --jq .login
+gh repo view "${GITHUB_HOST}/${REPOSITORY}" --json nameWithOwner,url
+git status --short
+git remote -v
+git fetch origin --prune
+git rev-parse HEAD
+git rev-parse "origin/$BASE_BRANCH"
+git log --oneline "HEAD...origin/$BASE_BRANCH"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues?state=all&per_page=100"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/pulls?state=all&per_page=100"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/milestones?state=all&per_page=100"
+git show "${SOURCE_COMMIT}:AGENTS.md"
+git show "${KNOWLEDGE_COMMIT}:${CONTEXT_PATH}"
+```
+
+REST Issues includes PRs; separate using pull_request. Pull records provide merged_at and base/head revisions. Preserve all pages, not CLI default limits. Read comments for task/progress-relevant requirements, blockers and handoffs, including closed work when relevant:
+
+```sh
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100"
+```
+
+Report time/coverage/open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then explicitly ask scope and **wait for the developer**.
+
+## Only after explicit scope confirmation
+
+Recheck related Issues/PRs/comments and remote source. Clarify relevant conflicts; record unrelated changes without repeating whole confirmation. Establish current gh login on the verified host again before writing. Milestone is optional: exact existing name/number specified by developer, no automatic choice. Reuse/update a confirmed matching task rather than duplicate it.
+
+Prepare UTF-8 ISSUE_BODY_FILE with confirmed goal, scope/exclusions, exceptions, acceptance, validation and links. If a new task is needed:
+
+```sh
+gh issue create --repo "${GITHUB_HOST}/${REPOSITORY}" --title "$ISSUE_TITLE" --body-file "$ISSUE_BODY_FILE"
+```
+
+Capture its number/link. If creation times out, search/read remote Issues and compare intended body, author and creation context before retry. Ambiguous results require reconciliation. Do not create another Issue for missing metadata.
+
+Set GH_LOGIN from the host identity read; ISSUE_NUMBER is the established task. Assign, then apply MILESTONE **only if specified and resolved**:
+
+```sh
+gh issue edit "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --add-assignee "$GH_LOGIN"
+```
+
+```sh
+gh issue edit "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --milestone "$MILESTONE"
+```
+
+Read back actual content/metadata, not just exit status:
+
+```sh
+gh issue view "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --json number,title,body,state,assignees,milestone,url
+```
+
+If intended fields are missing/wrong, retain the same Issue, report partial success and pause implementation. If verified, give the developer its link and implement without another approval ritual.
+
+## Delivery
+
+Reread relevant task/comments and compare PR head/confirmed requirements. Use UTF-8 body files, not shell interpolation of untrusted content. After branch publication is authorized:
+
+```sh
+gh issue comment "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --body-file "$COMMENT_FILE"
+gh pr create --repo "${GITHUB_HOST}/${REPOSITORY}" --base "$BASE_BRANCH" --head "$BRANCH_NAME" --draft --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
+```
+
+Evidence includes status/executor, confirmed requirements, source/knowledge commits, delivery link, validation/limits, assumptions and unfinished work/next executor. On uncertainty, inspect effects first and stop dependent writes. Never blindly replay comments, PRs or uncertain agent execution.

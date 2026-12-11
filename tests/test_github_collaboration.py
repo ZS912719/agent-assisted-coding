@@ -23,8 +23,7 @@ for path in (str(GITHUB_SRC), str(CONTRACTS_SRC)):
         sys.path.insert(0, path)
 
 from agent_knowledge_contracts import validate_knowledge_reference
-from agent_knowledge_contracts.mcp import serve_client
-from agent_knowledge_github import CollaborationTools, GitHubAPI, GitHubError
+from agent_knowledge_github import ProgressService, GitHubAPI, GitHubError
 
 FORBIDDEN_TOP_IMPORTS = {
     "subprocess",
@@ -195,7 +194,7 @@ class GitHubCollaborationTests(unittest.TestCase):
     def test_ast_has_zero_forbidden_imports_or_process_calls(self):
         pkg_dir = GITHUB_SRC / "agent_knowledge_github"
         py_files = sorted(pkg_dir.glob("*.py"))
-        self.assertGreaterEqual(len(py_files), 6)
+        self.assertTrue(py_files)
         for path in py_files:
             tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
             for node in ast.walk(tree):
@@ -209,182 +208,10 @@ class GitHubCollaborationTests(unittest.TestCase):
                 elif isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "os":
                     self.assertNotIn(node.attr, FORBIDDEN_OS_ATTRS, f"{path.name} references os.{node.attr}")
 
-    def test_runtime_process_call_guards_and_stateless_mcp_lifecycle(self):
-        api = SimulatedGitHubAPI()
-        with tempfile.TemporaryDirectory() as tmp:
-            tmp_path = Path(tmp)
-            orig_cwd = os.getcwd()
-            os.chdir(tmp_path)
-            try:
-                orig_popen = subprocess.Popen
-                orig_run = subprocess.run
-                orig_system = os.system
-                orig_popen_os = os.popen
-
-                def deny(*args, **kwargs):
-                    raise AssertionError("Process-control call forbidden inside github-collaboration")
-
-                subprocess.Popen = deny
-                subprocess.run = deny
-                os.system = deny
-                os.popen = deny
-                try:
-                    ro = CollaborationTools("owner/repo", api=api, allow_writes=False)
-                    self.assertEqual(len(ro.list_tasks()["tasks"]), 1)
-                    task = ro.get_task(1)
-                    self.assertTrue(task["task_digest"].startswith("sha256:"))
-                    self.assertEqual(len(ro.related_work()["items"]), 2)
-                    pr = ro.get_pull_request(5)
-                    self.assertEqual(pr["pull_request"]["linked_issues"], [1])
-                    ctx = ro.get_context()
-                    self.assertEqual(ctx["revision"], "a" * 40)
-                    self.assertEqual(ctx["retrieval_mode"], "github_api_process_free")
-                    self.assertIn("AGENTS.md", ctx["files"])
-
-                    kref = ro.get_knowledge_reference("team-knowledge-vault", linked_task={"issue_number": 1, "pr_number": 5, "source_commit": "a" * 40})
-                    validate_knowledge_reference(kref)
-                    self.assertEqual(kref["availability_status"], "resolved")
-                    doc = ro.read_knowledge_document("b" * 40, "topics/Architecture.md", expected_sha256=kref["documents"][1]["sha256"])
-                    self.assertIn("Architecture Topic", doc["content"])
-
-                    messages = [
-                        {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
-                        {"jsonrpc": "2.0", "method": "notifications/initialized"},
-                        {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-                        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "get_context", "arguments": {}}},
-                        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "report_progress", "arguments": {}}},
-                    ]
-                    out = io.StringIO()
-                    serve_client(ro, "instructions", io.StringIO("\n".join(map(json.dumps, messages)) + "\n"), out, server_name="agent-knowledge-github")
-                    replies = [json.loads(line) for line in out.getvalue().splitlines()]
-                    self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "agent-knowledge-github")
-                    tool_names = [t["name"] for t in replies[1]["result"]["tools"]]
-                    self.assertEqual(len(tool_names), 7)
-                    self.assertNotIn("report_progress", tool_names)
-                    self.assertFalse(replies[2]["result"]["isError"])
-                    self.assertTrue(replies[3]["result"]["isError"])
-                    # Zero .local or SQLite files created
-                    self.assertEqual(list(tmp_path.iterdir()), [])
-                finally:
-                    subprocess.Popen = orig_popen
-                    subprocess.run = orig_run
-                    os.system = orig_system
-                    os.popen = orig_popen_os
-            finally:
-                os.chdir(orig_cwd)
-
-    def test_standalone_prefix_install_without_git_or_local_package(self):
-        base_python = getattr(sys, "_base_executable", sys.executable)
-        with _short_temp_dir() as tmp:
-            tmp_path = Path(tmp)
-            prefix = tmp_path / "prefix"
-            pip_tmp = tmp_path / "t"
-            pip_tmp.mkdir(exist_ok=True)
-            src_stage = tmp_path / "src"
-            contracts_pkg = _stage_package(CONTRACTS_SRC, src_stage / "shared-contracts")
-            github_pkg = _stage_package(GITHUB_SRC, src_stage / "github-collaboration")
-            env = {k: v for k, v in os.environ.items() if k not in {"GH_TOKEN", "GITHUB_TOKEN", "PYTHONPATH"}}
-            pip_env = dict(env, TEMP=str(pip_tmp), TMP=str(pip_tmp), TMPDIR=str(pip_tmp))
-            install = subprocess.run(
-                [
-                    sys.executable,
-                    "-m",
-                    "pip",
-                    "install",
-                    "--disable-pip-version-check",
-                    "--no-index",
-                    "--no-build-isolation",
-                    "--no-deps",
-                    "--prefix",
-                    str(prefix),
-                    str(contracts_pkg),
-                    str(github_pkg),
-                ],
-                capture_output=True,
-                text=True,
-                timeout=120,
-                env=pip_env,
-            )
-            self.assertEqual(install.returncode, 0, install.stderr + install.stdout)
-            site_dirs = list(prefix.rglob("site-packages"))
-            self.assertTrue(site_dirs, f"No site-packages created under {prefix}")
-
-            # Verify local-execution & root packages are completely absent using base_python -I
-            for forbidden_mod in ("agent_knowledge", "agent_knowledge_local"):
-                probe = subprocess.run(
-                    [base_python, "-I", "-c", f"import sys; sys.path.insert(0, {str(site_dirs[0])!r}); import {forbidden_mod}"],
-                    cwd=tmp_path,
-                    env=env,
-                    capture_output=True,
-                    text=True,
-                    timeout=20,
-                )
-                self.assertNotEqual(probe.returncode, 0, f"{forbidden_mod} should not be importable")
-
-            # Strip Git from PATH and invoke ak-github executable
-            isolated_env = dict(env, PYTHONPATH=str(site_dirs[0]), PATH=str(tmp_path / "empty-bin"))
-            (tmp_path / "empty-bin").mkdir()
-            scripts_dir = prefix / ("Scripts" if os.name == "nt" else "bin")
-            ak_github_bin = scripts_dir / ("ak-github.exe" if os.name == "nt" else "ak-github")
-            self.assertTrue(ak_github_bin.is_file(), f"Missing {ak_github_bin}")
-
-            help_res = subprocess.run(
-                [str(ak_github_bin), "--help"],
-                cwd=tmp_path,
-                env=isolated_env,
-                capture_output=True,
-                text=True,
-                timeout=20,
-            )
-            self.assertEqual(help_res.returncode, 0, help_res.stderr)
-            self.assertIn("usage: ak-github", help_res.stdout)
-
-            methods_ro = subprocess.run(
-                [str(ak_github_bin), "--repo", "owner/repo", "methods"],
-                cwd=tmp_path,
-                env=isolated_env,
-                capture_output=True,
-                text=True,
-                timeout=20,
-            )
-            self.assertEqual(methods_ro.returncode, 0, methods_ro.stderr)
-            self.assertEqual(len(json.loads(methods_ro.stdout)), 7)
-
-            methods_rw = subprocess.run(
-                [str(ak_github_bin), "--repo", "owner/repo", "--allow-writes", "methods"],
-                cwd=tmp_path,
-                env=isolated_env,
-                capture_output=True,
-                text=True,
-                timeout=20,
-            )
-            self.assertEqual(methods_rw.returncode, 0, methods_rw.stderr)
-            self.assertEqual(len(json.loads(methods_rw.stdout)), 8)
-
-            mcp_msgs = [
-                {"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18"}},
-                {"jsonrpc": "2.0", "method": "notifications/initialized"},
-                {"jsonrpc": "2.0", "id": 2, "method": "tools/list"},
-            ]
-            mcp_res = subprocess.run(
-                [str(ak_github_bin), "--repo", "owner/repo", "mcp"],
-                cwd=tmp_path,
-                env=isolated_env,
-                input="\n".join(json.dumps(m) for m in mcp_msgs) + "\n",
-                capture_output=True,
-                text=True,
-                timeout=20,
-            )
-            self.assertEqual(mcp_res.returncode, 0, mcp_res.stderr)
-            self.assertEqual(mcp_res.stderr, "")
-            replies = [json.loads(line) for line in mcp_res.stdout.splitlines()]
-            self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "agent-knowledge-github")
-            self.assertEqual(len(replies[1]["result"]["tools"]), 7)
-            self.assertFalse((tmp_path / ".local").exists())
 
     def test_duplicate_content_rejects_new_operation_without_writing(self):
         api = SimulatedGitHubAPI()
-        tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+        tools = ProgressService("owner/repo", api=api, allow_writes=True)
         for original_operation in ("op-first", None):
             with self.subTest(original_operation=original_operation):
                 api.comments[1] = []
@@ -416,7 +243,7 @@ class GitHubCollaborationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
             # Stateless by default (receipts_dir=None)
-            tools = CollaborationTools("owner/repo", api=api, allow_writes=True)
+            tools = ProgressService("owner/repo", api=api, allow_writes=True)
             res1 = tools.report_progress(1, "in_progress", "dev-1", "laptop-1", "Working", operation_id="op-1")
             self.assertTrue(res1["changed"])
             self.assertEqual(res1["operation_id"], "op-1")
@@ -479,23 +306,7 @@ class GitHubCollaborationTests(unittest.TestCase):
         # Truncated Git tree rejected explicitly
         api.trees["a" * 40]["truncated"] = True
         with self.assertRaisesRegex(ValueError, "truncated"):
-            CollaborationTools("owner/repo", api=api).get_context()
-
-    def test_legacy_ak_github_deprecation_and_compat_shim(self):
-        from agent_knowledge import github_tasks
-
-        out = io.StringIO()
-        orig_stdout = sys.stdout
-        sys.stdout = out
-        try:
-            with warnings.catch_warnings(record=True) as caught:
-                warnings.simplefilter("always", DeprecationWarning)
-                rc = github_tasks.main(["--repo", "owner/repo", "methods"])
-        finally:
-            sys.stdout = orig_stdout
-        self.assertEqual(rc, 0)
-        self.assertEqual(len(json.loads(out.getvalue())), 4)
-        self.assertTrue(any("ak-github" in str(item.message) for item in caught))
+            ProgressService("owner/repo", api=api).get_knowledge_reference("main")
 
 
 if __name__ == "__main__":

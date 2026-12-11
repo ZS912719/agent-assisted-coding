@@ -1,6 +1,5 @@
 """Pinned, advisory feature-overlap review via the direct DeepSeek official API."""
 
-import argparse
 import hashlib
 import io
 import json
@@ -15,8 +14,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from ._git_local import git, revision
-from .errors import KnowledgeError
-from .github_tasks import repository_name, text_field, utf8_stdio
+from agent_knowledge_contracts import KnowledgeError
+from agent_knowledge_github import repository_name, text_field, utf8_stdio
 
 
 def redact(text):
@@ -213,7 +212,7 @@ class SnapshotTools:
     """In-process read-only snapshot tools plus the validated report sink."""
 
     def __init__(self, workspace, request, manifest):
-        from .overlap_report import ReportTools
+        from ._report import ReportTools
         self.workspace = Path(workspace)
         self.request = request
         self.manifest = manifest
@@ -221,7 +220,7 @@ class SnapshotTools:
         self.sink = ReportTools(request, manifest, self.accepted)
 
     def openai_tools(self):
-        from .overlap_report import report_schema
+        from ._report import report_schema
         side_schema = {"type": "string", "enum": ["base", "head"]}
         specs = [
             ("list_files", "List sorted snapshot paths for a revision.",
@@ -395,7 +394,7 @@ def run_review(checkout, repository, mode, base, head, subject, config, destinat
         if type(max_steps) is not int or not 1 <= max_steps <= 40:
             raise ValueError("max_steps must be an integer between 1 and 40")
 
-        with tempfile.TemporaryDirectory(prefix="ak-overlap-") as temporary:
+        with tempfile.TemporaryDirectory(prefix="collab-review-") as temporary:
             workspace = Path(temporary)
             request, manifest = prepare(checkout, repository, mode, base, head, subject, workspace)
             report.update({key: request[key] for key in ("base_sha", "head_sha", "subject_digest")})
@@ -504,30 +503,3 @@ def render_summary(report):
             lines.append(f"- [{evidence['side']} {evidence['path']}:{evidence['line']}]({url})")
     lines += ["", "Limitations:"] + ["- " + value for value in report["limitations"]]
     return "\n".join(lines) + "\n"
-
-
-def main(argv=None):
-    utf8_stdio()
-    parser = argparse.ArgumentParser(prog="ak-overlap")
-    parser.add_argument("--repo", required=True)
-    parser.add_argument("--checkout", default=".")
-    parser.add_argument("--mode", choices=("task", "pr"), required=True)
-    parser.add_argument("--base", required=True)
-    parser.add_argument("--head", default="HEAD")
-    parser.add_argument("--subject", required=True, help="JSON file produced by get_task or PR input preparation")
-    parser.add_argument("--config", required=True)
-    parser.add_argument("--destination", required=True, help="New private run directory, normally under .local")
-    args = parser.parse_args(argv)
-    try:
-        subject = json.loads(Path(args.subject).read_text(encoding="utf-8-sig"))
-        config = json.loads(Path(args.config).read_text(encoding="utf-8-sig"))
-        result = run_review(args.checkout, args.repo, args.mode, args.base, args.head, subject, config, args.destination)
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return 2 if result["status"] == "incomplete" else 0
-    except (OSError, ValueError) as error:
-        print("Overlap error: " + redact(str(error)), file=sys.stderr)
-        return 2
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

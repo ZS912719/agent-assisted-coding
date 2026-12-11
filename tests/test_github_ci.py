@@ -5,7 +5,7 @@ import yaml
 
 from agent_knowledge.github_ci import fetch_source, prepare_subject, publish
 from agent_knowledge.overlap import prepare, subject_digest, write_json
-from test_github_tasks import FakeAPI
+from test_progress_transport import FakeAPI
 from test_overlap import response, source
 
 
@@ -93,6 +93,9 @@ def test_workflow_uses_trusted_tools_and_separate_publish_permissions():
     assert review_step["working-directory"] == "tools"
     assert "GH_TOKEN" not in review_step["env"]
     assert review_step["env"]["AK_REVIEW_KEY_ENV"] == "DEEPSEEK_API_KEY"
+    install = next(s for s in analyze["steps"] if s.get("name") == "Install trusted internal review services")
+    assert install["working-directory"] == "tools" and install["run"] == "python -m pip install ."
+    assert any(s.get("name") == "Install trusted internal review services" for s in publish_job["steps"])
     for job in workflow["jobs"].values():
         for step in job["steps"]:
             if "uses" in step:

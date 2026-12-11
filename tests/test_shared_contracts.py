@@ -1,4 +1,4 @@
-"""Tests for shared-contracts dependency isolation, v1 contract validation, and stdio MCP framing."""
+"""Tests for shared-contracts dependency isolation, v1 contract validation, and data validation."""
 
 import ast
 import copy
@@ -17,7 +17,6 @@ from agent_knowledge_contracts import (
     ContractValidationError,
     canonical_digest,
     normalize_relative_path,
-    serve_client,
     validate_execution_receipt,
     validate_execution_request,
     validate_knowledge_proposal,
@@ -340,40 +339,6 @@ class SharedContractsTests(unittest.TestCase):
         }
         with self.assertRaises(ContractValidationError):
             validate_knowledge_proposal(bad_proposal)
-
-    def test_serve_client_framing(self):
-        class FakeClient:
-            def schemas(self):
-                return [{"name": "ping_tool", "description": "ok", "inputSchema": {"type": "object"}}]
-
-            def call(self, name, arguments):
-                return {"tool": name, "args": arguments}
-
-        incoming = io.StringIO(
-            "\n".join(
-                [
-                    json.dumps({"jsonrpc": "2.0", "id": 1, "method": "initialize"}),
-                    json.dumps({"jsonrpc": "2.0", "method": "notifications/initialized"}),
-                    json.dumps({"jsonrpc": "2.0", "id": 2, "method": "tools/list"}),
-                    json.dumps(
-                        {
-                            "jsonrpc": "2.0",
-                            "id": 3,
-                            "method": "tools/call",
-                            "params": {"name": "ping_tool", "arguments": {"x": 1}},
-                        }
-                    ),
-                ]
-            )
-            + "\n"
-        )
-        outgoing = io.StringIO()
-        serve_client(FakeClient(), "test-instructions", incoming, outgoing, server_name="contracts-test")
-        replies = [json.loads(line) for line in outgoing.getvalue().splitlines()]
-        self.assertEqual(len(replies), 3)
-        self.assertEqual(replies[0]["result"]["serverInfo"]["name"], "contracts-test")
-        self.assertEqual(replies[1]["result"]["tools"][0]["name"], "ping_tool")
-        self.assertEqual(json.loads(replies[2]["result"]["content"][0]["text"]), {"tool": "ping_tool", "args": {"x": 1}})
 
 
 if __name__ == "__main__":

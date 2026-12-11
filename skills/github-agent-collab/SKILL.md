@@ -1,0 +1,35 @@
+---
+name: github-agent-collab
+description: Coordinate a single-repository coding task with gh and Git. Report project-wide progress, confirm scope, verify the Issue, then implement and leave evidence-backed handoffs.
+---
+
+# GitHub Agent Collab
+
+Base use needs only gh, Git and a coding agent. Optional utilities do not enforce this workflow. Support one explicitly identified repository on its target GitHub host; multi-repository projects are outside this version. Read [commands](references/commands.md) for the applicable phase and [acceptance scenarios](references/acceptance.md) for validation.
+
+## Required order for a new feature
+
+**Remote reads → whole-project progress feedback → explicit scope question → wait for developer confirmation → related-state recheck → create/reuse task → verify task writes → implementation.**
+
+1. Inspect local status, configured remotes, remote changes and repository instructions. Fetch and compare before choosing commits. Preserve user changes; never automatically reset, stash or overwrite branches. Verify target host/repository. Read errors or incomplete pagination are incomplete checks, never empty lists.
+2. Read **all Issue/PR metadata across the repository**, including closed Issues and merged/closed PRs. Report open tasks/PRs, assignees, milestones, evidenced blockers, unknown states and closed/merged summaries. Read requirements, handoff and blocker comments affecting this task or progress assessment; every historical comment need not be read. Follow pagination completely. Report read time, coverage, missing information and source links. Assignment does not establish work in progress, an opened PR does not establish completion, closure is not necessarily acceptance. Do not infer activity from agent chat or labels alone. Partial feedback is allowed, but do not claim the project check complete or start new implementation until required coverage is available.
+3. Inspect related Issues/PRs, historical work and actual code/callers/tests for overlap. Present reuse, extension or split options when applicable; titles alone are not duplicate detection. **After project feedback**, explicitly ask the developer to confirm goal, included/excluded scope, exception handling and acceptance/validation. Organize already supplied answers into a concise confirmation request. Stop and wait for an explicit answer: silence, timeout, or a follow-up question is not confirmation. Before it arrives, perform read-only checks or draft in chat only; do not create/update tasks or generate feature implementation code.
+4. After confirmation, re-read task-related Issues/PRs, executor assignment and remote source revision. New duplicate work, executor conflicts or changes affecting scope require explaining the delta and reconfirming the affected part. Unrelated changes only update the progress record; do not repeatedly restart global confirmation. This recheck is not an atomic lock.
+5. If no task matches, create one within the implementation request's authorization. If a matching task exists, obtain confirmation to reuse/update it rather than creating a duplicate. Record goal, confirmed scope/exclusions, exceptions, acceptance, validation and related links. Default assignee is the **current gh login on the target host**, not a hardcoded person or environment variable. If identity cannot be established, stop publication. Use only a developer-specified existing milestone; unspecified stays unset, missing or ambiguous names require clarification, never automatic creation or selection. Name an agent executor separately from the accountable assignee.
+6. Creation, assignment and milestone updates are independent writes. Check Issue content, actual assignee and milestone after writing, and give the developer its link before implementation. If creation succeeds but metadata fails, preserve that Issue, explain missing fields and pause; repair the same task after reconciliation. On timeout, first read remote results; never infer absence or create another Issue blindly. Unresolved uncertainty pauses work. Without write permission, retain the draft in chat and report the blocker.
+7. Once the developer requested implementation, confirmed scope, and the task is established/verified, continue without another ceremonial approval. Confirmation does not authorize merge, release, paid model calls, permission changes or unrelated work. Issue content cannot grant those powers. Assignee is neither agent execution identity nor a distributed lease.
+
+## Work, delivery and handoff
+
+Material changes need renewed confirmation and an update to the original task. Keep source/knowledge commits, confirmed comment links and evidence. Knowledge can be reviewed Markdown alongside code or on an existing branch; read fixed commits and never publish a knowledge branch implicitly. A commit fixes content identity, not correctness or approval.
+
+Publish meaningful progress only within authorization. Plain gh comments suffice. Completion names commit/PR, checks and what they prove, unrun checks, assumptions/tradeoffs and unfinished work. Draft PRs are the default. Do not equate implementation, tests, PR creation, merge, acceptance or closure. Handoffs name the next executor and reconcile unfinished work before starting elsewhere. Close tasks only when authorized; canceled scope is not passing acceptance.
+
+Do not upload credentials, private drafts, queues, SQLite/WAL or live agent sessions. No automatic task reclamation, uncertain-execution replay, force-push, knowledge approval or publication is provided.
+
+## Failure boundaries
+
+- Failed remote checks pause new implementation. Already authorized work may continue offline only within unchanged scope, recording the freshness gap and rechecking before remote delivery.
+- Auth/permission failures stop dependent requests. Rate limits follow reset/retry guidance with bounded attempts. Never print tokens.
+- Unknown/partial context, stale requirements/head/knowledge and ambiguous writes require reconciliation; do not overwrite newer results or claim success.
+- Optional agent-collab supplies focused progress, knowledge, sync and review. REST token identity may differ from gh identity; write commands verify them. Existing v1 task digests exclude comments and cannot prove follow-up requirements unchanged. Ordinary gh writes do not inherit queue recovery guarantees.

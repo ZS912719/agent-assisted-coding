@@ -1,5 +1,7 @@
 # GitHub Actions overlap checks
 
+> Current executable: [agent-collab](optional-tools.md). Legacy command examples below are historical and are not supported entry points. Retained data/algorithm policies still apply; use the current guide for invocation.
+
 The [workflow](../.github/workflows/feature-overlap.yml) calls the shared Python CLI directly and
 invokes the official DeepSeek Chat Completions API via standard-library HTTPS. It does not require
 Node.js, an external CLI harness, an MCP server, or an online developer workstation. The workflow
@@ -81,10 +83,10 @@ python -m agent_knowledge.github_ci fetch --repo OWNER/REPO --mode task --number
 
 Preparation/fetch need a read-capable `GH_TOKEN`; `review` uses `AK_REVIEW_MODEL`,
 `AK_REVIEW_API_BASE`, `AK_REVIEW_KEY_ENV`, and `AK_REVIEW_API_KEY`. For personal local publishing,
-use the task CLI's `report_progress` command; the CI publisher intentionally edits only GitHub
+use `agent-collab --repo OWNER/REPO --allow-writes progress publish` (or plain `gh issue comment` in the base Skill); the CI publisher intentionally edits only GitHub
 Actions bot summaries.
 
-Local checks use `python -m pytest -q`, `npm test` and `npm run test:package`. Tests simulate API
+Local checks use `python -m pytest -q` and `npm run test:package`. Tests simulate API
 boundaries; they do not prove provider credentials, report quality, hosted Actions execution or
 independent-device operation. A real acceptance test requires creating/inspecting a task across
 devices, reading exact context and overlap reports, delivering a linked PR, and verifying a new
@@ -92,8 +94,8 @@ push supersedes the earlier report. Record actual results before claiming the tw
 is accepted.
 
 Use [the GitHub onboarding prompt](prompts/github-onboarding.md) to connect another device with
-any stdio MCP client without changing provider defaults or starting work. A ready label and an MCP
-connection do not establish an execution lease or replace explicit assignment.
+the Skill and `gh` without changing provider defaults or starting work. A ready label and Skill
+access do not establish an execution lease or replace explicit assignment.
 
 ## Historical deployment record — 2026-11-30 (prior harness)
 

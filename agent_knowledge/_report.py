@@ -1,11 +1,9 @@
-"""One-purpose MCP sink for a pinned, validated overlap report."""
+"""Internal validated report sink for a pinned, validated overlap report."""
 
-import argparse
 import hashlib
 import json
 from pathlib import Path
 
-from .mcp import serve_client
 from .overlap import redact, validate_report
 
 
@@ -35,11 +33,6 @@ class ReportTools:
         self.manifest = manifest
         self.output = Path(output)
 
-    def schemas(self):
-        return [{"name": "submit_report", "description": "Finalize this review: validate and store exactly one report for the pinned request. Call once after inspecting evidence, then end the session. No code or arbitrary paths can be written.",
-                 "inputSchema": {"type": "object", "properties": {"report": report_schema()},
-                                 "required": ["report"], "additionalProperties": False}}]
-
     def call(self, name, arguments):
         if name != "submit_report" or not isinstance(arguments, dict) or set(arguments) != {"report"}:
             raise ValueError("Only submit_report(report) is available")
@@ -57,23 +50,3 @@ class ReportTools:
                 handle.write(canonical)
         return {"accepted": True, "status": report["status"],
                 "digest": hashlib.sha256(canonical.encode()).hexdigest(), "next_action": "End the review session."}
-
-
-def main(argv=None):
-    parser = argparse.ArgumentParser(prog="overlap-report-mcp")
-    parser.add_argument("--request", required=True)
-    parser.add_argument("--manifest", required=True)
-    parser.add_argument("--output", required=True)
-    args = parser.parse_args(argv)
-    request_path, manifest_path, output_path = map(lambda value: Path(value).resolve(),
-                                                 (args.request, args.manifest, args.output))
-    if not request_path.parent == manifest_path.parent == output_path.parent or output_path.name != "accepted-report.json":
-        parser.error("The report sink must use the pinned workspace and accepted-report.json")
-    client = ReportTools(json.loads(request_path.read_text(encoding="utf-8")),
-                         json.loads(manifest_path.read_text(encoding="utf-8")), output_path)
-    serve_client(client, "Submit only the final report for this pinned review. No execution, publication or arbitrary writes are provided.")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

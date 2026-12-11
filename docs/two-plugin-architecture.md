@@ -1,5 +1,7 @@
 # Two-plugin architecture and handoff contracts
 
+> Historical architecture/acceptance record. The current default is [Skill + gh/Git](github-first.md), with focused optional utilities and removed legacy CLI/MCP. Issue #14 was closed as not planned by user direction, not accepted; real physical two-device/account evidence remains unrun and a replacement task awaits separate creation. Older statements below describe their recorded revision.
+
 This document defines the architecture contract for splitting the repository into independently enableable MCP plugins and a decoupled synchronization coordinator. It fulfills Issue #9 and governs downstream implementation in Issues #10–#14.
 
 Authoritative decisions are recorded in [Decision 0001](decisions/0001-github-first.md) and [Decision 0002](decisions/0002-two-plugin-architecture.md).

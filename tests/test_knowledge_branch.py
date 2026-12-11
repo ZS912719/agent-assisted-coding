@@ -16,7 +16,7 @@ for rel in ("packages/shared-contracts", "packages/github-collaboration", "packa
         sys.path.insert(0, p)
 
 from agent_knowledge_contracts import ContractValidationError, validate_knowledge_proposal, validate_knowledge_reference
-from agent_knowledge_github import CollaborationTools, GitHubError, verify_proposal_against_remote
+from agent_knowledge_github import ProgressService, GitHubError, verify_proposal_against_remote
 from agent_knowledge_sync import SyncCoordinator, SyncQueueStore
 
 
@@ -99,9 +99,9 @@ class KnowledgeBranchTests(unittest.TestCase):
         subprocess.run = deny
         os.system = deny
         try:
-            # Device A & Device B are completely independent CollaborationTools instances without local checkout/SQLite
-            dev_a = CollaborationTools("owner/repo", api=api)
-            dev_b = CollaborationTools("owner/repo", api=api)
+            # Device A & Device B are completely independent ProgressService instances without local checkout/SQLite
+            dev_a = ProgressService("owner/repo", api=api)
+            dev_b = ProgressService("owner/repo", api=api)
 
             ref_a = dev_a.get_knowledge_reference(
                 "team-knowledge-vault",
@@ -132,7 +132,7 @@ class KnowledgeBranchTests(unittest.TestCase):
 
     def test_failure_modes_surface_explicitly_without_fabricating_resolved_packet(self):
         api = KnowledgeBranchAPI()
-        tools = CollaborationTools("owner/repo", api=api)
+        tools = ProgressService("owner/repo", api=api)
 
         for mode, expected_status in (
             ("branch_missing", "branch_missing"),
@@ -195,7 +195,7 @@ class KnowledgeBranchTests(unittest.TestCase):
         # Queue offline during outage, then check after reconnect
         with tempfile.TemporaryDirectory() as tmp:
             store = SyncQueueStore(Path(tmp) / "sync")
-            coord = SyncCoordinator(store, CollaborationTools("owner/repo", api=api))
+            coord = SyncCoordinator(store, ProgressService("owner/repo", api=api))
             coord.enqueue_knowledge_proposal(proposal)
 
             api.mode = "offline"
@@ -217,7 +217,7 @@ class KnowledgeBranchTests(unittest.TestCase):
     def test_missing_indexed_document_surfaces_stale_reference_instead_of_resolved(self):
         api = KnowledgeBranchAPI()
         del api.files[api.commit_v1]["topics/Workflow.md"]
-        tools = CollaborationTools("owner/repo", api=api)
+        tools = ProgressService("owner/repo", api=api)
 
         res = tools.get_knowledge_reference("team-knowledge-vault")
         validate_knowledge_reference(res)
@@ -229,7 +229,7 @@ class KnowledgeBranchTests(unittest.TestCase):
 
     def test_rate_limited_distinguished_from_offline_diagnostic(self):
         api = KnowledgeBranchAPI()
-        tools = CollaborationTools("owner/repo", api=api)
+        tools = ProgressService("owner/repo", api=api)
         linked = {"issue_number": 21, "pr_number": None, "source_commit": "b" * 40}
 
         api.mode = "offline"
@@ -276,7 +276,7 @@ class KnowledgeBranchTests(unittest.TestCase):
                 with self.subTest(pinned=pinned, code=error.code):
                     api = KnowledgeBranchAPI()
                     api.blob_failures["Context-Index.md"] = error
-                    tools = CollaborationTools("owner/repo", api=api)
+                    tools = ProgressService("owner/repo", api=api)
 
                     res = tools.get_knowledge_reference(
                         "team-knowledge-vault",
@@ -318,7 +318,7 @@ class KnowledgeBranchTests(unittest.TestCase):
             with self.subTest(code=error.code):
                 api = KnowledgeBranchAPI()
                 api.blob_failures["topics/Workflow.md"] = error
-                tools = CollaborationTools("owner/repo", api=api)
+                tools = ProgressService("owner/repo", api=api)
 
                 res = tools.get_knowledge_reference("team-knowledge-vault", linked_task=linked)
                 validate_knowledge_reference(res)
@@ -349,7 +349,7 @@ class KnowledgeBranchTests(unittest.TestCase):
                         code=err_code,
                         status_code=status_code,
                     )
-                    tools = CollaborationTools("owner/repo", api=api)
+                    tools = ProgressService("owner/repo", api=api)
                     with self.assertRaises(GitHubError) as ctx:
                         tools.get_knowledge_reference("team-knowledge-vault")
                     self.assertEqual(ctx.exception.code, err_code)
@@ -364,7 +364,7 @@ class KnowledgeBranchTests(unittest.TestCase):
                 with self.subTest(stage=target_path, malformed=case_name):
                     api = KnowledgeBranchAPI()
                     api.blob_overrides[target_path] = payload
-                    tools = CollaborationTools("owner/repo", api=api)
+                    tools = ProgressService("owner/repo", api=api)
                     with self.assertRaises(ValueError) as ctx:
                         tools.get_knowledge_reference("team-knowledge-vault")
                     self.assertNotIsInstance(ctx.exception, GitHubError)

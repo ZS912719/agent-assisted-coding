@@ -93,6 +93,9 @@ jobs:
               raise SystemExit('DeepSeek review configuration incomplete; see the job summary.')
           print('DeepSeek review model, endpoint and key configuration are present; authentication has not been tested.')
           PY
+      - name: Install trusted internal review services
+        working-directory: tools
+        run: python -m pip install .
       - name: Prepare pinned input with read-only GitHub access
         id: prepare
         working-directory: tools
@@ -159,6 +162,8 @@ jobs:
         with:
           name: overlap-report
           path: .local/report
+      - name: Install trusted internal review services
+        run: python -m pip install .
       - name: Reject stale results and update the bot summary
         env:
           GH_TOKEN: ${{ github.token }}

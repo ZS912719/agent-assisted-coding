@@ -1,5 +1,7 @@
 # Two-plugin isolation, outage reconciliation & cross-device acceptance (`#14`)
 
+> Historical architecture/acceptance record. The current default is [Skill + gh/Git](github-first.md), with focused optional utilities and removed legacy CLI/MCP. Issue #14 was closed as not planned by user direction, not accepted; real physical two-device/account evidence remains unrun and a replacement task awaits separate creation. Older statements below describe their recorded revision.
+
 This record documents the acceptance matrix, verified outcomes, explicit proved/not-proved boundaries, unrun live checks, and pre-merge assumptions/trade-offs across Issues #9–#14.
 
 ---

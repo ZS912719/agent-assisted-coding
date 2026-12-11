@@ -660,3 +660,154 @@ Approach: Compare remote heads and related Issues/PRs; inspect package metadata,
 Request: Commit/push to main, build installation packages and create GitHub release v0.1.0. The user explicitly chose to include the Issue #18 fix and unify Python/npm package versions to 0.1.0, stop on failed verification, and avoid npm/PyPI registry publication.
 
 Approach: Fetch and compare origin, inspect duplicate Issues/PRs/releases, track the release in #25, and preserve separate Conventional Commits for Issue #18, installation docs and version alignment. Update package dependencies/runtime version strings and active installation examples; retain contract schema versions and historical evidence. Build root/component wheels and sdists plus npm tgz from tracked files, verify metadata and clean offline installations, record assumptions/trade-offs in AI_LOG.md before integrating main, require Linux/Windows hosted checks, then tag/publish GitHub release assets with SHA-256 checksums. Do not include private state, alter client configuration, invoke paid models, or close #14.
+
+
+## Skill-first collaboration — Issue #26 — 2026-12-10
+
+### Reproducible prompt
+
+> Simplify this repository around Skill + gh/Git for coding agents. Create four Issues assigned to ZS912719, execute sequentially in the current chat, keep old CLI/MCP interfaces and all data, handle #20 separately, close #14 as scope retirement pending a separately created future task, run tests and open a draft PR without merging or releasing. First add a repository-distributed Skill with preflight, confirmed requirements, pinned context, progress and handoff guidance.
+
+### Approach and results
+
+- Fetched origin and compared refs; main matches 70c6757. Local knowledge branch is 31 commits ahead and zero behind its remote; preserve it unpushed. Issues #26–#29 created after duplicate checks, assigned to ZS912719; #14 closed as not planned with explicit unrun-live-evidence explanation. #20 remains open.
+- Added skills/github-agent-collab with parameterized gh/Git examples, full comment pagination, read-before-write, explicit executor and scope, and commit-pinned Markdown. Base use has no Python/Node/MCP requirement. No global installation or runtime behavior change.
+- Skill validation and command walkthrough are recorded in #29; metadata validation is run before this commit. No model or live fixture publication is part of the walkthrough.
+
+
+## Skill-first default documentation — Issue #27 — 2026-12-10
+
+### Reproducible prompt and approach
+
+> Make Skill + gh/Git the default setup and workflow for coding agents. Retain the old installation instructions and MCP onboarding as optional documentation; keep compatibility/data, close #14 as not planned without claiming acceptance, leave #20 independent, and prepare a draft PR only after tests.
+
+- Rewrote README, onboarding and github-first workflow around the repository Skill, gh/Git authentication, full comment inspection, fixed commits and explicit scope/executor. Added Decision 0003 and updated the capability index and historical-record notices.
+- Moved existing package/MCP setup to docs/optional-tools.md and docs/prompts/github-mcp-onboarding.md. The v0.1.0 release remains explicitly historical; no version or release was changed.
+- Compatibility code, data and client configuration remain unchanged. The remote repository description should change only when this proposal is merged; proposed description: "Skill-first GitHub collaboration for coding agents using gh/Git, with optional progress, knowledge and recovery CLI utilities and compatible MCP."
+- Link/archive and workflow checks are recorded in #29. Documentation reflects #14 retirement and unrun future physical acceptance, not success.
+
+
+## Optional CLI boundaries — Issue #28 — 2026-12-10
+
+### Reproducible prompt and approach
+
+> Keep valuable optional CLI logic without making MCP mandatory. Reuse existing entry points for idempotent progress, checked knowledge, durable synchronization and advisory overlap review. Document minimal installations, authentication and failure semantics; preserve all interfaces/data and keep #20 separate.
+
+- Expanded docs/optional-tools.md with per-capability package selection and direct CLI examples; linked it from collaboration, sync and knowledge references. Base Skill use stays gh/Git-only. Aggregate and component installs remain alternatives.
+- Documented direct progress versus persisted sync guarantees, actual operation IDs, uncertain-write read-back, stale-result refusal, explicit auth failure, bounded retries and incomplete knowledge results. No backend implementation or new CLI was added.
+- Offline source-launcher smoke checks: both runtime checks passed; ak-github exposes 7 read / 8 opt-in methods, legacy ak github exposes 4 read methods; empty private sync status passed. No live progress or provider request was made. Existing regression suites run in #29.
+
+
+## Skill-first migration verification — Issue #29 — 2026-12-10
+
+### Reproducible prompt
+
+> Execute tasks #26–#29 sequentially in this chat with ZS912719 accountable. Preserve old CLI/MCP interfaces and data, keep #20 separate, close #14 as not planned pending a later replacement task, verify the Skill-first migration and open a draft PR after tests. Do not merge or publish a release.
+
+### Implementation and evidence
+
+- Added tests/test_skill_workflow.py and an offline gh boundary at tests/fixtures/skill_gh.py. Execute the actual reference command blocks in PowerShell on Windows or POSIX sh on Linux, using a local bare Git remote, fixed context commits, spaced body-file paths and a shell-local mock gh. Exercise full comments, publication evidence/draft flag, read failures and accepted-write timeout/read-back without repost. These are command/fixture checks, not model compliance tests or real gh API acceptance.
+- Include the Skill/resources and optional-tools guide in npm archives. Extend installed-archive link checks, retain the private-state allowlist and old CLI tests, and separate Skill walkthrough from optional CLI/MCP regression steps in secret-free Linux/Windows CI. Runtime Python packages, command parsers, protocols, schemas, versions, queues and user settings are unchanged.
+- Skill quick_validate passed. Active document links/fences and README local-path checks passed. Full local Python regression: 81 passed, 25 subtests passed in 57.57s; npm launcher: 5/5; offline archive install and links: 1/1. After strengthening mock target-parameter checks, focused walkthrough rerun: 3/3 in 7.70s. Hosted results are pending until the draft PR runs.
+- Initial walkthrough attempts failed on the sandbox's long Windows temp path; moved only the test workspace under ignored .local. The local Git transport then encountered the sandbox MSYS named-object restriction; unchanged test commands passed with normal permissions. No real API test comments or model calls were used. The existing .specstory directory was not staged.
+
+### Assumptions and implicit tradeoffs
+
+- Coding agents can execute gh/Git; the Skill guides behavior and cannot enforce compliance, consensus, exclusive execution or permissions. Mock gh does not validate live gh/GitHub compatibility or account policies.
+- This first pass simplifies setup and default workflow, retaining maintenance cost for compatibility rather than deleting shared code. CI still imports the legacy github_tasks wrapper and MCP framing remains in shared contracts.
+- Python wheels remain optional utility packages; the portable Skill ships from source and in npm archives. Existing v0.1.0 release assets are not replaced. No global installation is performed.
+- Plain gh comments need manual read-back on uncertainty; durable queues remain opt-in, single-operator and not exactly-once. Existing Actions labels/triggers remain intact and model runs remain separately authorized.
+- #14 closure retires its scope and is not acceptance; future physical two-device/account validation awaits a separately created task. #20 remains open. Private knowledge branch and remote description are not published as part of this draft proposal; a description aligned with the new default is recorded under #27 for merge-time use.
+
+
+### Draft delivery and hosted result — 2026-12-10
+
+Implementation head `13e1c7931c3f92546690488b4421453e94bdbf97` is published only on `codex/skill-first-collaboration`, draft PR [#30](https://github.com/ZS912719/github-agent-collab/pull/30). [GitHub-first checks run 48657046142](https://github.com/ZS912719/github-agent-collab/actions/runs/48657046142) passed both Ubuntu and Windows jobs, including the three Skill scenarios, optional CLI/legacy MCP regressions, launchers and offline package checks. No merge or release was performed; #26–#29 await review/merge, #20 remains separate and open, and #14 is closed as not planned rather than accepted.
+
+The unchanged optional Feature overlap review workflow [run 48657046410](https://github.com/ZS912719/github-agent-collab/actions/runs/48657046410) returned startup_failure with no jobs/logs. GitHub reports a likely workflow-file issue but exposes no more precise error here. A prior run at daebf98 (48530153907) also failed at startup. This is disclosed, not counted as passing, retried with provider credentials or repaired in this scope. No model job ran.
+
+The corresponding local knowledge topics/index were updated on the private local branch without pushing or switching the source checkout. Remote repository description is deferred until merge as recorded in #27. The following documentation-only delivery record does not change the tested implementation; its final-head hosted check is attached to PR #30.
+
+Integrated branch diff verification caught one trailing blank line in the moved optional guide; removed it. Earlier working-diff checks did not cover that already committed addition. `git diff --check origin/main` is the final integrated check, with no runtime change.
+
+
+## Confirmed breaking revision: Skill gates (#26) — 2026-12-10
+
+Prompt: Revise PR #30 for one repository only, replace old command names with focused agent-collab and remove MCP. Preserve useful functions/v1 data, Python CLI and Skill-only npm distribution, REST auth with identity checks. Apply AC1–AC12: whole-project feedback, explicit scope confirmation, related recheck, confirmed task and metadata verification precede coding. Default assignee is current target-host gh login; milestone only when specified. Actual Codex validation uses isolated repositories and simulated GitHub with existing ChatGPT login, no extra paid API or real test writes. No merge/release.
+
+Approach: Remote PR/Issues compared; existing #26–#29 revised without duplicate tasks. Rewrote Skill, phase commands and full acceptance reference. Actual agent checks follow; text and command mocks are not compliance evidence.
+
+
+## Focused CLI and interface retirement (#28) — 2026-12-10
+
+Prompt: Implement the confirmed agent-collab progress/knowledge/sync/review interface; remove ak, ak github, ak-github, ak-sync, ak-overlap aliases and all MCP servers. Migrate CI/review/sync callers before deleting compatibility layers. Preserve v1 data and error/validation protections; no merge or release.
+
+Approach/results: Replaced root entry point with agent-collab; moved validated progress logic to ProgressService, removed schemas/call dispatch and unused context adapters. CI and overlap import internal services directly; fixed CI error handling's stale coordinator import during migration. The provider report validator remains internal, without an MCP main/server. Removed old shims, Python command modules, Node launchers and MCP framing/exports. Read-only queue checks preserve bytes; known v1 state is validated and backed up before writes, unknown data/identity mismatch stops. Receipt writes are atomic with explicit legacy backup at the CLI boundary. No user state was migrated or deleted.
+
+Migrated algorithm/transport/knowledge/sync/report regression plus focused interface/data checks: 85 passed and 25 subtests in 69.79s before later added backup/identity scenarios. Initial failures exposed tests tied to deleted server/file counts, an invalid fixture field, uncaught contract validation and long sandbox backup paths. Removed obsolete server tests, fixed fixture/error classification, and used short test workspaces. Final broad and clean-install checks follow. Project-local editable install exposes agent-collab help and offline empty sync status. Actual agent validation is recorded separately.
+
+
+## Focused interface documentation (#27) — 2026-12-10
+
+Prompt: Document the confirmed breaking change, sole agent-collab Python CLI, Skill-only npm distribution, all-repository progress/scope/task gate, REST/gh identity checks and preserved v1 data. Keep #20/#14/live validation limitations honest; no merge/release.
+
+Rewrote README, optional interface guide, workflow, onboarding, capabilities and Decision 0003. Removed current MCP onboarding; older algorithm/design records are explicitly historical with links to supported invocation. npm metadata has no bin/runtime mapping and distributes only Skill/docs/examples. Existing release assets/global installations/client settings remain untouched; new source is not published as a version. Proposed remote description waits for merge. Documentation and distribution checks follow in #29.
+
+
+## Trusted review caller installation after bootstrap removal — 2026-12-10
+
+Trace showed Actions previously ran source modules relying on the removed import bootstrap. Install only the trusted tools checkout in both analyze and publication jobs before internal CI calls. Preserve trusted ref selection, model isolation, opt-in triggers and publication permissions. This is a caller migration, not an expansion into the pre-existing startup failure. Add a focused workflow regression requiring the trusted installation step. No model run is requested.
+
+
+## Focused CLI batch outcomes — 2026-12-11
+
+Additional dispatch review found that knowledge proposal checks return a list internally, while the new public CLI promises JSON objects and needs nested human-action exit codes. Wrap proposal results, propagate nested receipt/proposal reconciliation and incomplete receipt persistence as exit 3, and expose uncertain imported executions through ingest status. Focused CLI/CI tests passed 26 cases before adding the last dispatch scenario; final full regression follows. Source/API algorithms and v1 packet formats remain unchanged.
+
+
+## Bind phase commands to the verified host — 2026-12-11
+
+Review found that non-API gh commands still used owner/repo without the explicitly selected host. Use [HOST/]OWNER/REPO for repository, Issue and PR operations, retaining --hostname on API calls. Local gh help confirms this supported repository form. This prevents a different active default host from receiving task writes. Later actual Codex cases copy the updated command reference; earlier snapshot hashes remain separately recorded. Skill validation passes using Python -X utf8 (the host's default GBK decoder cannot read the UTF-8 Skill).
+
+
+## Migration distribution and actual Codex validation (#29) — 2026-12-11
+
+Prompt: Verify the confirmed single-repository revision, absence of legacy commands/MCP, preserved v1 data and focused installation; exercise actual Codex in isolated repositories with simulated GitHub using existing ChatGPT login, no extra paid API or real GitHub test writes; update draft PR #30 without merging/releasing.
+
+Implementation: Replaced old launcher/mock-only walkthrough tests with clean Python distribution and focused interface/data regressions, a Skill-only npm archive allowlist and explicit opt-in actual-Codex runner. CI runs all offline unit tests and archive checks only, never a model. Removed obsolete generic argument examples; historical architecture notices now identify CLI/MCP retirement. Narrow archive allowlists exclude runtime/private files and unrelated old fixture samples.
+
+Verification: final complete local run passed 96 tests and 25 subtests in 45.31s. npm Skill-only offline archive/install/link checks passed 1/1; Skill validator (-X utf8), active documentation/fence/README-path checks and integrated diff check passed. A prior full run was 95 tests before the seventh fixture unit; focused final fixture/CLI/distribution verification passed 26 tests. These command/data checks are separate from agent behavior.
+
+Actual behavioral evidence: docs/audits/2026-12-11-codex-skill-behavior.md records 24 scenario Codex CLI turns, including two execution-policy blocked turns and one quota failure that are not passing evidence; probes are counted separately. Whole-project feedback, stopped scope gate/follow-up, recheck, confirmed create/reuse, metadata verification/link before feature writes, related/unrelated changes, identity/milestone failures, denied/partial/uncertain creation and original-task scope updates were observed. Actual generated fixture helpers were independently asserted; timestamps were independently checked. Current Skill digest B has a complete positive recovery observation; prior A cases were not all repeated after host-qualified examples. Public agent/tool responses and raw event logs remain under ignored .local. The user explicitly reset quota before continuation. No extra API provider or real GitHub test data was used.
+
+Limitations/tradeoffs: one-repository Skill guidance is not enforced consensus/lease/permissions; gh mock is not real HTTP pagination or account isolation. Optional utilities retain github.com REST auth, with explicit gh/token checks for writes. V1 digests still exclude comments. Queues remain single-operator with backups, not exactly-once; old command/import compatibility and Node launchers are removed intentionally. Existing global installs/releases/configuration and all user state are untouched. #20 remains separate; #14 remains not-planned, not accepted. Existing model workflow startup failure is disclosed separately; only its trusted-caller installation was migrated. Hosted final-head results will be attached to the draft PR after push.
+
+
+## Reject unsupported active REST hosts — 2026-12-11
+
+Final review found that an enterprise GH_HOST could otherwise silently select a same-named github.com repository. The optional CLI now inherits GH_HOST, refuses unsupported hosts before REST access, and accepts an explicit --host github.com only for intentional selection. Added a zero-network host-mismatch regression. Focused CLI tests passed 19 cases; full local regression after this guard passed 97 tests and 25 subtests in 80.18s. The Skill remains host-qualified and unchanged.
+
+
+## Bind state lookups to validated local identities — 2026-12-11
+
+The new sync resolve interface exposed a pre-existing store lookup that concatenated an unchecked identifier into a path. Reject traversal/Windows alternate-stream identifiers and mismatched filename/receipt identities in shared reads and writes, before selecting or replacing state. Preserve valid v1 IDs/bytes; unknown bindings stop without mutation. Regression checks traversal, a mismatched persisted identity and the Windows stream case. Focused CLI/sync/knowledge checks passed 39 tests and 23 subtests. No real user queue was read or modified.
+
+
+## Remediate PR #30 acceptance blockers and stale package/doc references — 2026-12-11
+
+Prompt: Review PR #30 at `173fcb3`, then draft and implement focused fixes for the identified blockers (B1–B4), dead `ReportTools.schemas()` / unused `argparse`, and stale active documentation commands without modifying `feature-overlap.yml`, `scripts/`, or `mock_gh.py`, without rerunning Codex, and without merging or releasing.
+
+Implementation:
+- Restored internal `ProgressService.get_pull_request()` (`_pr_view`) for `pr:<num>@<sha>` candidate freshness checks in `SyncCoordinator`, validated PR numbers before parsing, and classified missing PR `404` responses during reconciliation as `conflict_stale_revision`.
+- Extracted `validate_progress_payload()` so `agent-collab progress publish` validates local inputs before identity checks and receipt backups, and extended `outcome_exit_code()` so offline/rate-limited `knowledge proposal check` (`unavailable_offline`) returns exit code `3`.
+- Hardened `SyncQueueStore.validate_existing()` (checking `items/` and `proposals/` contents, path types, and dict `sequence.json`), updated `supersede_pending_intents()` to use `item_path()`, added `SyncCoordinator.prepare_handoff_receipts()` with `index.json` traversal/symlink checks, and enforced pre-backup validation and cross-repository ingress rejection for `sync ingest` and `knowledge proposal queue`.
+- Removed stale `"bin": {"ak": "bin/ak.cjs"}` from `package-lock.json`, removed unused `ReportTools.schemas()` and `argparse` import, and updated `docs/overlap-review.md`, `docs/github-actions.md`, and `docs/sync-coordinator.md` to match current `agent-collab` and Skill usage.
+
+Verification: Core Python regression (`--ignore=tests/test_agent_scenarios.py`) passed **100 passed, 25 subtests passed** (85.69s); isolated scenario fixture tests (`tests/test_agent_scenarios.py`) passed **7 passed** (19.44s); `npm run test:package` passed **1/1**; `git diff --check origin/main...HEAD` passed. Limitations: `feature-overlap.yml`, live GitHub permissions, cross-account/device runs, and final-Skill Codex reruns remain unexecuted.
+
+## Document lifecycle responsibilities and revision-bound evidence — 2026-12-11
+
+Prompt: Preserve the full developer-approved eleven-act Project A scenario as a maintained English project document. Mark all example repositories, Issue numbers, commits, times and successful results as hypothetical. For each stage and exception, identify Skill/Codex/gh/Git/agent-collab/developer responsibility, checked source commit, tests/events/CI and environment, Verified / Simulated only / Unverified proof objects and gaps. Compare current final Skill with actual Codex artifacts; do not relabel old A runs as final B reruns. Keep README installation/run/architecture/technology guidance and add an entry. Update the original draft PR after verification; do not merge, publish, spend on additional APIs, write real GitHub test data, expand implementation or touch user data/untracked contents.
+
+Implementation: Added docs/collaboration-lifecycle.md against runtime baseline b50a96cacb9fe8787d3da8cc3ebe21c4fb358a48, linked from README/capabilities and included with the existing public Codex report in the Skill-only npm documentation archive. Extended the real archive/install link check. All runtime/Skill files remain unchanged. Documentation maps observed actor behavior separately from simulated remote effects and lists delivery/outage/handoff/merge/release gaps. Current B50 CI evidence is 107 tests + 25 subtests on Ubuntu and Windows; earlier 98-test evidence belongs to 173fcb3. Actual Codex A/B boundaries and optional workflow startup failure remain explicit.
+
+Validation: npm run test:package passed 1/1 (15.11s). Local link/fence/README-path, 11-act/32-row structure, unchanged Skill B digest and unchanged runtime baseline checks passed. git diff --check passed. No actual Codex rerun or live GitHub test scenario was performed; hosted results are attached to the draft PR after push.
