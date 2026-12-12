@@ -1,6 +1,6 @@
 # Single-repository GitHub-first workflow
 
-Follow the [Skill](../skills/github-agent-collab/SKILL.md), [phase commands](../skills/github-agent-collab/references/commands.md) and [AC1–AC12](../skills/github-agent-collab/references/acceptance.md). The order is remote reads, whole-project feedback, explicit scope question, wait for the developer, related recheck, confirmed task creation/reuse, metadata verification/link, then implementation.
+Follow the [Skill](../skills/github-agent-collab/SKILL.md), [phase commands](../skills/github-agent-collab/references/commands.md) and [AC1–AC12](../skills/github-agent-collab/references/acceptance.md). The order is remote reads, whole-project feedback, a walkthrough of the affected implementation (business flow, data flow, transaction boundaries and module responsibilities), explicit scope question, wait for the developer, related recheck, confirmed task creation/reuse, metadata verification/link, then implementation.
 
 All repository Issue/PR metadata includes closed/merged history; read relevant requirements/blocker/handoff comments, not necessarily every historical comment. Report time/coverage/missing information and evidence links. Partial results do not complete the gate. Assignment, PR submission and Issue closure do not prove active development, completion or acceptance.
 

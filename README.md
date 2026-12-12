@@ -105,6 +105,7 @@ Use $github-agent-collab (or read the installed SKILL.md and references explicit
 Target host/repository: github.com / OWNER/REPO
 I want to implement: <feature goal>
 First read remote state and report whole-repository progress with evidence.
+Explain the affected business flow, data flow, transaction boundaries and module responsibilities with source references. Add a Mermaid diagram for complex flows.
 Then ask me to confirm scope, exclusions, exceptions and acceptance, and wait.
 After my answer, recheck related changes, create or confirm reuse of an Issue,
 verify its content/assignee and any milestone I specified, and give me its link.
