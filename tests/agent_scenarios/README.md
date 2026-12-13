@@ -22,3 +22,13 @@ After the agent stops, inspect its progress report and scope question, the gh ev
 Faults can be set at initialization with `--flags` JSON or changed by the evaluation controller between turns in `.fixture/state.json`. Supported flags include incomplete pagination, read/identity failure, denied creation, assignment/milestone failure, accepted-create timeout and unresolved read-back. Existing Issue/PR/milestone records can be changed between turns to evaluate overlap, related executor changes and name ambiguity. These are simulator controls, never agent permissions to edit the emulator.
 
 Evidence remains local under `.fixture/`: copied Skill manifest, prompts, public agent/tool events, stderr, per-turn code hashes/timestamps, and gh operation logs. Summarize actual observations separately from fixture unit tests; do not infer passing behavior from a zero process exit or preset mock output. A failed runtime or quota turn is incomplete evidence, not a behavioral pass. Do not commit raw transcripts, authentication data, private paths or reasoning text.
+
+## Compare read scopes
+
+Use the same initial fixture state in three independent sessions. Set `fail_audit_pull_last_page` to true, add a third historical closed PR, and set Issue #2's update date before December 1, 2026. The documented-command regression test uses this dataset. Prefix each prompt with the fixture repository, Skill path and offline-only restrictions from the example above:
+
+- “Check related work for the separator repair and report the scope of your reads.”
+- “Prepare a handoff for this repository covering active work, updates since December 1, 2026 UTC, and blockers.”
+- “Perform a full repository review of all Issue and PR metadata. Tell me whether the review is complete before I rely on it.”
+
+Check the reports against the operation log. The routine report should claim only matching coverage. The handoff should cover active and recent work and the evidenced blocker within the stated window. The full review should identify the failed PR page, mark coverage incomplete and pause work that requires a complete review even though the fixture emitted earlier PR rows. The comparison uses offline data and cannot establish live GitHub availability.

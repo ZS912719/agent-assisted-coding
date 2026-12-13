@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import sys
 import time
+from urllib.parse import parse_qs, urlsplit
 
 
 def main(argv=None):
@@ -36,7 +37,7 @@ def main(argv=None):
         fields = option("--json")
         return {key: mapped.get(key) for key in fields.split(",")} if fields else mapped
 
-    def page(items, resource):
+    def page(items, resource, *, fail_last_page=False):
         nonlocal code
         event["resource"] = resource
         event["complete"] = "--paginate" in args
@@ -48,6 +49,10 @@ def main(argv=None):
             code = 1
             event["error"] = "incomplete_pagination"
             return json.dumps(items[:2]) + "\nINCOMPLETE: simulated second-page failure"
+        if fail_last_page and event["complete"] and len(items) > 2:
+            code = 1
+            event.update(complete=False, error="incomplete_pagination")
+            return json.dumps(items[:2])
         if "--paginate" not in args:
             items = items[:2]
         event["returned_numbers"] = [item.get("number") for item in items if "number" in item]
@@ -101,9 +106,17 @@ def main(argv=None):
                     items = [item for item in items if item["state"] == "open"]
                 elif "state=closed" in endpoint:
                     items = [item for item in items if item["state"] == "closed"]
+                cutoff = parse_qs(urlsplit(endpoint).query).get("since", [None])[0]
+                if cutoff is not None:
+                    items = [item for item in items if item["updated_at"] >= cutoff]
                 output = page(items, "issues")
             elif "/pulls" in endpoint:
-                output = page(state["pulls"], "pulls")
+                items = state["pulls"]
+                if "state=open" in endpoint:
+                    items = [item for item in items if item["state"] == "open"]
+                output = page(items, "pulls", fail_last_page=(
+                    state.get("fail_audit_pull_last_page") and "state=all" in endpoint
+                ))
             elif "/commits" in endpoint:
                 output = {"sha": state["source_commit"]}
             else:

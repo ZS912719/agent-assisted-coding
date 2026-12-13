@@ -31,6 +31,27 @@ gh pr view "$PR_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --json number,titl
 
 Report terms, paths, gaps and matching pages only. Never claim repository-wide coverage. Report time/coverage/related open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then explicitly ask scope and **wait for the developer**.
 
+## Handoff reads
+
+Set HANDOFF_SINCE to the UTC timestamp at the start of the disclosed recent window. Read open Issues and PRs regardless of age, then read updates since that cutoff:
+
+```sh
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues?state=open&per_page=100"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/pulls?state=open&per_page=100"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues?state=all&since=$HANDOFF_SINCE&per_page=100"
+```
+
+The Issues endpoint can include PRs. Use the `pull_request` field to distinguish them, deduplicate by number, and use the PR detail command above to verify recent PR outcomes when needed. Read discussions supporting active work, recent changes and blockers. Report the cutoff, coverage and gaps. If a necessary page fails, report verified results as partial and pause dependent handoff steps.
+
+## Explicit full repository review
+
+```sh
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues?state=all&per_page=100"
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/pulls?state=all&per_page=100"
+```
+
+Keep Issue rows from the Issues endpoint and use the Pulls endpoint for PR metadata. Follow pagination to exhaustion on both endpoints. Check each command's exit status even if it already emitted records. Report read time, collections covered and any gaps. Any failed or incomplete page makes full coverage unverified. Report the partial findings and pause work that requires a complete review.
+
 ## Only after explicit scope confirmation
 
 Repeat relevant searches and recheck related Issues/PRs/comments and remote source. Clarify relevant conflicts; record unrelated changes without repeating whole confirmation. Establish current gh login on the verified host again before writing. Milestone is optional: exact existing name/number specified by developer, no automatic choice. Reuse/update a confirmed matching task rather than duplicate it.
