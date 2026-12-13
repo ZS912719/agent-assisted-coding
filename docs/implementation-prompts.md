@@ -843,3 +843,9 @@ Validation: Full offline Python suite passed 107 tests and 25 subtests in 77.19s
 Prompt: Before scope confirmation for features, bug fixes and refactors, explain the existing business flow, data flow, transaction boundaries and module responsibilities. Limit analysis to affected paths and necessary dependencies. Use structured text, add Mermaid for complex flows and distinguish absent behavior from missing evidence.
 
 Result: Updated Skill step 3, AC4 scenarios, the README example and GitHub-first workflow. No runtime changes.
+
+## 2026-12-13 — #34
+
+Prompt: Scope routine GitHub reads to behavior and affected paths. Keep branch comparison, linked discussions, open and historical matches, complete result pagination and pre-write rechecks. Report gaps and pause dependent work on incomplete reads. Leave caches and CLI unchanged.
+
+Approach: Update the Skill and workflow examples. Compare offline gh search and enumeration traces for a local fix with unrelated history and a later-page merged PR. Do not infer live savings or agent compliance.

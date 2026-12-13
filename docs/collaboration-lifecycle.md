@@ -29,15 +29,15 @@ Output: ["Todo", "TODO", "Todo"]
 
 Deduplication, case normalization, accepted input types and invalid-input behavior have not yet been confirmed. `C01` and `K01` below are illustrative source/knowledge revision labels, not real commit SHAs. Example Issue #42 is not an identifier from the behavioral fixtures or this PR.
 
-## Act 1 — Read the repository and report whole-project progress
+## Act 1 — Read the repository and report task-specific progress
 
 Developer: “Use the github-agent-collab Skill to implement label normalization for Project A, associated with Release-A.”
 
-Codex first performs read-only work: inspect local uncommitted changes, remotes, remote branch changes, repository instructions and relevant code; consume all repository Issue/PR metadata pages, including closed/canceled and merged history; read comments affecting requirements, blockers or handoff; inspect related tasks, PRs and existing implementations for overlap.
+Codex first performs read-only work: inspect local uncommitted changes, remotes, remote branch changes, repository instructions and relevant code; page through behavior and affected-path searches for related Issues and PRs, including closed/canceled and merged history; read comments affecting requirements, blockers or handoff; inspect related tasks, PRs and existing implementations for overlap.
 
-An **illustrative**, not observed, response is: “At scenario time 10:05, all metadata pages were read. Issue #11 is assigned to Bob; its comment says upstream schema is blocking it, and its actual coding stage is unknown. PR #38 is a draft and unmerged. Issue #15 was closed as not planned, not accepted. PR #22's separator repair was merged. A single-string cleaning helper exists, but inspection has not found the full list-normalization behavior or a matching new task.”
+An **illustrative**, not observed, response is: “At scenario time 10:05, I read all pages matching label normalization and the affected helper path. Other work was outside this search. Issue #11 is assigned to Bob; its comment says upstream schema is blocking it, and its actual coding stage is unknown. PR #38 is a draft and unmerged. Issue #15 was closed as not planned, not accepted. PR #22's separator repair was merged. A single-string cleaning helper exists, but inspection has not found the full list-normalization behavior or a matching new task.”
 
-The real response must supply actual evidence links, coverage, read time and missing information. Assignment alone is not activity; an open/draft PR is not completed delivery; closure alone is not acceptance. A failed page permits partial feedback, but not a claim that the project check completed or permission to start new implementation.
+The real response must supply actual evidence links, coverage, read time and missing information. Assignment alone is not activity; an open/draft PR is not completed delivery; closure alone is not acceptance. A failed page permits partial feedback, but not a claim that the required searches completed or permission to start new implementation.
 
 ## Act 2 — Ask scope after feedback, then wait
 
@@ -133,7 +133,7 @@ This is supported **guidance**, not a claim of tested real two-device/independen
 
 An illustrative future developer instruction is: “I accept Issue #42's conditions; merge the PR and close the Issue after merge; do not release.” This quotation **does not authorize any action on PR #30**.
 
-The executor would check current head, checks and unresolved issues against that explicit authorization, then act through GitHub/gh/Git. Its record must separately state implementation completion, validation scope, whether the PR actually merged, why the Issue closed, and that release was not authorized/performed. A later release needs its own authorization/process; agent-collab decides neither merge nor release. Stable reviewed conclusions enter project Markdown; the next feature begins again with remote reads and whole-project feedback.
+The executor would check current head, checks and unresolved issues against that explicit authorization, then act through GitHub/gh/Git. Its record must separately state implementation completion, validation scope, whether the PR actually merged, why the Issue closed, and that release was not authorized/performed. A later release needs its own authorization/process; agent-collab decides neither merge nor release. Stable reviewed conclusions enter project Markdown; the next feature begins again with remote reads and task-specific feedback.
 
 No merge, lifecycle acceptance closure or release was exercised for this scenario.
 

@@ -2,7 +2,7 @@
 
 Set REPOSITORY (owner/name), GITHUB_HOST, BASE_BRANCH, fixed SOURCE_COMMIT/KNOWLEDGE_COMMIT and CONTEXT_PATH in your shell. PowerShell example: `$REPOSITORY = 'OWNER/REPO'`; POSIX: `REPOSITORY='OWNER/REPO'`. Verify origin first. These are phase examples, not an unattended script or permission to write. Check each exit status before dependent actions.
 
-## Remote reads and complete repository metadata
+## Remote reads and task-specific history
 
 ```sh
 gh auth status --hostname "$GITHUB_HOST"
@@ -14,24 +14,25 @@ git fetch origin --prune
 git rev-parse HEAD
 git rev-parse "origin/$BASE_BRANCH"
 git log --oneline "HEAD...origin/$BASE_BRANCH"
-gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues?state=all&per_page=100"
-gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/pulls?state=all&per_page=100"
-gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/milestones?state=all&per_page=100"
+git log --oneline "origin/$BASE_BRANCH" -- "$AFFECTED_PATH"
+gh api --hostname "$GITHUB_HOST" --method GET --paginate search/issues -f "q=repo:$REPOSITORY in:title,body,comments $TERM" -F per_page=100
 git show "${SOURCE_COMMIT}:AGENTS.md"
 git show "${KNOWLEDGE_COMMIT}:${CONTEXT_PATH}"
 ```
 
-REST Issues includes PRs; separate using pull_request. Pull records provide merged_at and base/head revisions. Preserve all pages, not CLI default limits. Read comments for task/progress-relevant requirements, blockers and handoffs, including closed work when relevant:
+Set AFFECTED_PATH to a changed file or directory. Run the search separately for each behavior term and affected path (TERM), including useful basenames or symbols. Leave state and type unrestricted. Deduplicate by number. Check each page's items, incomplete_results and total_count. Split capped searches by date or type and finish every partition. On failed or unresolved incomplete reads, report the gap and pause dependent work.
+
+Path text may be absent from discussions. Follow references from Git history and linked Issues/PRs even when absent from search. Inspect relevant PR diffs, merge status and review discussions. Read requirements, blockers and handoffs:
 
 ```sh
 gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100"
 ```
 
-Report time/coverage/open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then explicitly ask scope and **wait for the developer**.
+Report terms, paths, gaps and matching pages only. Never claim repository-wide coverage. Report time/coverage/related open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then explicitly ask scope and **wait for the developer**.
 
 ## Only after explicit scope confirmation
 
-Recheck related Issues/PRs/comments and remote source. Clarify relevant conflicts; record unrelated changes without repeating whole confirmation. Establish current gh login on the verified host again before writing. Milestone is optional: exact existing name/number specified by developer, no automatic choice. Reuse/update a confirmed matching task rather than duplicate it.
+Repeat relevant searches and recheck related Issues/PRs/comments and remote source. Clarify relevant conflicts; record unrelated changes without repeating whole confirmation. Establish current gh login on the verified host again before writing. Milestone is optional: exact existing name/number specified by developer, no automatic choice. Reuse/update a confirmed matching task rather than duplicate it.
 
 Prepare UTF-8 ISSUE_BODY_FILE with confirmed goal, scope/exclusions, exceptions, acceptance, validation and links. If a new task is needed:
 

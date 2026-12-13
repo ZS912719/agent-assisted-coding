@@ -1,6 +1,6 @@
 # Agent Assisted Coding
 
-Agent Assisted Coding is a single-repository collaboration toolkit for coding agents and developers. Its `github-agent-collab` Skill guides agents through project progress reporting, scope confirmation, GitHub Issue verification, implementation and evidence-backed handoffs using GitHub CLI and Git. Optional Python tools publish progress summaries, validate versioned knowledge references, reconcile queued updates and generate advisory reviews.
+Agent Assisted Coding is a single-repository collaboration toolkit for coding agents and developers. Its `github-agent-collab` Skill guides agents through task progress reporting, scope confirmation, GitHub Issue verification, implementation and evidence-backed handoffs using GitHub CLI and Git. Optional Python tools publish progress summaries, validate versioned knowledge references, reconcile queued updates and generate advisory reviews.
 
 ## Release packages
 
@@ -104,7 +104,7 @@ Use your actual host for enterprise repositories. The Skill supports one explici
 Use $github-agent-collab (or read the installed SKILL.md and references explicitly).
 Target host/repository: github.com / OWNER/REPO
 I want to implement: <feature goal>
-First read remote state and report whole-repository progress with evidence.
+First read remote state and report task-specific progress with evidence.
 Explain the affected business flow, data flow, transaction boundaries and module responsibilities with source references. Add a Mermaid diagram for complex flows.
 Then ask me to confirm scope, exclusions, exceptions and acceptance, and wait.
 After my answer, recheck related changes, create or confirm reuse of an Issue,
@@ -116,8 +116,8 @@ See [phase commands](skills/github-agent-collab/references/commands.md), [workfl
 
 | Phase | Required outcome |
 | --- | --- |
-| Remote read | Local status/remotes/instructions; all Issue/PR metadata with complete pagination, including closed/merged work. Relevant requirements, blockers and handoff comments. |
-| Project feedback | Open tasks/PRs/owners/milestones/evidenced blockers/unknowns; closed/merged summary, read time, coverage, missing information and links. |
+| Remote read | Local status/remotes/instructions; branch comparison and paginated searches by behavior and affected paths across open and historical Issues/PRs. Relevant requirements, blockers and handoff comments. |
+| Task feedback | Relevant open tasks/PRs/owners/milestones/evidenced blockers/unknowns; closed/merged summary, read time, coverage, missing information and links. |
 | Scope gate | Explicit question after feedback; wait for confirmation. No task or feature-code writes before confirmation. |
 | Task gate | Related-state recheck, confirmed creation/reuse, content/assignee/milestone read-back and link before coding. |
 | Delivery | Source/knowledge commits, validation/limits, assumptions, PR and explicit handoff. |

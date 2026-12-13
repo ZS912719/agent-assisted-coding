@@ -6,7 +6,7 @@ See the maintained [collaboration lifecycle and evidence map](collaboration-life
 
 | Capability | Source | Verification / limits |
 | --- | --- | --- |
-| Default single-repository collaboration | [Skill](../skills/github-agent-collab/SKILL.md), [acceptance](../skills/github-agent-collab/references/acceptance.md) | Whole-project feedback and explicit scope/task gates. Command/fixture and actual agent evidence are separate. |
+| Default single-repository collaboration | [Skill](../skills/github-agent-collab/SKILL.md), [acceptance](../skills/github-agent-collab/references/acceptance.md) | Task-specific feedback and explicit scope/task gates. Command/fixture and actual agent evidence are separate. |
 | Sole public utility CLI | `agent_knowledge/commands.py`; [usage](optional-tools.md) | `tests/test_focused_cli.py`, clean installation checks. No generic query dispatcher, aliases or MCP. |
 | Progress and REST | `packages/github-collaboration/agent_knowledge_github/progress.py`, `api.py` | `tests/test_progress_transport.py`, `tests/test_github_collaboration.py`. Own-author, idempotency, uncertainty; not exactly-once. |
 | Indexed knowledge | `packages/github-collaboration/agent_knowledge_github/knowledge.py` | `tests/test_knowledge_branch.py`; known nested-index defect #20 remains separate. |
