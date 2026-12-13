@@ -22,10 +22,11 @@ git show "${KNOWLEDGE_COMMIT}:${CONTEXT_PATH}"
 
 Set AFFECTED_PATH to a changed file or directory. Run the search separately for each behavior term and affected path (TERM), including useful basenames or symbols. Leave state and type unrestricted. Deduplicate by number. Check each page's items, incomplete_results and total_count. Split capped searches by date or type and finish every partition. On failed or unresolved incomplete reads, report the gap and pause dependent work.
 
-Path text may be absent from discussions. Follow references from Git history and linked Issues/PRs even when absent from search. Inspect relevant PR diffs, merge status and review discussions. Read requirements, blockers and handoffs:
+Path text may be absent from discussions. Follow references from Git history and linked Issues/PRs even when absent from search. `search/issues` returns both Issues and PRs (distinguished by the `pull_request` field); inspect relevant PR diffs, merge status and review discussions. Read requirements, blockers and handoffs:
 
 ```sh
 gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues/$ISSUE_NUMBER/comments?per_page=100"
+gh pr view "$PR_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --json number,title,state,isDraft,mergedAt,baseRefOid,headRefOid,url
 ```
 
 Report terms, paths, gaps and matching pages only. Never claim repository-wide coverage. Report time/coverage/related open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then explicitly ask scope and **wait for the developer**.
@@ -42,13 +43,15 @@ gh issue create --repo "${GITHUB_HOST}/${REPOSITORY}" --title "$ISSUE_TITLE" --b
 
 Capture its number/link. If creation times out, search/read remote Issues and compare intended body, author and creation context before retry. Ambiguous results require reconciliation. Do not create another Issue for missing metadata.
 
-Set GH_LOGIN from the host identity read; ISSUE_NUMBER is the established task. Assign, then apply MILESTONE **only if specified and resolved**:
+Set GH_LOGIN from the host identity read; ISSUE_NUMBER is the established task. Assign, then verify and apply MILESTONE **only if specified and resolved** (missing or ambiguous milestone stops writes):
 
 ```sh
 gh issue edit "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --add-assignee "$GH_LOGIN"
 ```
 
 ```sh
+# Only if the developer specified a milestone: verify exact existing match before editing
+gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/milestones?state=all&per_page=100"
 gh issue edit "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --milestone "$MILESTONE"
 ```
 
