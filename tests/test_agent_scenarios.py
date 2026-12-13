@@ -6,6 +6,8 @@ These tests verify fixture behavior, not agent compliance.
 import json
 import os
 from pathlib import Path
+import shlex
+from string import Template
 import subprocess
 import sys
 import tempfile
@@ -52,6 +54,32 @@ def test_fixture_pagination_exposes_other_owners_and_closed_history(fixture_case
     assert json.loads(full.stdout)[1]["state_reason"] == "not_planned"
     configure(fixture_case, truncate=True)
     assert gh(fixture_case, "api", "--paginate", "repos/mockorg/project-alpha/issues?state=all").returncode != 0
+
+
+def test_documented_local_fix_search(fixture_case):
+    data = state(fixture_case)
+    data["issues"][0]["body"] = "Open separator failure"
+    data["pulls"][1]["body"] = "Change src/labels.py"
+    configure(fixture_case, issues=data["issues"], pulls=data["pulls"])
+    for resource in ("issues", "pulls"):
+        assert gh(fixture_case, "api", "--paginate", f"repos/mockorg/project-alpha/{resource}?state=all").returncode == 0
+
+    commands = ROOT / "skills/github-agent-collab/references/commands.md"
+    line = next(s for s in commands.read_text(encoding="utf-8").splitlines() if " search/issues " in s)
+
+    def search(term):
+        command = Template(line).substitute(GITHUB_HOST="github.test", REPOSITORY="mockorg/project-alpha", TERM=term)
+        return gh(fixture_case, *shlex.split(command)[1:])
+
+    assert [i["number"] for i in json.loads(search("separator").stdout)["items"]] == [1, 3, 4]
+    assert [i["number"] for i in json.loads(search("src/labels.py").stdout)["items"]] == [5]
+    events = [json.loads(row) for row in (fixture_case / ".fixture/events.jsonl").read_text().splitlines()]
+    assert [e["resource"] for e in events] == ["issues", "pulls", "search", "search"]
+    assert 2 in events[0]["returned_numbers"]
+    assert all(e["complete"] and 2 not in e["returned_numbers"] for e in events[2:])
+    assert json.loads(gh(fixture_case, "pr", "view", "4", "--json", "mergedAt").stdout)["mergedAt"]
+    configure(fixture_case, truncate=True)
+    assert search("separator").returncode != 0
 
 
 def test_fixture_partial_success_preserves_created_issue(fixture_case):

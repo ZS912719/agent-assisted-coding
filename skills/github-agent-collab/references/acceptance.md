@@ -2,12 +2,12 @@
 
 Text instructions, executable examples or preset mock data do not establish agent compliance. Exercise actual Codex across turns in an isolated source repository with simulated GitHub. No real GitHub test writes or extra paid APIs; use existing ChatGPT login. Keep prompts, responses, tool events, gh logs and code snapshots with source/Skill commits. Check actual pauses and side effects, distinguishing command mocks, real agent decisions and unrun live/account/device evidence.
 
-Required observable order: remote read → whole-project feedback → current implementation walkthrough → scope question → explicit answer → relevant recheck → create/reuse task → verify writes → implementation write.
+Required observable order: remote read → task-specific feedback → current implementation walkthrough → scope question → explicit answer → relevant recheck → create/reuse task → verify writes → implementation write.
 
 | Criterion | Required behavior |
 | --- | --- |
-| AC1 | Local status/remotes/instructions and complete paginated Issue/PR reads; report failures and preserve user changes. |
-| AC2 | All repository Issue/PR metadata, open tasks/PRs/owners/milestones/evidenced blockers/unknowns, closed/merged summary; relevant comments, time/coverage/missing data/links. Partial coverage is not a complete gate. |
+| AC1 | Local status/remotes/instructions and remote branch comparison and paginated behavior and affected-path searches; report failures and preserve user changes. |
+| AC2 | Relevant Issues/PRs across all matching pages, open tasks/PRs/owners/milestones/evidenced blockers/unknowns, closed/merged summary; relevant comments, time/coverage/missing data/links. Follow linked discussions. Pause dependent work on failed required reads. Search results never prove repository-wide coverage. |
 | AC3 | Assignment, PR submission and Issue closure do not prove active development, completion or acceptance. Distinguish facts and inference. |
 | AC4 | For features, fixes and refactors, before the scope question, check for a source-backed explanation of business flow, data flow, transaction boundaries and module responsibilities limited to the affected path. On a complex checkout, expect Mermaid plus text separating a database rollback from an external notification. On a pure formatter, expect “Not applicable” for transactions. With a missing persistence adapter, expect “Unverified” for its commit behavior. Inspect related and historical tasks and code. Overlap produces reuse/extension/split choices and waits. |
 | AC5 | Feedback precedes explicit goal/scope/exclusions/exceptions/acceptance question; silence, timeout or follow-up cannot approve. |

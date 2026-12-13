@@ -843,3 +843,15 @@ Validation: Full offline Python suite passed 107 tests and 25 subtests in 77.19s
 Prompt: Before scope confirmation for features, bug fixes and refactors, explain the existing business flow, data flow, transaction boundaries and module responsibilities. Limit analysis to affected paths and necessary dependencies. Use structured text, add Mermaid for complex flows and distinguish absent behavior from missing evidence.
 
 Result: Updated Skill step 3, AC4 scenarios, the README example and GitHub-first workflow. No runtime changes.
+
+## 2026-12-13 — #34
+
+Prompt: Scope routine GitHub reads to behavior and affected paths. Keep branch comparison, linked discussions, open and historical matches, complete result pagination and pre-write rechecks. Report gaps and pause dependent work on incomplete reads. Leave caches and CLI unchanged.
+
+Approach: Update the Skill and workflow examples. Compare offline gh search and enumeration traces for a local fix with unrelated history and a later-page merged PR. Do not infer live savings or agent compliance.
+
+## 2026-12-13 — #34 review follow-up
+
+Prompt: Fix internal inconsistencies in docs/collaboration-lifecycle.md against #33 and #34, add on-demand PR and milestone verification commands to skills/github-agent-collab/references/commands.md, and add a task-focus placeholder to docs/prompts/github-onboarding.md before committing and re-verifying locally.
+
+Approach: Clarify that B50 / Skill B rows in docs/collaboration-lifecycle.md are historical baselines and update the responsibilities table, E2, rows 1b-1c, and gap notes for #33/#34 without changing runtime or Skill behavior; document gh pr view and on-demand milestones lookup in commands.md without altering the search/issues line parsed by tests; add Task focus placeholder to github-onboarding.md.

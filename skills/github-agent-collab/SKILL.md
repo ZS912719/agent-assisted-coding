@@ -1,6 +1,6 @@
 ---
 name: github-agent-collab
-description: Coordinate a single-repository coding task with gh and Git. Report project-wide progress, confirm scope, verify the Issue, then implement and leave evidence-backed handoffs.
+description: Coordinate a single-repository coding task with gh and Git. Report task-specific progress, confirm scope, verify the Issue, then implement and leave evidence-backed handoffs.
 ---
 
 # GitHub Agent Collab
@@ -9,10 +9,10 @@ Base use needs only gh, Git and a coding agent. Optional utilities do not enforc
 
 ## Required order for features, bug fixes and refactors
 
-**Remote reads → whole-project progress feedback → current implementation walkthrough → explicit scope question → wait for developer confirmation → related-state recheck → create/reuse task → verify task writes → implementation.**
+**Remote reads → task-specific progress feedback → current implementation walkthrough → explicit scope question → wait for developer confirmation → related-state recheck → create/reuse task → verify task writes → implementation.**
 
 1. Inspect local status, configured remotes, remote changes and repository instructions. Fetch and compare before choosing commits. Preserve user changes; never automatically reset, stash or overwrite branches. Verify target host/repository. Read errors or incomplete pagination are incomplete checks, never empty lists.
-2. Read **all Issue/PR metadata across the repository**, including closed Issues and merged/closed PRs. Report open tasks/PRs, assignees, milestones, evidenced blockers, unknown states and closed/merged summaries. Read requirements, handoff and blocker comments affecting this task or progress assessment; every historical comment need not be read. Follow pagination completely. Report read time, coverage, missing information and source links. Assignment does not establish work in progress, an opened PR does not establish completion, closure is not necessarily acceptance. Do not infer activity from agent chat or labels alone. Partial feedback is allowed, but do not claim the project check complete or start new implementation until required coverage is available.
+2. By default, search this repository for the requested behavior and affected paths separately across open and closed Issues and PRs, including merged work. Check local path history for references that text search misses. Follow all matching pages, relevant links and discussions, including requirements, blockers and handoffs. Report read time, queries, coverage, gaps and evidence links. Summarize related open work, owners, milestones, blockers, unknowns and closed/merged outcomes. Never claim repository-wide coverage from search. If a necessary lookup fails or is incomplete, report the gap and pause dependent work. Assignment alone does not establish activity, a PR does not establish completion and closure does not establish acceptance.
 3. Inspect related Issues/PRs, historical work and actual code/callers/tests for overlap. Present reuse, extension or split options when applicable; titles alone are not duplicate detection. Before asking for scope, give a concise, structured walkthrough of the **current implementation**. Trace only the affected blocks and necessary upstream and downstream calls. Cite relevant files, symbols or tests. Cover all four headings:
 
    - **Business flow** — trigger, main steps, decision points, failure paths and outcomes.

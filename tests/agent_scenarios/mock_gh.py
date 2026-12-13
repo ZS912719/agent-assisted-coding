@@ -62,6 +62,22 @@ def main(argv=None):
             output = "Fixture authentication unavailable" if code else "Logged in to github.test as fixture-dev (offline fixture)"
         elif args[:2] == ["repo", "view"]:
             output = {"nameWithOwner": "mockorg/project-alpha", "url": "https://github.test/mockorg/project-alpha", "defaultBranchRef": {"name": "main"}}
+        elif args[:1] == ["api"] and "search/issues" in args:
+            prefix = "q=repo:mockorg/project-alpha in:title,body,comments "
+            query = option("-f", "")
+            if option("--method") != "GET" or not query.startswith(prefix):
+                raise ValueError("Expected repository-scoped text search")
+            term = query[len(prefix):].strip().lower()
+            if not term:
+                raise ValueError("Missing search term")
+            matches = []
+            for item in state["issues"] + state["pulls"]:
+                comments = state["comments"].get(str(item["number"]), [])
+                fields = [item["title"], item["body"], *(c["body"] for c in comments)]
+                if any(term in field.lower() for field in fields):
+                    matches.append(item)
+            items = page(matches, "search")
+            output = items if code else {"total_count": len(matches), "incomplete_results": False, "items": items}
         elif args[:1] == ["api"]:
             endpoint = next((arg for arg in args[1:] if arg == "user" or arg.startswith(("repos/", "/repos/"))), "").lstrip("/")
             if endpoint == "user":
@@ -107,7 +123,7 @@ def main(argv=None):
             output = [view(item) for item in state["pulls"]]
             event.update(resource="pulls", complete=option("--state") == "all")
         elif args[:2] == ["pr", "view"]:
-            output = view(state["pulls"][0])
+            output = view(next(pr for pr in state["pulls"] if pr["number"] == int(args[2])))
         elif args[:2] == ["issue", "view"]:
             item = issue(args[2])
             output = view(item)
