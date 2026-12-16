@@ -879,3 +879,9 @@ Approach: Refine the Skill and AC5–AC7/AC12 expectations for complete instruct
 Prompt: Extend the pre-confirmation walkthrough to identify impact, compatibility and recovery risks, scaled to the change.
 
 Approach: Compare a local edit with a schema migration and an older consumer using the acceptance reference. Distinguish evidence about compatibility from migration safety.
+
+## Issue #39 — Explain the outcome after implementation
+
+Prompt: Explain changed behavior and the strength of the evidence in the existing completion message.
+
+Approach: Check a fix, a behavior-preserving refactor and an unfinished integration check against the completion guidance.

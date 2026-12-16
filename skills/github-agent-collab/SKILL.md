@@ -44,6 +44,8 @@ Material changes need renewed confirmation and an update to the original task. K
 
 Publish meaningful progress only within authorization. Plain gh comments suffice. Completion names commit/PR, checks and what they prove, unrun checks, assumptions/tradeoffs and unfinished work. Draft PRs are the default. Do not equate implementation, tests, PR creation, merge, acceptance or closure. Handoffs name the next executor and reconcile unfinished work before starting elsewhere. Close tasks only when authorized; canceled scope is not passing acceptance.
 
+In the existing completion message, explain what affected callers or users experienced before and what they should experience after. For a behavior-preserving change, state the intended invariant. Link to evidence for observations and label expected outcomes that checks did not establish. Disclose residual risks and unrun or incomplete checks, including where an integration check stopped. Keep this explanation focused on the changed path.
+
 Do not upload credentials, private drafts, queues, SQLite/WAL or live agent sessions. No automatic task reclamation, uncertain-execution replay, force-push, knowledge approval or publication is provided.
 
 ## Failure boundaries
