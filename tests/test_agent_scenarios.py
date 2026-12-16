@@ -82,6 +82,41 @@ def test_documented_local_fix_search(fixture_case):
     assert search("separator").returncode != 0
 
 
+def test_documented_read_scopes_with_failed_audit_last_page(fixture_case):
+    data = state(fixture_case)
+    data["issues"][1]["updated_at"] = "2026-11-01T00:00:00Z"
+    data["pulls"].append(dict(data["pulls"][0], number=6, title="Older merged change"))
+    configure(fixture_case, issues=data["issues"], pulls=data["pulls"], fail_audit_pull_last_page=True)
+    commands = (ROOT / "skills/github-agent-collab/references/commands.md").read_text(encoding="utf-8")
+
+    def run(line):
+        command = Template(line).substitute(
+            GITHUB_HOST="github.test", REPOSITORY="mockorg/project-alpha",
+            TERM="separator", HANDOFF_SINCE="2026-12-01T00:00:00Z",
+        )
+        return gh(fixture_case, *shlex.split(command)[1:])
+
+    routine = run(next(line for line in commands.splitlines() if " search/issues " in line))
+    assert routine.returncode == 0
+    assert [item["number"] for item in json.loads(routine.stdout)["items"]] == [3, 4]
+
+    handoff, audit = commands.split("## Handoff reads\n", 1)[1].split("## Explicit full repository review\n", 1)
+    handoff_results = [run(line) for line in handoff.splitlines() if line.startswith("gh api ")]
+    assert all(result.returncode == 0 for result in handoff_results)
+    assert [[item["number"] for item in json.loads(result.stdout)] for result in handoff_results] == [[1], [5], [1, 3]]
+
+    audit = audit.split("## Only after explicit scope confirmation", 1)[0]
+    audit_issues, audit_pulls = [run(line) for line in audit.splitlines() if line.startswith("gh api ")]
+    assert audit_issues.returncode == 0
+    assert [item["number"] for item in json.loads(audit_issues.stdout)] == [1, 2, 3]
+    assert audit_pulls.returncode != 0
+    assert [item["number"] for item in json.loads(audit_pulls.stdout)] == [4, 5]
+    configure(fixture_case, fail_audit_pull_last_page=False)
+    complete_pulls = run(next(line for line in audit.splitlines() if "/pulls?" in line))
+    assert complete_pulls.returncode == 0
+    assert [item["number"] for item in json.loads(complete_pulls.stdout)] == [4, 5, 6]
+
+
 def test_fixture_partial_success_preserves_created_issue(fixture_case):
     created = gh(fixture_case, "issue", "create", "--title", "Normalize labels", "--body", "Confirmed scope")
     assert created.returncode == 0 and created.stdout.strip().endswith("/issues/6")

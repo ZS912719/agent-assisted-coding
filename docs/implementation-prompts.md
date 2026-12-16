@@ -855,3 +855,9 @@ Approach: Update the Skill and workflow examples. Compare offline gh search and 
 Prompt: Fix internal inconsistencies in docs/collaboration-lifecycle.md against #33 and #34, add on-demand PR and milestone verification commands to skills/github-agent-collab/references/commands.md, and add a task-focus placeholder to docs/prompts/github-onboarding.md before committing and re-verifying locally.
 
 Approach: Clarify that B50 / Skill B rows in docs/collaboration-lifecycle.md are historical baselines and update the responsibilities table, E2, rows 1b-1c, and gap notes for #33/#34 without changing runtime or Skill behavior; document gh pr view and on-demand milestones lookup in commands.md without altering the search/issues line parsed by tests; add Task focus placeholder to github-onboarding.md.
+
+## Issue #35 — Explicit full repository reviews
+
+Prompt: Implement #35 by documenting separate handoff and explicit full repository review scopes while retaining the task-specific default from #34. Use one branch for milestone P0.1.
+
+Approach: Provide paginated read commands for open and recently updated work at handoff and for all Issue and PR metadata on explicit full review. Disclose coverage and pause dependent steps on incomplete reads. Compare the three documented command paths against one offline fixture with a failed final audit PR page and supply independent session prompts for later agent validation.

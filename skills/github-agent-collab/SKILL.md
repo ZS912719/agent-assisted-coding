@@ -7,6 +7,14 @@ description: Coordinate a single-repository coding task with gh and Git. Report 
 
 Base use needs only gh, Git and a coding agent. Optional utilities do not enforce this workflow. Support one explicitly identified repository on its target GitHub host; multi-repository projects are outside this version. Read [commands](references/commands.md) for the applicable phase and [acceptance scenarios](references/acceptance.md) for validation.
 
+## Repository read scope
+
+- **Routine task** — use the task-specific search below.
+- **Handoff** — summarize active Issues and PRs, changes in the requested recent window, and evidenced blockers. Use the last verified handoff as the cutoff when available, otherwise disclose a seven-day window. Read discussions that affect the handoff. State the window and coverage and mark missing results as unknown. Expand to full history only if requested.
+- **Explicit full repository review** — read all open and closed Issue and PR metadata, including merged PRs, through the last page of both collections. Read discussions needed to substantiate findings. Claim full metadata coverage only after both collections finish successfully.
+
+For each mode, report failed or incomplete reads and pause work that depends on the missing data. A partial summary may still describe successfully verified findings. A request for an audit or handoff grants read scope only.
+
 ## Required order for features, bug fixes and refactors
 
 **Remote reads → task-specific progress feedback → current implementation walkthrough → explicit scope question → wait for developer confirmation → related-state recheck → create/reuse task → verify task writes → implementation.**
