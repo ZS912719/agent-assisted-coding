@@ -861,3 +861,9 @@ Approach: Clarify that B50 / Skill B rows in docs/collaboration-lifecycle.md are
 Prompt: Implement #35 by documenting separate handoff and explicit full repository review scopes while retaining the task-specific default from #34. Use one branch for milestone P0.1.
 
 Approach: Provide paginated read commands for open and recently updated work at handoff and for all Issue and PR metadata on explicit full review. Disclose coverage and pause dependent steps on incomplete reads. Compare the three documented command paths against one offline fixture with a failed final audit PR page and supply independent session prompts for later agent validation.
+
+## Issue #36 — Scale implementation walkthroughs
+
+Prompt: Consider business flow, data flow, transaction boundaries and ownership on the affected path. Scale the output to the risk, omit filler and surface material unknowns.
+
+Approach: Refine the Skill and compare typo, formatter and uncertain remote-write examples in AC4. Use agent judgment without a classifier.
