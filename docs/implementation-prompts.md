@@ -867,3 +867,9 @@ Approach: Provide paginated read commands for open and recently updated work at 
 Prompt: Consider business flow, data flow, transaction boundaries and ownership on the affected path. Scale the output to the risk, omit filler and surface material unknowns.
 
 Approach: Refine the Skill and compare typo, formatter and uncertain remote-write examples in AC4. Use agent judgment without a classifier.
+
+## Issue #37 — Ask only about unresolved scope decisions
+
+Prompt: Carry forward the developer’s confirmed decisions. Group missing boundaries, preserve explicit gates, and reconfirm only a material delta.
+
+Approach: Refine the Skill and AC5–AC7/AC12 expectations for complete instructions, missing failure handling, and a material scope change. Check for premature writes as well as duplicate questions.
