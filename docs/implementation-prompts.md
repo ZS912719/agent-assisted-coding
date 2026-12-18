@@ -830,6 +830,16 @@ Approach: Verified the canonical repository as ZS912719/agent-assisted-coding an
 Validation: npm run test:package passed 1/1 after replacing a source-only scenario link with the packaged behavioral acceptance specification. README local links, fenced blocks, renamed repository URLs and machine-path checks passed; git diff --check passed. GitHub description was updated and read back successfully. Documentation-only change; Python/runtime tests were not rerun. No Issue or PR was created.
 
 
+## Refresh the GitHub release
+
+> Compare the latest GitHub Release tag with main. If the distributed Skill
+> has changed, prepare a new version from main and publish the same four
+> archive formats with SHA-256 checksums. Preserve prior releases and test
+> the archives locally before publishing.
+
+Use a minor version for the new Skill workflows, synchronize package version
+metadata, and point the README at the latest GitHub Release.
+
 ## Publish v1.0.0 release packages — 2026-12-11
 
 Prompt: Acceptance passed. Produce the release and packages and tag v1.0.0. Confirmed publication scope: GitHub Release only, containing a Skill ZIP, npm TGZ, aggregate Python wheel and source archive. Do not publish to npm or PyPI.

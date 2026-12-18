@@ -39,7 +39,9 @@ Limit this task to installing the Skill. Leave GitHub issues and PRs alone.
 
 ### Install manually
 
-Copy the complete [`skills/github-agent-collab/`](skills/github-agent-collab/) directory, including `references/`, into a Skill directory supported by your client. You can also use the Skill ZIP from the [v1.0.0 release](https://github.com/ZS912719/agent-assisted-coding/releases/tag/v1.0.0). Inspect any existing installation before replacing it. If your client does not discover Skills, point the agent to `SKILL.md` and ask it to read the linked references from the same directory.
+Copy the complete [`skills/github-agent-collab/`](skills/github-agent-collab/) directory, including `references/`, into a Skill directory supported by your client. To install from a tagged version, download and extract the Skill ZIP from the [latest release](https://github.com/ZS912719/agent-assisted-coding/releases/latest), then copy the extracted `github-agent-collab/` directory. Inspect any existing installation before replacing it. If your client does not discover Skills, point the agent to `SKILL.md` and ask it to read the linked references from the same directory.
+
+The GitHub release also provides an npm archive (`.tgz`) with the Skill and documentation, plus a Python wheel and source distribution for the [optional utilities](docs/optional-tools.md). Use `SHA256SUMS.txt` to verify downloaded files.
 
 ## Try the Skill
 
