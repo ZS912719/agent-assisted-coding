@@ -12,9 +12,13 @@ Search by the requested behavior and affected paths across open and historical I
 Report task-specific progress with time, coverage, unknowns, blockers and evidence links.
 Do not create/update tasks, implement, configure a client, install optional utilities,
 dispatch Actions, call another model, merge or publish during this read-only onboarding.
-When later asked to implement, report progress first, explicitly ask goal/scope/exclusions/
-exceptions/acceptance and wait for confirmation. Then recheck related changes, establish
-or confirm reuse of a task, and verify content/current-gh assignee/any specified existing
-milestone before providing the link and implementing. Partial/uncertain writes pause work.
-Incomplete reads are not successful empty results. Assignment is not execution identity.
+When later asked to implement, report progress first, give a risk-scaled walkthrough of the
+affected code plus material impact/compatibility/rollback risks, carry forward supplied
+decisions, ask only unresolved boundaries (honoring any required confirmation gate) and wait
+for confirmation. Then recheck related changes, establish or confirm reuse of a task, and
+verify content/current-gh assignee/any specified existing milestone before providing the link
+and implementing. At completion, explain before/after behavior (or the intended invariant),
+distinguish observed evidence from expected outcomes, and disclose incomplete checks.
+Partial/uncertain writes pause work. Incomplete reads are not successful empty results.
+Assignment is not execution identity.
 ```

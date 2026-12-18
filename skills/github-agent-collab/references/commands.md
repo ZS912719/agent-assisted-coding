@@ -29,7 +29,7 @@ gh api --hostname "$GITHUB_HOST" --paginate "repos/$REPOSITORY/issues/$ISSUE_NUM
 gh pr view "$PR_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --json number,title,state,isDraft,mergedAt,baseRefOid,headRefOid,url
 ```
 
-Report terms, paths, gaps and matching pages only. Never claim repository-wide coverage. Report time/coverage/related open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then explicitly ask scope and **wait for the developer**.
+Report terms, paths, gaps and matching pages only. Never claim repository-wide coverage. Report time/coverage/related open work/owners/milestones/evidenced blockers/unknowns/closed and merged summary with links. Then give a risk-scaled walkthrough of the affected implementation and material impact/compatibility/rollback risks, carry forward confirmed decisions, ask only about unresolved boundaries (or request consolidated confirmation when an explicit gate still applies), and **wait for the developer**.
 
 ## Handoff reads
 
@@ -93,4 +93,4 @@ gh issue comment "$ISSUE_NUMBER" --repo "${GITHUB_HOST}/${REPOSITORY}" --body-fi
 gh pr create --repo "${GITHUB_HOST}/${REPOSITORY}" --base "$BASE_BRANCH" --head "$BRANCH_NAME" --draft --title "$PR_TITLE" --body-file "$PR_BODY_FILE"
 ```
 
-Evidence includes status/executor, confirmed requirements, source/knowledge commits, delivery link, validation/limits, assumptions and unfinished work/next executor. On uncertainty, inspect effects first and stop dependent writes. Never blindly replay comments, PRs or uncertain agent execution.
+Evidence includes status/executor, confirmed requirements, source/knowledge commits, delivery link, before/after behavior (or intended invariant for behavior-preserving changes), linked observations versus labeled expected outcomes, validation/limits, residual risks, assumptions and unfinished work/next executor (including where any incomplete check stopped). On uncertainty, inspect effects first and stop dependent writes. Never blindly replay comments, PRs or uncertain agent execution.

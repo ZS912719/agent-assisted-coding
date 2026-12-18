@@ -885,3 +885,9 @@ Approach: Compare a local edit with a schema migration and an older consumer usi
 Prompt: Explain changed behavior and the strength of the evidence in the existing completion message.
 
 Approach: Check a fix, a behavior-preserving refactor and an unfinished integration check against the completion guidance.
+
+## 2026-12-18 — Align docs and references after P0.1, P0.2 and P1 acceptance
+
+Prompt: Align companion workflow documents, onboarding prompt, phase command guidance, acceptance scenarios and the lifecycle evidence map with delivered milestones P0.1 (#34–#35), P0.2 (#36–#37) and P1 (#38–#39). Push the documentation update directly to main without opening a separate Issue (per explicit developer instruction) and shorten the repository description.
+
+Approach: Update `docs/github-first.md` (AC1–AC14, #38 impact note, #39 completion summary), `skills/github-agent-collab/references/commands.md` (preserving the exact `search/issues` command line and headings parsed by `tests/test_agent_scenarios.py`), `skills/github-agent-collab/references/acceptance.md` (#35 read-scope/audit-failure coverage and P0.2/P1 summary), `docs/prompts/github-onboarding.md`, and `docs/collaboration-lifecycle.md` (marking B50/Skill B rows as historical baselines relative to #33–#39 and leaving real Codex compliance explicitly unverified). No runtime, CLI or mock fixture edits.
