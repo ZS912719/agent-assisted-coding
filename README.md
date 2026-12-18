@@ -16,12 +16,35 @@ I see agent-assisted development as a collaboration in which people own the deci
 
 GitHub is the shared record for this workflow. Issues capture agreements, PRs show changes and review history, and repository notes can preserve decisions that will matter on later tasks. That gives the next session a place to start even when the original chat is unavailable.
 
+## Install the Skill
+
+Use a coding agent with access to Git, GitHub CLI (`gh`), and the target repository. The Skill directory and invocation syntax depend on your client.
+
+### Install with a prompt
+
+Open the target repository in your coding agent and paste this prompt. If your client offers multiple installation scopes, specify one in the prompt or choose when the agent asks.
+
+```text
+Install the github-agent-collab Skill from
+https://github.com/ZS912719/agent-assisted-coding (branch main).
+Use this client's documented Skill directory for the current project, if
+supported. Ask me to choose a scope if project installation is unavailable.
+Copy the entire skills/github-agent-collab/ directory, including SKILL.md and
+references/. If the Skill is already installed, show me the existing path
+and ask before replacing it.
+Verify that SKILL.md and both reference files are present, then report the
+installed path, source commit, and how to invoke the Skill in this client.
+Limit this task to installing the Skill. Leave GitHub issues and PRs alone.
+```
+
+### Install manually
+
+Copy the complete [`skills/github-agent-collab/`](skills/github-agent-collab/) directory, including `references/`, into a Skill directory supported by your client. You can also use the Skill ZIP from the [v1.0.0 release](https://github.com/ZS912719/agent-assisted-coding/releases/tag/v1.0.0). Inspect any existing installation before replacing it. If your client does not discover Skills, point the agent to `SKILL.md` and ask it to read the linked references from the same directory.
+
 ## Try the Skill
 
-1. Use a coding agent with access to Git, GitHub CLI (`gh`), and the target repository. Check the active GitHub account with `gh auth status`.
-2. In your target Codex project, copy the complete [`skills/github-agent-collab/`](skills/github-agent-collab/) directory to `.agents/skills/github-agent-collab/`, including `references/`. You can also use the Skill ZIP from the [v1.0.0 release](https://github.com/ZS912719/agent-assisted-coding/releases/tag/v1.0.0). If the Skill is already installed, inspect the existing copy before replacing it.
-3. Invoke `$github-agent-collab` with a repository and a concrete goal. For example:
+Check the active GitHub account with `gh auth status`. Invoke the Skill using your client's syntax, then give it a repository and a concrete goal.
 
-   > Use $github-agent-collab in OWNER/REPO. We want users to be able to resume an interrupted import. Show me how imports work today and what related work already exists. Then ask me to confirm scope, failure cases, and acceptance before you change anything.
+> Use the github-agent-collab Skill in OWNER/REPO. We want users to be able to resume an interrupted import. Show me how imports work today and what related work already exists. Then ask me to confirm scope, failure cases, and acceptance before you change anything.
 
 The Skill covers one GitHub repository at a time. See the [collaboration lifecycle](docs/collaboration-lifecycle.md) for a worked example, the [GitHub workflow](docs/github-first.md) for operating details, and the [optional utilities](docs/optional-tools.md) for progress reporting, versioned knowledge, synchronization, and advisory review. The basic Skill workflow uses Git and GitHub CLI.
